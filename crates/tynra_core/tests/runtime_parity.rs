@@ -5,10 +5,32 @@ use std::sync::Arc;
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use tynra::{
-    BytecodeVerifier, CompileCacheStatus, Function, Instr, JitCache, JitOptions, JitProgram, Op, Program, RuntimeValue,
-    StructDef, TynraError, TynraMemory, TypeKind, VerifiedProgram, compile_file,
-    compile_file_cached_verified_with_status, compile_source, compile_source_verified, load_artifact, run_program,
-    run_program_report, run_verified_program, write_artifact, write_binary_artifact, write_jit_listing,
+    BytecodeVerifier,
+    CompileCacheStatus,
+    Function,
+    Instr,
+    JitCache,
+    JitOptions,
+    JitProgram,
+    Op,
+    Program,
+    RuntimeValue,
+    StructDef,
+    TynraError,
+    TynraMemory,
+    TypeKind,
+    VerifiedProgram,
+    compile_file,
+    compile_file_cached_verified_with_status,
+    compile_source,
+    compile_source_verified,
+    load_artifact,
+    run_program,
+    run_program_report,
+    run_verified_program,
+    write_artifact,
+    write_binary_artifact,
+    write_jit_listing,
     write_verified_jit_listing,
 };
 
@@ -1677,6 +1699,15 @@ fn import_manifest_namespaces_and_export_visibility() {
 #[test]
 fn dynamic_function_lookup_cannot_reach_private_module_functions() {
     let temp = TestDir::new("dynamic-private-module");
+    // SEC-03 (owner decision 2026-11-16): config-less projects are deny-all by
+    // default; this test exercises threads, so the ceiling is declared here.
+    fs::write(
+        temp.path().join("Config.toml"),
+        "[permissions]
+codebase = [\"threads\"]
+",
+    )
+    .expect("write Config.toml capability ceiling");
     fs::write(
         temp.path().join("secrets.to"),
         r#"

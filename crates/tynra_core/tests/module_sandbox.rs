@@ -4,7 +4,14 @@ use std::sync::Arc;
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use tynra::{
-    JitOptions, JitProgram, Program, TynraError, VerifiedProgram, compile_file, run_program, write_binary_artifact,
+    JitOptions,
+    JitProgram,
+    Program,
+    TynraError,
+    VerifiedProgram,
+    compile_file,
+    run_program,
+    write_binary_artifact,
 };
 
 struct TestDir(PathBuf);
@@ -29,6 +36,26 @@ impl Drop for TestDir {
     fn drop(&mut self) {
         let _ = fs::remove_dir_all(&self.0);
     }
+}
+
+/// SEC-03 (owner decision 2026-11-16): config-less projects are deny-all by
+/// default, so tests that exercise granted module capabilities declare the
+/// codebase ceiling explicitly.
+fn grant_codebase_ceiling(project: &TestDir, capabilities: &[&str]) {
+    let list = capabilities
+        .iter()
+        .map(|name| format!("\"{name}\""))
+        .collect::<Vec<_>>()
+        .join(", ");
+    fs::write(
+        project.path().join("Config.toml"),
+        format!(
+            "[permissions]
+codebase = [{list}]
+"
+        ),
+    )
+    .expect("write Config.toml capability ceiling");
 }
 
 fn run(program: Arc<Program>, mode: &str) -> Result<String, TynraError> {
@@ -113,6 +140,7 @@ fn warmed_dynamic_calls_keep_callee_permissions_in_original_and_cloned_programs(
         (r#"{"path":"host.to","capabilities":["filesystem"]}"#, Ok("1\n")),
     ] {
         let project = TestDir::new("guarded-module-permissions");
+        grant_codebase_ceiling(&project, &["filesystem"]);
         let main = write_fs_module(&project, manifest_module);
         fs::write(
             project.path().join("host.to"),
@@ -187,6 +215,7 @@ fn warmed_dynamic_calls_keep_callee_permissions_in_original_and_cloned_programs(
 #[test]
 fn manifest_grant_is_retained_by_vm_jit_and_artifacts() {
     let project = TestDir::new("allow-filesystem");
+    grant_codebase_ceiling(&project, &["filesystem"]);
     let main = write_fs_module(&project, r#"{"path":"host.to","capabilities":["filesystem"]}"#);
     let program = compile_file(main).expect("compile module with declared grant");
     assert_eq!(program.modules()[0].capabilities(), ["filesystem"]);
@@ -240,6 +269,7 @@ fn manifest_grant_is_retained_by_vm_jit_and_artifacts() {
 #[test]
 fn detailed_module_permissions_limit_filesystem_writes_and_environment_reads() {
     let project = TestDir::new("fine-module-permissions");
+    grant_codebase_ceiling(&project, &["filesystem", "environment"]);
     fs::write(
         project.path().join("tynra.json"),
         r#"{"modules":{"files":{"path":"files.to","capabilities":["filesystem"]},"env":{"path":"env.to","capabilities":["environment"]}}}"#,
@@ -375,6 +405,7 @@ fn jit_direct_builtin_cannot_bypass_unsafe_memory_grant() {
 #[test]
 fn ffi_declaration_does_not_grant_unsafe_memory_to_vm_or_direct_jit() {
     let project = TestDir::new("ffi-is-not-unsafe-memory");
+    grant_codebase_ceiling(&project, &["unsafe_memory"]);
     fs::write(
         project.path().join("tynra.json"),
         r#"{"modules":{"mem":{"path":"mem.to","capabilities":["unsafe_memory"]}}}"#,
@@ -650,6 +681,7 @@ fn config_toml_denies_root_code_and_preserves_the_policy_in_artifacts() {
 #[test]
 fn string_selected_threads_cannot_turn_root_functions_into_module_deputies() {
     let project = TestDir::new("deny-root-thread-deputy");
+    grant_codebase_ceiling(&project, &["threads"]);
     fs::write(
         project.path().join("tynra.json"),
         r#"{"modules":{"plugin":{"path":"plugin.to","capabilities":["threads"]}}}"#,
@@ -791,7 +823,9 @@ fn over_deep_import_chains_report_a_graceful_depth_error() {
 
     let error = compile_file(&main).expect_err("over-deep import chain must fail gracefully");
     assert!(
-        error.to_string().contains("Import chain exceeds the compiler limit of 48"),
+        error
+            .to_string()
+            .contains("Import chain exceeds the compiler limit of 48"),
         "{error}"
     );
 }
@@ -801,8 +835,8 @@ fn import_chains_within_the_depth_limit_compile_and_run() {
     let project = TestDir::new("import-chain-shallow");
     let main = write_import_chain(&project, 8);
 
-    let output = run(compile_file(&main).expect("shallow import chain compiles"), "vm")
-        .expect("shallow import chain runs");
+    let output =
+        run(compile_file(&main).expect("shallow import chain compiles"), "vm").expect("shallow import chain runs");
     assert_eq!(output, "1\n");
 }
 
@@ -818,13 +852,12 @@ fn import_depth_cap_fires_gracefully_on_the_shipped_main_thread_stack() {
     let main = write_import_chain(&project, 49);
 
     let outcome: Result<(), String> = compile_on_shipped_stack(move || {
-        compile_file(&main).map(|_program| ()).map_err(|error| error.to_string())
+        compile_file(&main)
+            .map(|_program| ())
+            .map_err(|error| error.to_string())
     });
     let error = outcome.expect_err("chain one link over the import-depth cap must fail gracefully");
-    assert!(
-        error.contains("Import chain exceeds the compiler limit of 48"),
-        "{error}"
-    );
+    assert!(error.contains("Import chain exceeds the compiler limit of 48"), "{error}");
 }
 
 /// A chain exactly at the import-depth cap must compile and run on the
@@ -880,18 +913,16 @@ fn combined_import_chain_at_cap_with_max_nesting_leaf_fails_gracefully_on_the_sh
     let main = write_import_chain_with_max_nesting_leaf(&project, 48);
 
     let outcome: Result<(), String> = compile_on_shipped_stack(move || {
-        compile_file(&main).map(|_program| ()).map_err(|error| error.to_string())
+        compile_file(&main)
+            .map(|_program| ())
+            .map_err(|error| error.to_string())
     });
-    let error = outcome
-        .expect_err("max-nesting leaf must be rejected gracefully, never via stack overflow");
+    let error = outcome.expect_err("max-nesting leaf must be rejected gracefully, never via stack overflow");
     assert!(
         error.contains("Nesting depth exceeds the parser limit of 128"),
         "the leaf's nesting guard must fire inside the stack budget: {error}"
     );
-    assert!(
-        error.contains("m48.to"),
-        "the diagnostic must cite the leaf module: {error}"
-    );
+    assert!(error.contains("m48.to"), "the diagnostic must cite the leaf module: {error}");
 }
 
 /// An else-if chain just over the effective nesting limit (a chain of

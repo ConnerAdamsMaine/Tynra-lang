@@ -17,37 +17,37 @@ const MAX_MANIFEST_BYTES: usize = 1024 * 1024;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct ResolverInput {
-    pub(crate) path: PathBuf,
+    pub(crate) path:   PathBuf,
     pub(crate) digest: Option<[u8; 16]>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct ResolvedModule {
-    pub(crate) filename: String,
-    pub(crate) source: String,
+    pub(crate) filename:    String,
+    pub(crate) source:      String,
     pub(crate) permissions: ModulePermissions,
 }
 
 #[derive(Debug, Clone)]
 struct ManifestModule {
-    path: String,
+    path:         String,
     capabilities: ModuleCapabilities,
 }
 
 #[derive(Debug)]
 pub(crate) struct ModuleResolver {
-    sandbox_root: PathBuf,
-    config: ProjectConfig,
-    base_dirs: HashMap<String, PathBuf>,
-    resolutions: HashMap<(String, String), ResolvedModule>,
-    sources: HashMap<PathBuf, String>,
-    manifests: HashMap<PathBuf, Option<HashMap<String, ManifestModule>>>,
-    inputs: BTreeMap<PathBuf, Option<[u8; 16]>>,
-    canonical_resolutions: BTreeMap<PathBuf, PathBuf>,
-    module_names: BTreeMap<PathBuf, String>,
-    module_permissions: HashMap<PathBuf, ModulePermissions>,
+    sandbox_root:              PathBuf,
+    config:                    ProjectConfig,
+    base_dirs:                 HashMap<String, PathBuf>,
+    resolutions:               HashMap<(String, String), ResolvedModule>,
+    sources:                   HashMap<PathBuf, String>,
+    manifests:                 HashMap<PathBuf, Option<HashMap<String, ManifestModule>>>,
+    inputs:                    BTreeMap<PathBuf, Option<[u8; 16]>>,
+    canonical_resolutions:     BTreeMap<PathBuf, PathBuf>,
+    module_names:              BTreeMap<PathBuf, String>,
+    module_permissions:        HashMap<PathBuf, ModulePermissions>,
     signed_module_valid_until: Option<u64>,
-    existing_input_bytes: usize,
+    existing_input_bytes:      usize,
 }
 
 impl ModuleResolver {
@@ -61,11 +61,19 @@ impl ModuleResolver {
     /// after canonicalization and before it is read. Put untrusted projects on
     /// a filesystem the attacker cannot modify, or use OS-level isolation,
     /// when adversarial concurrent filesystem writes are in scope.
+    #[cfg(test)]
     pub(crate) fn new(root_file: &Path) -> Result<Self> {
-        let root_file = root_file.canonicalize().map_err(|error| {
-            TynraError::compile(format!("File error: could not canonicalize module root: {error}"))
-        })?;
-        let config = ProjectConfig::load_for_entry(&root_file)?;
+        Self::new_with_root_grant_fallback(root_file, crate::config::RootGrantFallback::DenyAll)
+    }
+
+    pub(crate) fn new_with_root_grant_fallback(
+        root_file: &Path,
+        fallback: crate::config::RootGrantFallback,
+    ) -> Result<Self> {
+        let root_file = root_file
+            .canonicalize()
+            .map_err(|error| TynraError::compile(format!("File error: could not canonicalize module root: {error}")))?;
+        let config = ProjectConfig::load_for_entry(&root_file, fallback)?;
         let sandbox_root = if config.sandbox_enabled() {
             config.project_root().to_path_buf()
         } else {
@@ -204,7 +212,7 @@ impl ModuleResolver {
             return Ok(Some((
                 self.config.project_root().to_path_buf(),
                 ManifestModule {
-                    path: module.path,
+                    path:         module.path,
                     capabilities: module.capabilities,
                 },
             )));
@@ -268,9 +276,11 @@ impl ModuleResolver {
     pub(crate) fn inputs(&self) -> Vec<ResolverInput> {
         self.inputs
             .iter()
-            .map(|(path, digest)| ResolverInput {
-                path: path.clone(),
-                digest: *digest,
+            .map(|(path, digest)| {
+                ResolverInput {
+                    path:   path.clone(),
+                    digest: *digest,
+                }
             })
             .collect()
     }
@@ -441,8 +451,7 @@ fn reject_native_library_import(path: &Path) -> Result<()> {
 }
 
 fn read_limited_file(path: &Path, max_bytes: usize, kind: &str) -> Result<Vec<u8>> {
-    let mut file =
-        fs::File::open(path).map_err(|error| TynraError::compile(format!("{kind} read error: {error}")))?;
+    let mut file = fs::File::open(path).map_err(|error| TynraError::compile(format!("{kind} read error: {error}")))?;
     let mut bytes = Vec::new();
     file.by_ref()
         .take((max_bytes + 1) as u64)

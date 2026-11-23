@@ -1,8 +1,16 @@
 use std::fs;
 
 use tynra::{
-    CompileCacheStatus, DecoratorArgument, Op, Program, VerifiedProgram, compile_file_cached_verified_with_status,
-    compile_file_verified, compile_source_unoptimized_verified, compile_source_verified, run_verified_program,
+    CompileCacheStatus,
+    DecoratorArgument,
+    Op,
+    Program,
+    VerifiedProgram,
+    compile_file_cached_verified_with_status,
+    compile_file_verified,
+    compile_source_unoptimized_verified,
+    compile_source_verified,
+    run_verified_program,
 };
 
 const MULTIPLY: &str =
@@ -181,6 +189,11 @@ fn cache_rebuilds_changed_placement_and_preserves_trusted_source_grants() {
     // Exercise the cache artifact route instead of its small-project bypass.
     let padding = "# cache source padding\n".repeat(300);
     fs::write(&root, format!("{MULTIPLY}\n{padding}")).expect("source");
+    // The coprocessor placement needs the Hardware capability, which is no
+    // longer granted by default (SEC-03, owner decision 2026-11-16): the
+    // project declares it explicitly.
+    fs::write(directory.path().join("Config.toml"), "[permissions]\ncodebase = [\"hardware\"]\n")
+        .expect("config grants hardware");
     let (before, _) = compile_file_cached_verified_with_status(&root).expect("compile original");
     let (same, status) = compile_file_cached_verified_with_status(&root).expect("repeat source");
     assert_eq!(status, CompileCacheStatus::Miss, "placement requires trusted source compilation");

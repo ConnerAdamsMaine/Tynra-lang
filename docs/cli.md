@@ -192,6 +192,31 @@ fail closed. Requires an authorized source path (`--source-from-stdin` or
 (`--authorized-permissions cannot be combined with --run-bytecode: artifact
 policy is data, not a grant`).
 
+### `--grant-full-authority`
+
+Explicitly grant full host authority to a plain source run **only when the
+project has no `Config.toml`**. Without this flag, a config-less source run is
+deny-all: every capability-gated builtin fails with `requires "<capability>"`
+and no host access can occur (owner decision 2026-11-16, SEC-03). A project
+that has a `Config.toml` is always governed by that config's declared grants;
+the flag changes only the no-config fallback.
+
+Refused, fail-closed, when combined with any pinned-policy or artifact flag
+(`--authorized-permissions`, `--run-bytecode`, `--expect-source-digest`,
+`--expect-artifact-digest`, `--source-from-stdin`):
+`--grant-full-authority cannot be combined with <flag>: full authority only
+applies to plain Config.toml-less source runs`.
+
+Library embedders get the same default through
+[`compile_file_verified`] and friends (deny-all fallback) and can opt in via
+`compile_file_*_with_root_grants(path, RootGrantFallback::FullAuthority)`.
+
+> **Known limitation (documented):** a `Config.toml` discovered by the
+> ancestor walk is still authoritative for its declared grants, so a
+> malicious config planted in a parent directory of the entry file can grant
+> capabilities to an unwitting run. Put untrusted sources in a directory tree
+> you control, or run them with OS-level isolation.
+
 ---
 
 ### `--input VALUE`

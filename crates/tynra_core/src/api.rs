@@ -7,8 +7,21 @@ use toml::Value as TomlValue;
 
 use crate::language::compile_cache;
 use crate::{
-    CompileCacheStatus, Compiler, CompilerSharedState, Lexer, ModuleCapabilities, ModulePermissions, ModuleResolver,
-    PeepholeOptimizer, Program, Result, SourceMap, TynraError, VerifiedProgram, module_source_hash, read_source_file,
+    CompileCacheStatus,
+    Compiler,
+    CompilerSharedState,
+    Lexer,
+    ModuleCapabilities,
+    ModulePermissions,
+    ModuleResolver,
+    PeepholeOptimizer,
+    Program,
+    Result,
+    SourceMap,
+    TynraError,
+    VerifiedProgram,
+    module_source_hash,
+    read_source_file,
 };
 
 /// Compile `source` into a verified program and return it as a shareable `Program`.
@@ -76,7 +89,11 @@ pub fn compile_source_unoptimized_verified_with_filename(source: &str, filename:
     VerifiedProgram::verify(compile_source_unoptimized_program(source, filename, &permissions)?)
 }
 
-fn compile_source_unoptimized_program(source: &str, filename: &str, permissions: &ModulePermissions) -> Result<Program> {
+fn compile_source_unoptimized_program(
+    source: &str,
+    filename: &str,
+    permissions: &ModulePermissions,
+) -> Result<Program> {
     let shared = Rc::new(RefCell::new(CompilerSharedState::default()));
     let compiler = Compiler::new(source, filename, None, false, "", permissions.clone(), shared)?;
     compiler.compile()
@@ -135,17 +152,17 @@ const AUTHORIZED_POLICY_GROUPS: [(&str, &[&str]); 10] = [
 /// untrusted data.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct AuthorizedPermissions {
-    filesystem_read: bool,
-    filesystem_write: bool,
-    environment_read: Vec<String>,
-    network_outbound: bool,
-    network_listen: bool,
-    process_spawn: bool,
-    ffi_allowed: bool,
-    graphics_gpu: bool,
-    hardware_access: bool,
-    threads_allowed: bool,
-    unsafe_memory_allowed: bool,
+    filesystem_read:         bool,
+    filesystem_write:        bool,
+    environment_read:        Vec<String>,
+    network_outbound:        bool,
+    network_listen:          bool,
+    process_spawn:           bool,
+    ffi_allowed:             bool,
+    graphics_gpu:            bool,
+    hardware_access:         bool,
+    threads_allowed:         bool,
+    unsafe_memory_allowed:   bool,
     linux_pipelines_allowed: bool,
 }
 
@@ -192,17 +209,17 @@ impl AuthorizedPermissions {
         let memory = authorized_policy_group(table, "memory", AUTHORIZED_POLICY_GROUPS[8].1)?;
         let pipelines = authorized_policy_group(table, "pipelines", AUTHORIZED_POLICY_GROUPS[9].1)?;
         Ok(Self {
-            network_outbound: authorized_policy_flag(network, "outbound", "network.outbound")?,
-            network_listen: authorized_policy_flag(network, "listen", "network.listen")?,
-            filesystem_read: authorized_policy_flag(filesystem, "read", "filesystem.read")?,
-            filesystem_write: authorized_policy_flag(filesystem, "write", "filesystem.write")?,
-            process_spawn: authorized_policy_flag(process, "spawn", "process.spawn")?,
-            environment_read: authorized_policy_environment_read(environment)?,
-            ffi_allowed: authorized_policy_flag(ffi, "allowed", "ffi.allowed")?,
-            graphics_gpu: authorized_policy_flag(graphics, "gpu", "graphics.gpu")?,
-            hardware_access: authorized_policy_flag(hardware, "access", "hardware.access")?,
-            threads_allowed: authorized_policy_flag(threads, "allowed", "threads.allowed")?,
-            unsafe_memory_allowed: authorized_policy_flag(memory, "unsafe", "memory.unsafe")?,
+            network_outbound:        authorized_policy_flag(network, "outbound", "network.outbound")?,
+            network_listen:          authorized_policy_flag(network, "listen", "network.listen")?,
+            filesystem_read:         authorized_policy_flag(filesystem, "read", "filesystem.read")?,
+            filesystem_write:        authorized_policy_flag(filesystem, "write", "filesystem.write")?,
+            process_spawn:           authorized_policy_flag(process, "spawn", "process.spawn")?,
+            environment_read:        authorized_policy_environment_read(environment)?,
+            ffi_allowed:             authorized_policy_flag(ffi, "allowed", "ffi.allowed")?,
+            graphics_gpu:            authorized_policy_flag(graphics, "gpu", "graphics.gpu")?,
+            hardware_access:         authorized_policy_flag(hardware, "access", "hardware.access")?,
+            threads_allowed:         authorized_policy_flag(threads, "allowed", "threads.allowed")?,
+            unsafe_memory_allowed:   authorized_policy_flag(memory, "unsafe", "memory.unsafe")?,
             linux_pipelines_allowed: authorized_policy_flag(pipelines, "linux", "pipelines.linux")?,
         })
     }
@@ -254,9 +271,9 @@ fn authorized_policy_flag(group: Option<&toml::map::Map<String, TomlValue>>, key
     let Some(value) = group.and_then(|group| group.get(key)) else {
         return Ok(false);
     };
-    value.as_bool().ok_or_else(|| {
-        TynraError::compile(format!("authorized permissions field {field} must be a boolean"))
-    })
+    value
+        .as_bool()
+        .ok_or_else(|| TynraError::compile(format!("authorized permissions field {field} must be a boolean")))
 }
 
 /// Reads the `environment.read` allowlist; an absent entry grants nothing.
@@ -313,9 +330,7 @@ pub fn validate_authorized_digest(expected_digest: &str) -> Result<()> {
             .bytes()
             .all(|byte| byte.is_ascii_digit() || (b'a'..=b'f').contains(&byte))
     {
-        return Err(TynraError::compile(
-            "authorized execution requires a sha256:<lowercase-hex> digest",
-        ));
+        return Err(TynraError::compile("authorized execution requires a sha256:<lowercase-hex> digest"));
     }
     Ok(())
 }
@@ -347,7 +362,12 @@ pub fn compile_authorized_source_verified(
     expected_digest: &str,
     filename: &str,
 ) -> Result<VerifiedProgram> {
-    compile_authorized_source_verified_with_policy(source_bytes, expected_digest, filename, &AuthorizedPermissions::default())
+    compile_authorized_source_verified_with_policy(
+        source_bytes,
+        expected_digest,
+        filename,
+        &AuthorizedPermissions::default(),
+    )
 }
 
 /// Compile `source_bytes` for authorized execution bound to `expected_digest`,
@@ -410,7 +430,7 @@ pub fn compile_file(path: impl AsRef<Path>) -> Result<Arc<Program>> {
 /// Returns [`Err`] if the file cannot be read or if lexing, parsing, or
 /// verification fails.
 pub fn compile_file_verified(path: impl AsRef<Path>) -> Result<VerifiedProgram> {
-    compile_file_verified_with_options(path, true)
+    compile_file_verified_with_options(path, true, crate::config::RootGrantFallback::DenyAll)
 }
 
 /// Compile `path`, reusing the on-disk compile cache when valid.
@@ -462,15 +482,49 @@ pub fn compile_file_unoptimized(path: impl AsRef<Path>) -> Result<Arc<Program>> 
 /// Returns [`Err`] if the file cannot be read or if lexing, parsing, or
 /// verification fails.
 pub fn compile_file_unoptimized_verified(path: impl AsRef<Path>) -> Result<VerifiedProgram> {
-    compile_file_verified_with_options(path, false)
+    compile_file_verified_with_options(path, false, crate::config::RootGrantFallback::DenyAll)
 }
 
-fn compile_file_verified_with_options(path: impl AsRef<Path>, optimize: bool) -> Result<VerifiedProgram> {
+/// Compile `path` with an explicit no-`Config.toml` root-grant fallback.
+///
+/// Owner decision (2026-11-16, SEC-03): [`compile_file_verified`] and friends
+/// default to [`RootGrantFallback::DenyAll`] when a project has no
+/// `Config.toml`. Embedders that intentionally want the legacy
+/// full-authority behavior pass [`RootGrantFallback::FullAuthority`] here.
+/// A present `Config.toml` is always authoritative for its declared grants.
+///
+/// # Errors
+///
+/// Same conditions as [`compile_file_unoptimized_verified`].
+pub fn compile_file_unoptimized_verified_with_root_grants(
+    path: impl AsRef<Path>,
+    fallback: crate::config::RootGrantFallback,
+) -> Result<VerifiedProgram> {
+    compile_file_verified_with_options(path, false, fallback)
+}
+
+/// Optimized counterpart of [`compile_file_unoptimized_verified_with_root_grants`].
+///
+/// # Errors
+///
+/// Same conditions as [`compile_file_verified`].
+pub fn compile_file_verified_with_root_grants(
+    path: impl AsRef<Path>,
+    fallback: crate::config::RootGrantFallback,
+) -> Result<VerifiedProgram> {
+    compile_file_verified_with_options(path, true, fallback)
+}
+
+fn compile_file_verified_with_options(
+    path: impl AsRef<Path>,
+    optimize: bool,
+    fallback: crate::config::RootGrantFallback,
+) -> Result<VerifiedProgram> {
     let path = path
         .as_ref()
         .canonicalize()
         .map_err(|error| TynraError::compile(format!("File error: {error}")))?;
-    compile_canonical_file(&path, optimize).map(|(program, _, _)| program)
+    compile_canonical_file(&path, optimize, fallback).map(|(program, _, _)| program)
 }
 
 /// Compile `path` via the cache with an explicit `optimize` flag, returning the
@@ -485,6 +539,20 @@ pub fn compile_file_cached_verified_with_options(
     path: impl AsRef<Path>,
     optimize: bool,
 ) -> Result<(VerifiedProgram, CompileCacheStatus)> {
+    compile_file_cached_verified_with_options_and_root_grants(path, optimize, crate::config::RootGrantFallback::DenyAll)
+}
+
+/// Cached compile with an explicit no-`Config.toml` root-grant fallback
+/// (see [`compile_file_unoptimized_verified_with_root_grants`]).
+///
+/// # Errors
+///
+/// Same conditions as [`compile_file_cached_verified_with_options`].
+pub fn compile_file_cached_verified_with_options_and_root_grants(
+    path: impl AsRef<Path>,
+    optimize: bool,
+    fallback: crate::config::RootGrantFallback,
+) -> Result<(VerifiedProgram, CompileCacheStatus)> {
     let path = path
         .as_ref()
         .canonicalize()
@@ -492,13 +560,13 @@ pub fn compile_file_cached_verified_with_options(
     // The disk cache stores signature-sidecar digests, while this inexpensive
     // policy load rechecks central authority certificate validity (including
     // expiry) before a cache hit can be accepted.
-    let _ = ModuleResolver::new(&path)?;
+    let _ = ModuleResolver::new_with_root_grant_fallback(&path, fallback)?;
     if compile_cache::should_bypass_filesystem(&path) {
-        let (program, _, _) = compile_canonical_file(&path, optimize)?;
+        let (program, _, _) = compile_canonical_file(&path, optimize, fallback)?;
         return Ok((program, CompileCacheStatus::Bypassed));
     }
     if compile_cache::is_known_bypass(&path, optimize) {
-        let (program, _, _) = compile_canonical_file(&path, optimize)?;
+        let (program, _, _) = compile_canonical_file(&path, optimize, fallback)?;
         return Ok((program, CompileCacheStatus::Bypassed));
     }
     match compile_cache::lookup(&path, optimize)? {
@@ -510,9 +578,13 @@ pub fn compile_file_cached_verified_with_options(
                 .module_source
                 .take()
                 .ok_or_else(|| TynraError::compile("Incremental cache source missing"))?;
-            if let Ok((replacement, resolver)) =
-                compile_module_fragment(&candidate.module_path, &candidate.module_name, module_source, optimize)
-            {
+            if let Ok((replacement, resolver)) = compile_module_fragment(
+                &candidate.module_path,
+                &candidate.module_name,
+                module_source,
+                optimize,
+                fallback,
+            ) {
                 let cached = candidate
                     .program
                     .take()
@@ -524,13 +596,13 @@ pub fn compile_file_cached_verified_with_options(
             }
         }
         compile_cache::CacheLookup::Bypass => {
-            let (program, _, _) = compile_canonical_file(&path, optimize)?;
+            let (program, _, _) = compile_canonical_file(&path, optimize, fallback)?;
             compile_cache::remember_bypass(&path, optimize);
             return Ok((program, CompileCacheStatus::Bypassed));
         }
         compile_cache::CacheLookup::Miss => {}
     }
-    let (program, source, resolver) = compile_canonical_file(&path, optimize)?;
+    let (program, source, resolver) = compile_canonical_file(&path, optimize, fallback)?;
     if compile_cache::should_bypass(&source, &resolver.borrow()) {
         compile_cache::remember_bypass(&path, optimize);
         return Ok((program, CompileCacheStatus::Bypassed));
@@ -547,9 +619,10 @@ fn compile_module_fragment(
     module_name: &str,
     source: String,
     optimize: bool,
+    fallback: crate::config::RootGrantFallback,
 ) -> Result<(Program, Rc<RefCell<ModuleResolver>>)> {
     let shared = Rc::new(RefCell::new(CompilerSharedState::default()));
-    let resolver = Rc::new(RefCell::new(ModuleResolver::new(path)?));
+    let resolver = Rc::new(RefCell::new(ModuleResolver::new_with_root_grant_fallback(path, fallback)?));
     let compiler = Compiler::new(
         source,
         path.to_string_lossy().to_string(),
@@ -571,10 +644,11 @@ fn compile_module_fragment(
 fn compile_canonical_file(
     path: &Path,
     optimize: bool,
+    fallback: crate::config::RootGrantFallback,
 ) -> Result<(VerifiedProgram, String, Rc<RefCell<ModuleResolver>>)> {
     let source = read_source_file(path)?;
     let shared = Rc::new(RefCell::new(CompilerSharedState::default()));
-    let resolver = Rc::new(RefCell::new(ModuleResolver::new(path)?));
+    let resolver = Rc::new(RefCell::new(ModuleResolver::new_with_root_grant_fallback(path, fallback)?));
     let (root_capabilities, vm_settings) = {
         let resolver = resolver.borrow();
         (resolver.root_capabilities(), resolver.vm_settings())
@@ -601,15 +675,14 @@ fn compile_canonical_file(
 #[cfg(test)]
 mod authorized_execution_tests {
     use super::*;
-
     use crate::{JitOptions, run_verified_program_with_env_and_jit_options, run_verified_program_with_jit_options};
 
-    const AUTHORIZED_SOURCE: &str = "fn add(left, right) {\n  return left + right\n}\nlet answer = add(40, 2)\nprint answer\n";
+    const AUTHORIZED_SOURCE: &str =
+        "fn add(left, right) {\n  return left + right\n}\nlet answer = add(40, 2)\nprint answer\n";
 
     /// Source whose only host action is writing a canary file. The path is
     /// never created when the builtin is denied before host access.
-    const FS_WRITE_CANARY: &str =
-        "let canary = buffer(1)\nlet ignored = unsafe fs_write(\"tynra-authorized-canary-must-not-exist\", canary)\nprint \"WROTE\"\n";
+    const FS_WRITE_CANARY: &str = "let canary = buffer(1)\nlet ignored = unsafe fs_write(\"tynra-authorized-canary-must-not-exist\", canary)\nprint \"WROTE\"\n";
 
     fn digest_of(source: &str) -> String {
         module_source_hash(source.as_bytes())
@@ -635,12 +708,9 @@ mod authorized_execution_tests {
     #[test]
     fn authorized_source_compiles_from_verified_bytes() {
         let expected = digest_of(AUTHORIZED_SOURCE);
-        let program = compile_authorized_source_verified(
-            AUTHORIZED_SOURCE.as_bytes(),
-            &expected,
-            "<authorized-source>",
-        )
-        .expect("authorized compile succeeds for matching bytes");
+        let program =
+            compile_authorized_source_verified(AUTHORIZED_SOURCE.as_bytes(), &expected, "<authorized-source>")
+                .expect("authorized compile succeeds for matching bytes");
         // The digest-bound compile is reproducible: the same bytes and the
         // same pinned policy yield the same program identity.
         let again = compile_authorized_source_verified(AUTHORIZED_SOURCE.as_bytes(), &expected, "<authorized-source>")
@@ -660,17 +730,15 @@ mod authorized_execution_tests {
 
     #[test]
     fn authorized_source_refuses_malformed_digest_form() {
-        assert!(
-            compile_authorized_source_verified(AUTHORIZED_SOURCE.as_bytes(), "not-a-digest", "x").is_err()
-        );
+        assert!(compile_authorized_source_verified(AUTHORIZED_SOURCE.as_bytes(), "not-a-digest", "x").is_err());
     }
 
     #[test]
     fn authorized_source_refuses_non_utf8_bytes() {
         let bytes: [u8; 3] = [0xFF, 0xFE, 0x00];
         let expected = module_source_hash(&bytes);
-        let error = compile_authorized_source_verified(&bytes, &expected, "x")
-            .expect_err("non-UTF-8 bytes must refuse");
+        let error =
+            compile_authorized_source_verified(&bytes, &expected, "x").expect_err("non-UTF-8 bytes must refuse");
         assert!(error.to_string().contains("UTF-8"));
     }
 
@@ -679,8 +747,9 @@ mod authorized_execution_tests {
     /// The deny-all default must refuse the canary before host access.
     #[test]
     fn authorized_default_policy_denies_filesystem_write_at_runtime() {
-        let program = compile_authorized_source_verified(FS_WRITE_CANARY.as_bytes(), &digest_of(FS_WRITE_CANARY), "<canary>")
-            .expect("canary compiles");
+        let program =
+            compile_authorized_source_verified(FS_WRITE_CANARY.as_bytes(), &digest_of(FS_WRITE_CANARY), "<canary>")
+                .expect("canary compiles");
         let mut stdout = Vec::new();
         let error = run_verified_program_with_jit_options(&program, "vm", &mut stdout, Vec::new(), JitOptions::new())
             .expect_err("fs_write must be denied under the deny-all authorized policy");
@@ -719,13 +788,9 @@ mod authorized_execution_tests {
             ),
             path = format!("{:?}", path.to_string_lossy())
         );
-        let program = compile_authorized_source_verified_with_policy(
-            source.as_bytes(),
-            &digest_of(&source),
-            "<canary>",
-            &policy,
-        )
-        .expect("canary compiles");
+        let program =
+            compile_authorized_source_verified_with_policy(source.as_bytes(), &digest_of(&source), "<canary>", &policy)
+                .expect("canary compiles");
         let mut stdout = Vec::new();
         run_verified_program_with_jit_options(&program, "vm", &mut stdout, Vec::new(), JitOptions::new())
             .expect("declared filesystem capabilities must be honored");
@@ -749,8 +814,9 @@ mod authorized_execution_tests {
 
         let policy = AuthorizedPermissions::parse("environment = { read = [\"PUBLIC_VALUE\"] }").expect("valid policy");
         let source = b"print sys_env_get(\"PUBLIC_VALUE\")\n";
-        let program = compile_authorized_source_verified_with_policy(source, &module_source_hash(source), "<env>", &policy)
-            .expect("env canary compiles");
+        let program =
+            compile_authorized_source_verified_with_policy(source, &module_source_hash(source), "<env>", &policy)
+                .expect("env canary compiles");
         let mut stdout = Vec::new();
         run_verified_program_with_env_and_jit_options(
             &program,
@@ -765,8 +831,9 @@ mod authorized_execution_tests {
         assert_eq!(String::from_utf8_lossy(&stdout), "granted\n");
 
         let source = b"print sys_env_get(\"SECRET_TOKEN\")\n";
-        let program = compile_authorized_source_verified_with_policy(source, &module_source_hash(source), "<env>", &policy)
-            .expect("env canary compiles");
+        let program =
+            compile_authorized_source_verified_with_policy(source, &module_source_hash(source), "<env>", &policy)
+                .expect("env canary compiles");
         let message = vm_error(&program);
         assert!(message.contains("SECRET_TOKEN"), "{message}");
     }
@@ -778,11 +845,14 @@ mod authorized_execution_tests {
              environment = { read = [\"HTTP_PROXY\"] }\n",
         )
         .expect("valid policy parses");
-        assert_eq!(policy, AuthorizedPermissions::parse(
-            "filesystem = { read = true, write = false }\nnetwork = { outbound = true, listen = false }\n\
+        assert_eq!(
+            policy,
+            AuthorizedPermissions::parse(
+                "filesystem = { read = true, write = false }\nnetwork = { outbound = true, listen = false }\n\
              environment = { read = [\"HTTP_PROXY\"] }\n"
-        )
-        .expect("repeat parse"));
+            )
+            .expect("repeat parse")
+        );
 
         assert!(AuthorizedPermissions::parse("unknown = true").is_err());
         assert!(AuthorizedPermissions::parse("filesystem = { read = 1 }").is_err());

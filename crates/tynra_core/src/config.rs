@@ -25,14 +25,14 @@ const CENTRAL_ROOTS_ENV: Option<&str> = option_env!("TYNRA_CENTRAL_AUTHORITY_ROO
 /// entries remain available for projects that have not migrated yet.
 #[derive(Debug, Clone)]
 pub(crate) struct ConfigModule {
-    pub(crate) path: String,
+    pub(crate) path:         String,
     pub(crate) capabilities: ModuleCapabilities,
 }
 
 #[derive(Debug, Clone, Default)]
 struct SigningPolicy {
     require_module_signatures: bool,
-    authorities: HashMap<String, AuthorityCertificate>,
+    authorities:               HashMap<String, AuthorityCertificate>,
 }
 
 /// A company module-signing key that a `Tynra` central root has certified.
@@ -48,69 +48,95 @@ struct AuthorityCertificate {
 /// each published artifact can be signed and rotated independently.
 #[derive(Debug, Clone)]
 struct ModuleManifest {
-    name: String,
-    version: String,
-    publisher: String,
-    purpose: String,
-    network_outbound: bool,
-    network_listen: bool,
-    filesystem_read: bool,
-    filesystem_write: bool,
-    process_spawn: bool,
-    environment_read: Vec<String>,
-    ffi_allowed: bool,
-    graphics_gpu: bool,
-    hardware_access: bool,
-    threads_allowed: bool,
-    unsafe_memory_allowed: bool,
+    name:                    String,
+    version:                 String,
+    publisher:               String,
+    purpose:                 String,
+    network_outbound:        bool,
+    network_listen:          bool,
+    filesystem_read:         bool,
+    filesystem_write:        bool,
+    process_spawn:           bool,
+    environment_read:        Vec<String>,
+    ffi_allowed:             bool,
+    graphics_gpu:            bool,
+    hardware_access:         bool,
+    threads_allowed:         bool,
+    unsafe_memory_allowed:   bool,
     linux_pipelines_allowed: bool,
-    dependencies: BTreeMap<String, String>,
+    dependencies:            BTreeMap<String, String>,
 }
 
 #[derive(Debug, Clone)]
 struct SignatureMetadata {
-    source_hash: String,
-    binary_hash: Option<String>,
+    source_hash:          String,
+    binary_hash:          Option<String>,
     dependency_lock_hash: String,
-    compiler_version: String,
-    language_version: String,
-    authority_id: String,
-    policy_version: String,
-    issued_at: u64,
-    expires_at: u64,
-    signing_record_id: String,
-    signature: Option<Signature>,
+    compiler_version:     String,
+    language_version:     String,
+    authority_id:         String,
+    policy_version:       String,
+    issued_at:            u64,
+    expires_at:           u64,
+    signing_record_id:    String,
+    signature:            Option<Signature>,
 }
 
 /// Data the resolver must retain as compiler-cache inputs after a signed
 /// module has been checked.
 #[derive(Debug, Clone)]
 pub(crate) struct SignatureVerification {
-    pub(crate) inputs: Vec<(PathBuf, [u8; 16], usize)>,
+    pub(crate) inputs:                Vec<(PathBuf, [u8; 16], usize)>,
     pub(crate) declared_capabilities: ModuleCapabilities,
-    pub(crate) declared_permissions: ModulePermissions,
-    pub(crate) expires_at: u64,
+    pub(crate) declared_permissions:  ModulePermissions,
+    pub(crate) expires_at:            u64,
 }
 
 /// Policy discovered from the nearest ancestor `Config.toml`.
 #[derive(Debug, Clone)]
 pub(crate) struct ProjectConfig {
-    project_root: PathBuf,
-    sandbox_enabled: bool,
+    project_root:               PathBuf,
+    sandbox_enabled:            bool,
     require_configured_modules: bool,
-    root_capabilities: ModuleCapabilities,
-    vm_settings: VmSettings,
-    modules: HashMap<String, ConfigModule>,
-    signing: SigningPolicy,
-    input: Option<(PathBuf, [u8; 16])>,
+    root_capabilities:          ModuleCapabilities,
+    vm_settings:                VmSettings,
+    modules:                    HashMap<String, ConfigModule>,
+    signing:                    SigningPolicy,
+    input:                      Option<(PathBuf, [u8; 16])>,
+}
+
+/// What root code receives when a project has no `Config.toml` at all.
+///
+/// Owner decision (2026-11-16, SEC-03): the default is deny-all. The legacy
+/// "root code retains the host embedding's authority" fallback is opt-in via
+/// [`RootGrantFallback::FullAuthority`], exposed through the CLI flag
+/// `--grant-full-authority` and the `compile_file_*_with_root_grants` APIs.
+/// A present `Config.toml` is always authoritative for its declared grants;
+/// this policy only governs the no-config case.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum RootGrantFallback {
+    DenyAll,
+    FullAuthority,
+}
+
+impl RootGrantFallback {
+    pub(crate) fn capabilities(self) -> ModuleCapabilities {
+        match self {
+            Self::DenyAll => ModuleCapabilities::none(),
+            Self::FullAuthority => ModuleCapabilities::all(),
+        }
+    }
 }
 
 impl ProjectConfig {
     /// Loads the closest `Config.toml` above the entry point, matching the
-    /// project-root discovery users expect from Cargo. Without a config the
-    /// legacy safe behavior remains: imports are confined to the entry file's
-    /// directory and root code retains the host embedding's authority.
-    pub(crate) fn load_for_entry(entry_file: &Path) -> Result<Self> {
+    /// project-root discovery users expect from Cargo.
+    ///
+    /// Without a config the behavior is decided by `fallback`: deny-all
+    /// (owner decision 2026-11-16, SEC-03) or the legacy full-authority grant
+    /// for callers that explicitly opted in. Imports stay confined to the
+    /// entry file's directory either way.
+    pub(crate) fn load_for_entry(entry_file: &Path, fallback: RootGrantFallback) -> Result<Self> {
         let entry_parent = entry_file
             .parent()
             .ok_or_else(|| TynraError::compile("File error: module root has no parent directory"))?;
@@ -138,14 +164,14 @@ impl ProjectConfig {
         }
 
         Ok(Self {
-            project_root: entry_parent.to_path_buf(),
-            sandbox_enabled: true,
+            project_root:               entry_parent.to_path_buf(),
+            sandbox_enabled:            true,
             require_configured_modules: false,
-            root_capabilities: ModuleCapabilities::all(),
-            vm_settings: VmSettings::default(),
-            modules: HashMap::new(),
-            signing: SigningPolicy::default(),
-            input: None,
+            root_capabilities:          fallback.capabilities(),
+            vm_settings:                VmSettings::default(),
+            modules:                    HashMap::new(),
+            signing:                    SigningPolicy::default(),
+            input:                      None,
         })
     }
 
@@ -773,8 +799,7 @@ fn dependency_lock_hash(dependencies: &BTreeMap<String, String>) -> String {
 }
 
 fn required_metadata_text(value: Option<&TomlValue>, field: &str, max_bytes: usize) -> Result<String> {
-    optional_metadata_text(value, field, max_bytes)?
-        .ok_or_else(|| TynraError::compile(format!("{field} is required")))
+    optional_metadata_text(value, field, max_bytes)?.ok_or_else(|| TynraError::compile(format!("{field} is required")))
 }
 
 fn optional_metadata_text(value: Option<&TomlValue>, field: &str, max_bytes: usize) -> Result<Option<String>> {
@@ -892,9 +917,7 @@ fn central_roots() -> Result<HashMap<String, VerifyingKey>> {
     let mut parsed = HashMap::new();
     for item in roots.split(',').filter(|item| !item.is_empty()) {
         let (id, public_key_hex) = item.split_once('=').ok_or_else(|| {
-            TynraError::compile(
-                "TYNRA_CENTRAL_AUTHORITY_ROOTS entries must use key-id=32-byte-ed25519-public-key-hex",
-            )
+            TynraError::compile("TYNRA_CENTRAL_AUTHORITY_ROOTS entries must use key-id=32-byte-ed25519-public-key-hex")
         })?;
         validate_authority_id(id, "TYNRA_CENTRAL_AUTHORITY_ROOTS key id")?;
         let public_key = parse_verifying_key(public_key_hex, "TYNRA_CENTRAL_AUTHORITY_ROOTS public key")?;
@@ -931,9 +954,9 @@ fn parse_authorities(
         let id = required_string(authority.get("id"), "signing.authorities.id")?;
         validate_authority_id(id, "signing.authorities.id")?;
         let issuer = required_string(authority.get("issuer"), "signing.authorities.issuer")?;
-        let issuer_key = central_roots.get(issuer).ok_or_else(|| {
-            TynraError::compile(format!("Authority {id:?} names unknown central issuer {issuer:?}"))
-        })?;
+        let issuer_key = central_roots
+            .get(issuer)
+            .ok_or_else(|| TynraError::compile(format!("Authority {id:?} names unknown central issuer {issuer:?}")))?;
         let public_key_hex = required_string(authority.get("public_key"), "signing.authorities.public_key")?;
         let public_key = parse_verifying_key(public_key_hex, "signing.authorities.public_key")?;
         let not_before = parse_u64(authority.get("not_before"), "signing.authorities.not_before")?;
@@ -947,9 +970,8 @@ fn parse_authorities(
         let certificate_hex = required_string(authority.get("certificate"), "signing.authorities.certificate")?;
         let certificate_bytes = hex::decode(certificate_hex)
             .map_err(|_| TynraError::compile("signing.authorities.certificate must be hexadecimal"))?;
-        let certificate = Signature::from_slice(&certificate_bytes).map_err(|_| {
-            TynraError::compile("signing.authorities.certificate must be a 64-byte Ed25519 signature")
-        })?;
+        let certificate = Signature::from_slice(&certificate_bytes)
+            .map_err(|_| TynraError::compile("signing.authorities.certificate must be a 64-byte Ed25519 signature"))?;
         let digest = authority_certificate_digest(id, public_key.as_bytes(), not_before, expires)?;
         issuer_key.verify(&digest, &certificate).map_err(|_| {
             TynraError::compile(format!("Authority {id:?} certificate failed central-root verification"))
@@ -1311,17 +1333,17 @@ mod tests {
         fs::write(root.join(MODULE_SIGNATURE_FILE), signature).expect("signature manifest");
 
         let config = ProjectConfig {
-            project_root: root.clone(),
-            sandbox_enabled: true,
+            project_root:               root.clone(),
+            sandbox_enabled:            true,
             require_configured_modules: false,
-            root_capabilities: ModuleCapabilities::all(),
-            vm_settings: VmSettings::default(),
-            modules: HashMap::new(),
-            signing: SigningPolicy {
+            root_capabilities:          ModuleCapabilities::all(),
+            vm_settings:                VmSettings::default(),
+            modules:                    HashMap::new(),
+            signing:                    SigningPolicy {
                 require_module_signatures: true,
                 authorities,
             },
-            input: None,
+            input:                      None,
         };
         let verified = config
             .verify_module_signature("example-module", &module_path, source)
