@@ -109,11 +109,11 @@ fn call(runtime: TynraRuntimeHandle, opcode: u16, payload: &[u8], capacity: usiz
         tynra_v2_call(
             runtime,
             TynraBuffer {
-                data: request.as_ptr(),
+                data:   request.as_ptr(),
                 length: request.len() as u64,
             },
             TynraMutableBuffer {
-                data: response.as_mut_ptr(),
+                data:     response.as_mut_ptr(),
                 capacity: response.len() as u64,
             },
             &mut written,

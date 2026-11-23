@@ -50,21 +50,21 @@ impl DerefMut for JitOps {
 
 #[derive(Debug, Clone)]
 pub(crate) struct JitChunk {
-    pub(crate) name: String,
-    pub(crate) slot_count: usize,
-    pub(crate) ops: JitOps,
-    pub(super) origins: Arc<ChunkOrigins>,
+    pub(crate) name:        String,
+    pub(crate) slot_count:  usize,
+    pub(crate) ops:         JitOps,
+    pub(super) origins:     Arc<ChunkOrigins>,
     pub(crate) edge_counts: Box<[u16]>,
     // Allocated only after hotness, never resized, and charged to the owning
     // program's byte budget. Sampling opcodes prove their entry exists.
-    feedback: Box<[SiteFeedback]>,
+    feedback:               Box<[SiteFeedback]>,
 }
 
 #[derive(Default)]
 pub(super) struct ActivatedRange {
     pub(super) allocated_bytes: usize,
-    pub(super) sampling_sites: usize,
-    pub(super) branches: usize,
+    pub(super) sampling_sites:  usize,
+    pub(super) branches:        usize,
 }
 
 impl JitChunk {

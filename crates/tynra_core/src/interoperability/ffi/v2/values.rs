@@ -1,10 +1,26 @@
 use super::status::{
-    TYNRA_STATUS_INTERNAL, TYNRA_STATUS_INVALID_ARGUMENT, TYNRA_STATUS_INVALID_FRAME, TYNRA_STATUS_OUT_OF_MEMORY,
+    TYNRA_STATUS_INTERNAL,
+    TYNRA_STATUS_INVALID_ARGUMENT,
+    TYNRA_STATUS_INVALID_FRAME,
+    TYNRA_STATUS_OUT_OF_MEMORY,
     TynraStatus,
 };
 use super::wire::{
-    VALUE_BOOL, VALUE_F32, VALUE_F64, VALUE_HEADER_BYTES, VALUE_I8, VALUE_I16, VALUE_I32, VALUE_I64, VALUE_NULL,
-    VALUE_U8, VALUE_U16, VALUE_U32, VALUE_U64, ValueCursor, ValueRef,
+    VALUE_BOOL,
+    VALUE_F32,
+    VALUE_F64,
+    VALUE_HEADER_BYTES,
+    VALUE_I8,
+    VALUE_I16,
+    VALUE_I32,
+    VALUE_I64,
+    VALUE_NULL,
+    VALUE_U8,
+    VALUE_U16,
+    VALUE_U32,
+    VALUE_U64,
+    ValueCursor,
+    ValueRef,
 };
 use crate::{RuntimeValue, TypeKind};
 
@@ -79,14 +95,18 @@ fn decode_scalar(value: ValueRef<'_>) -> Result<RuntimeValue, TynraStatus> {
         VALUE_U16 => RuntimeValue::U16(u16::from_le_bytes(read_array(payload)?)),
         VALUE_U32 => RuntimeValue::U32(u32::from_le_bytes(read_array(payload)?)),
         VALUE_U64 => RuntimeValue::U64(u64::from_le_bytes(read_array(payload)?)),
-        VALUE_F32 => RuntimeValue::Float {
-            kind: TypeKind::Fp32,
-            bits: f64::from(f32::from_bits(u32::from_le_bytes(read_array(payload)?))),
-        },
-        VALUE_F64 => RuntimeValue::Float {
-            kind: TypeKind::Fp64,
-            bits: f64::from_bits(u64::from_le_bytes(read_array(payload)?)),
-        },
+        VALUE_F32 => {
+            RuntimeValue::Float {
+                kind: TypeKind::Fp32,
+                bits: f64::from(f32::from_bits(u32::from_le_bytes(read_array(payload)?))),
+            }
+        }
+        VALUE_F64 => {
+            RuntimeValue::Float {
+                kind: TypeKind::Fp64,
+                bits: f64::from_bits(u64::from_le_bytes(read_array(payload)?)),
+            }
+        }
         _ => return Err(TYNRA_STATUS_INVALID_ARGUMENT),
     })
 }

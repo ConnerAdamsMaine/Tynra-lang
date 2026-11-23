@@ -1,5 +1,12 @@
 use crate::{
-    HeapData, MAX_ARRAY_LENGTH, Result, TynraError, TynraRuntimeContext, Value, checked_collection_index, expect_int,
+    HeapData,
+    MAX_ARRAY_LENGTH,
+    Result,
+    TynraError,
+    TynraRuntimeContext,
+    Value,
+    checked_collection_index,
+    expect_int,
 };
 
 pub(crate) fn runtime_make_array(context: &mut TynraRuntimeContext, values: Vec<Value>) -> Result<Value> {
@@ -93,9 +100,11 @@ pub(crate) fn runtime_get_field(context: &TynraRuntimeContext, target: Value, fi
     let heap = context.heap();
     let object = heap.get(&target)?;
     match &object.data {
-        HeapData::Struct(record) => record
-            .get(field)
-            .ok_or_else(|| TynraError::runtime(format!("Unknown field {field:?} on struct {:?}", object.type_name))),
+        HeapData::Struct(record) => {
+            record
+                .get(field)
+                .ok_or_else(|| TynraError::runtime(format!("Unknown field {field:?} on struct {:?}", object.type_name)))
+        }
         HeapData::Enum(record) => {
             if field == "tag" {
                 return Ok(Value::I64(i64::from(record.tag())));

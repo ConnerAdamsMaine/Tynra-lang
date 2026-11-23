@@ -1,7 +1,12 @@
 use super::status::{TYNRA_STATUS_INVALID_FRAME, TynraStatus};
 use super::types::TynraHandle;
 use super::wire::{
-    OPCODE_HANDLE_RELEASE, OPCODE_PROGRAM_LOAD, OPCODE_VM_CREATE, OPCODE_VM_INVOKE, ValueCursor, ValueRef,
+    OPCODE_HANDLE_RELEASE,
+    OPCODE_PROGRAM_LOAD,
+    OPCODE_VM_CREATE,
+    OPCODE_VM_INVOKE,
+    ValueCursor,
+    ValueRef,
 };
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -16,26 +21,26 @@ pub const VM_FLAG_ALLOW_JIT: u32 = 1;
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub struct ProgramLoad<'a> {
     pub artifact_format: ArtifactFormat,
-    pub artifact: &'a [u8],
+    pub artifact:        &'a [u8],
 }
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub struct VmCreate {
-    pub program: TynraHandle,
-    pub max_heap_bytes: u64,
+    pub program:          TynraHandle,
+    pub max_heap_bytes:   u64,
     pub max_heap_objects: u32,
-    pub max_call_depth: u32,
-    pub vm_flags: u32,
+    pub max_call_depth:   u32,
+    pub vm_flags:         u32,
 }
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub struct VmInvoke<'a> {
-    pub vm: TynraHandle,
-    pub export_id: u32,
-    pub fuel: u64,
+    pub vm:               TynraHandle,
+    pub export_id:        u32,
+    pub fuel:             u64,
     pub max_result_bytes: u32,
-    pub argument_count: u64,
-    pub arguments: &'a [u8],
+    pub argument_count:   u64,
+    pub arguments:        &'a [u8],
 }
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]

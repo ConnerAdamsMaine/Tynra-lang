@@ -10,7 +10,7 @@ use crate::{Op, Result, TynraError, Value, runtime_add_int, runtime_sub_int};
 /// in this fixed-width format.
 #[derive(Debug, Default)]
 pub struct TynraMemory {
-    bytes: Option<RallocBytes>,
+    bytes:      Option<RallocBytes>,
     slot_count: usize,
 }
 

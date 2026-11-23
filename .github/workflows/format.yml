@@ -44,7 +44,7 @@ jobs:
       - name: "Setup nightly rustfmt"
         uses: "./.github/actions/setup-rust"
         with:
-          toolchain: "nightly"
+          toolchain: "nightly-2026-09-26"
           components: "rustfmt"
           tools: ""
           use-mold: "false"
@@ -53,7 +53,7 @@ jobs:
       - name: "Check formatting (cargo fmt)"
         shell: "bash"
         env:
-          RUSTUP_TOOLCHAIN: "nightly"
+          RUSTUP_TOOLCHAIN: "nightly-2026-09-26"
         run: cargo fmt --all --check
 
       - name: "Check TOML formatting (taplo)"
@@ -83,7 +83,7 @@ jobs:
       - name: "Setup nightly rustfmt"
         uses: "./.github/actions/setup-rust"
         with:
-          toolchain: "nightly"
+          toolchain: "nightly-2026-09-26"
           components: "rustfmt"
           tools: ""
           use-mold: "false"
@@ -92,7 +92,7 @@ jobs:
       - name: "Format (cargo fmt + taplo)"
         shell: "bash"
         env:
-          RUSTUP_TOOLCHAIN: "nightly"
+          RUSTUP_TOOLCHAIN: "nightly-2026-09-26"
         run: |
           cargo fmt --all
           taplo format || true

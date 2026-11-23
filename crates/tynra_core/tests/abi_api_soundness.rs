@@ -9,8 +9,22 @@ use std::sync::Arc;
 
 use serde_json::{Value as JsonValue, json};
 use tynra::{
-    BytecodeVerifier, Instr, JitCache, JitProgram, Op, Program, TynraMemory, VM, VerifiedProgram, compile_source,
-    load_artifact, run_program, run_program_report, run_program_with_env, run_source, write_jit_listing,
+    BytecodeVerifier,
+    Instr,
+    JitCache,
+    JitProgram,
+    Op,
+    Program,
+    TynraMemory,
+    VM,
+    VerifiedProgram,
+    compile_source,
+    load_artifact,
+    run_program,
+    run_program_report,
+    run_program_with_env,
+    run_source,
+    write_jit_listing,
 };
 use tynra_test_support::expect_error_contains;
 
@@ -99,7 +113,7 @@ fn ffi_compile_returns_error_json_for_pathologically_nested_index_expressions() 
 
 struct TestDir {
     _temp: tempfile::TempDir,
-    path: PathBuf,
+    path:  PathBuf,
 }
 
 impl TestDir {
@@ -233,8 +247,7 @@ fn ffi_success_response_schemas_are_frozen() {
     assert_exact_object_keys(&run, &["ok", "value"]);
     assert_run_value_schema(&run["value"]);
 
-    let run_file =
-        take_ffi_json(unsafe { tynra_run_file_json(file_path.as_ptr(), mode.as_ptr(), std::ptr::null()) });
+    let run_file = take_ffi_json(unsafe { tynra_run_file_json(file_path.as_ptr(), mode.as_ptr(), std::ptr::null()) });
     assert_exact_object_keys(&run_file, &["ok", "value"]);
     assert_run_value_schema(&run_file["value"]);
 
@@ -389,11 +402,7 @@ fn ffi_text_parameters_are_length_bounded() {
     );
     assert_ffi_error(
         take_ffi_json(unsafe {
-            tynra_run_source_json(
-                CString::new("print 1").unwrap().as_ptr(),
-                oversized_mode.as_ptr(),
-                std::ptr::null(),
-            )
+            tynra_run_source_json(CString::new("print 1").unwrap().as_ptr(), oversized_mode.as_ptr(), std::ptr::null())
         }),
         "compile",
         "exceeds byte limit",
@@ -470,10 +479,7 @@ fn sandbox_worker_denies_filesystem_write_and_returns_structured_error() {
             .and_then(JsonValue::as_str)
             .unwrap_or_else(|| panic!("{mode_name} response must carry an error, got {response:?}"));
         assert!(error.contains("fs_write"), "{mode_name} denial must name the builtin: {error}");
-        assert!(
-            error.contains("denied"),
-            "{mode_name} denial must be a capability failure: {error}"
-        );
+        assert!(error.contains("denied"), "{mode_name} denial must be a capability failure: {error}");
         assert!(
             response.get("kind").and_then(JsonValue::as_str).is_some(),
             "{mode_name} error response must stay structured"
@@ -486,11 +492,7 @@ fn sandbox_worker_denies_filesystem_write_and_returns_structured_error() {
 fn ffi_null_pointers_return_valid_json_errors() {
     let null = std::ptr::null();
     assert_ffi_error(take_ffi_json(unsafe { tynra_lex_source_json(null) }), "compile", "source pointer was null");
-    assert_ffi_error(
-        take_ffi_json(unsafe { tynra_compile_source_json(null) }),
-        "compile",
-        "source pointer was null",
-    );
+    assert_ffi_error(take_ffi_json(unsafe { tynra_compile_source_json(null) }), "compile", "source pointer was null");
     assert_ffi_error(take_ffi_json(unsafe { tynra_compile_file_json(null) }), "compile", "path pointer was null");
     assert_ffi_error(
         take_ffi_json(unsafe { tynra_run_source_json(null, null, null) }),

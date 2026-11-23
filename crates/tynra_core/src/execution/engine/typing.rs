@@ -16,10 +16,12 @@ struct FrameTypes {
 }
 
 pub(super) fn check(name: &str, slots: usize, max_stack: usize, code: &[Instruction]) -> Result<(), EngineError> {
-    let invalid = |instruction, message: &str| EngineError::InvalidIr {
-        function: name.to_owned(),
-        instruction,
-        message: message.to_owned(),
+    let invalid = |instruction, message: &str| {
+        EngineError::InvalidIr {
+            function: name.to_owned(),
+            instruction,
+            message: message.to_owned(),
+        }
     };
     if code.len().saturating_mul(slots + max_stack) > 4_194_304 {
         return Err(invalid(0, "scalar type-flow state exceeds 4194304 cells"));

@@ -2,8 +2,21 @@ use serde_json::{Value as JsonValue, json};
 
 use crate::language::decorators::{MAX_ARGUMENTS, MAX_DECORATOR_TEXT_BYTES, MAX_DECORATORS, MAX_PATH_SEGMENTS};
 use crate::{
-    Decorator, DecoratorArgument, Function, Instr, ModuleCapabilities, ModuleDef, ModuleImportDef, ModulePermissions,
-    Op, Program, Result, StructDef, TynraError, VerifiedProgram, VmSettings,
+    Decorator,
+    DecoratorArgument,
+    Function,
+    Instr,
+    ModuleCapabilities,
+    ModuleDef,
+    ModuleImportDef,
+    ModulePermissions,
+    Op,
+    Program,
+    Result,
+    StructDef,
+    TynraError,
+    VerifiedProgram,
+    VmSettings,
 };
 
 pub(crate) const MAX_ARTIFACT_BYTES: usize = 8 * 1024 * 1024;
@@ -211,7 +224,7 @@ impl Program {
                     let struct_fields =
                         expect_string_list_limited(obj.get("fields"), "struct fields", MAX_STRUCT_FIELDS)?;
                     Ok(StructDef {
-                        name: expect_str(obj.get("name"), "struct name")?,
+                        name:   expect_str(obj.get("name"), "struct name")?,
                         fields: struct_fields,
                     })
                 })
@@ -260,9 +273,9 @@ impl Program {
                                     .as_object()
                                     .ok_or_else(|| TynraError::compile("Module import must be an object"))?;
                                 Ok(ModuleImportDef {
-                                    alias: expect_str(item.get("alias"), "import alias")?,
-                                    path: expect_str(item.get("path"), "import path")?,
-                                    module: expect_str(item.get("module"), "import module")?,
+                                    alias:    expect_str(item.get("alias"), "import alias")?,
+                                    path:     expect_str(item.get("path"), "import path")?,
+                                    module:   expect_str(item.get("module"), "import module")?,
                                     resolved: expect_str(item.get("resolved"), "import resolved")?,
                                 })
                             })
@@ -416,11 +429,13 @@ fn decode_permissions(
         .ok_or_else(|| TynraError::compile(format!("Artifact field {name:?} must be an object")))?;
     let environment_read = match object.get("environment_read") {
         Some(JsonValue::Null) => None,
-        Some(value) => Some(expect_string_list_limited(
-            Some(value),
-            &format!("{name}.environment_read"),
-            MAX_PERMISSION_ENVIRONMENT_VARIABLES,
-        )?),
+        Some(value) => {
+            Some(expect_string_list_limited(
+                Some(value),
+                &format!("{name}.environment_read"),
+                MAX_PERMISSION_ENVIRONMENT_VARIABLES,
+            )?)
+        }
         None => {
             return Err(TynraError::compile(format!(
                 "Artifact field {name:?}.environment_read must be null or a list"
@@ -480,9 +495,11 @@ fn expect_array_limited<'a>(value: Option<&'a JsonValue>, name: &str, max: usize
 fn optional_array_limited<'a>(value: Option<&'a JsonValue>, name: &str, max: usize) -> Result<&'a Vec<JsonValue>> {
     static EMPTY: Vec<JsonValue> = Vec::new();
     let items = match value {
-        Some(value) => value
-            .as_array()
-            .ok_or_else(|| TynraError::compile(format!("Artifact field {name:?} must be a list")))?,
+        Some(value) => {
+            value
+                .as_array()
+                .ok_or_else(|| TynraError::compile(format!("Artifact field {name:?} must be a list")))?
+        }
         None => &EMPTY,
     };
     reject_over_limit(name, items.len(), max)?;
@@ -500,9 +517,8 @@ fn expect_usize(value: Option<&JsonValue>, name: &str) -> Result<usize> {
     let v = value
         .and_then(JsonValue::as_u64)
         .ok_or_else(|| TynraError::compile(format!("Artifact field {name:?} must be an integer")))?;
-    usize::try_from(v).map_err(|_| {
-        TynraError::compile(format!("Artifact field {name:?} value {v} is too large for this platform"))
-    })
+    usize::try_from(v)
+        .map_err(|_| TynraError::compile(format!("Artifact field {name:?} value {v} is too large for this platform")))
 }
 
 fn expect_i64(value: Option<&JsonValue>, name: &str) -> Result<i64> {
@@ -551,7 +567,7 @@ mod tests {
     fn json_decorators_preserve_order_and_typed_arguments() {
         let decorators = vec![
             Decorator {
-                path: vec!["extension".into(), "first".into()],
+                path:      vec!["extension".into(), "first".into()],
                 arguments: vec![
                     DecoratorArgument::String("x".into()),
                     DecoratorArgument::Integer(i64::MIN),
@@ -560,7 +576,7 @@ mod tests {
                 ],
             },
             Decorator {
-                path: vec!["second".into()],
+                path:      vec!["second".into()],
                 arguments: Vec::new(),
             },
         ];
@@ -600,7 +616,7 @@ mod tests {
         let mut function =
             Function::new("multiply", 0, vec![Instr::new(Op::PushInt, 1, 0), Instr::new(Op::Return, 0, 0)], 0);
         function.decorators.push(Decorator {
-            path: vec!["stdx".into(), "coprocessor".into()],
+            path:      vec!["stdx".into(), "coprocessor".into()],
             arguments: vec![DecoratorArgument::String("Arduino".into())],
         });
         let program = Program::new(vec![Instr::new(Op::Halt, 0, 0)], 0).with_functions(vec![function]);

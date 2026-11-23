@@ -5,47 +5,54 @@ use std::io::Write;
 use std::sync::Arc;
 
 use crate::{
-    JitProgram, Program, Result, RuntimeValue, TynraHeapStats, TynraError, compile_file,
-    compile_source_with_filename, run_program_report,
+    JitProgram,
+    Program,
+    Result,
+    RuntimeValue,
+    TynraError,
+    TynraHeapStats,
+    compile_file,
+    compile_source_with_filename,
+    run_program_report,
 };
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct ProgramInspection {
-    pub(crate) fingerprint: String,
-    pub(crate) slot_count: usize,
-    pub(crate) main_ops: Vec<String>,
+    pub(crate) fingerprint:    String,
+    pub(crate) slot_count:     usize,
+    pub(crate) main_ops:       Vec<String>,
     pub(crate) function_names: Vec<String>,
-    pub(crate) string_count: usize,
-    pub(crate) struct_names: Vec<String>,
-    pub(crate) module_names: Vec<String>,
-    pub(crate) opcode_counts: BTreeMap<String, usize>,
+    pub(crate) string_count:   usize,
+    pub(crate) struct_names:   Vec<String>,
+    pub(crate) module_names:   Vec<String>,
+    pub(crate) opcode_counts:  BTreeMap<String, usize>,
 }
 
 #[derive(Debug, Clone, PartialEq)]
 pub(crate) struct BackendRunInspection {
-    pub(crate) mode: &'static str,
-    pub(crate) stdout: String,
-    pub(crate) memory: Vec<RuntimeValue>,
+    pub(crate) mode:                 &'static str,
+    pub(crate) stdout:               String,
+    pub(crate) memory:               Vec<RuntimeValue>,
     pub(crate) heap_before_shutdown: TynraHeapStats,
-    pub(crate) heap_after_shutdown: TynraHeapStats,
+    pub(crate) heap_after_shutdown:  TynraHeapStats,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct JitInspection {
     pub(crate) fingerprint: String,
-    pub(crate) listing: String,
+    pub(crate) listing:     String,
     pub(crate) chunk_count: usize,
-    pub(crate) op_count: usize,
+    pub(crate) op_count:    usize,
 }
 
 #[cfg(feature = "testing-hooks")]
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub(crate) struct RuntimeCostInspection {
     pub(crate) heap_lock_acquisitions: u64,
-    pub(crate) value_encodes: u64,
-    pub(crate) value_decodes: u64,
-    pub(crate) ralloc_growth_events: u64,
-    pub(crate) ralloc_bytes_copied: u64,
+    pub(crate) value_encodes:          u64,
+    pub(crate) value_decodes:          u64,
+    pub(crate) ralloc_growth_events:   u64,
+    pub(crate) ralloc_bytes_copied:    u64,
 }
 
 #[cfg(feature = "testing-hooks")]
@@ -54,10 +61,10 @@ pub(crate) fn runtime_cost_counters() -> RuntimeCostInspection {
     let allocator = ralloc::testing::instrumentation_snapshot();
     RuntimeCostInspection {
         heap_lock_acquisitions: runtime.heap_lock_acquisitions,
-        value_encodes: runtime.value_encodes,
-        value_decodes: runtime.value_decodes,
-        ralloc_growth_events: allocator.growth_events,
-        ralloc_bytes_copied: allocator.bytes_copied,
+        value_encodes:          runtime.value_encodes,
+        value_decodes:          runtime.value_decodes,
+        ralloc_growth_events:   allocator.growth_events,
+        ralloc_bytes_copied:    allocator.bytes_copied,
     }
 }
 
@@ -99,23 +106,27 @@ pub(crate) fn inspect_program(program: &Program) -> ProgramInspection {
 
 pub(crate) fn inspect_jit(program: &Program) -> JitInspection {
     match JitProgram::compile(program) {
-        Ok(compiled) => JitInspection {
-            fingerprint: compiled.fingerprint().to_string(),
-            listing: compiled.listing(),
-            chunk_count: compiled.chunks.iter().flatten().count(),
-            op_count: compiled
-                .chunks
-                .iter()
-                .flatten()
-                .map(|chunk| chunk.ops.len())
-                .sum::<usize>(),
-        },
-        Err(error) => JitInspection {
-            fingerprint: program.fingerprint(),
-            listing: format!("; tynra adaptive-jit unavailable: {error}"),
-            chunk_count: 0,
-            op_count: 0,
-        },
+        Ok(compiled) => {
+            JitInspection {
+                fingerprint: compiled.fingerprint().to_string(),
+                listing:     compiled.listing(),
+                chunk_count: compiled.chunks.iter().flatten().count(),
+                op_count:    compiled
+                    .chunks
+                    .iter()
+                    .flatten()
+                    .map(|chunk| chunk.ops.len())
+                    .sum::<usize>(),
+            }
+        }
+        Err(error) => {
+            JitInspection {
+                fingerprint: program.fingerprint(),
+                listing:     format!("; tynra adaptive-jit unavailable: {error}"),
+                chunk_count: 0,
+                op_count:    0,
+            }
+        }
     }
 }
 
@@ -128,8 +139,7 @@ pub(crate) fn run_backend(
     let report = run_program_report(program, mode, &mut stdout, inputs)?;
     Ok(BackendRunInspection {
         mode,
-        stdout: String::from_utf8(stdout)
-            .map_err(|error| TynraError::runtime(format!("Non-UTF-8 stdout: {error}")))?,
+        stdout: String::from_utf8(stdout).map_err(|error| TynraError::runtime(format!("Non-UTF-8 stdout: {error}")))?,
         memory: report.memory.snapshot(),
         heap_before_shutdown: report.heap_before_shutdown,
         heap_after_shutdown: report.heap_after_shutdown,
@@ -158,8 +168,7 @@ pub(crate) fn write_backend_report(
     out: &mut dyn Write,
 ) -> Result<()> {
     let run = run_backend(program, mode, inputs)?;
-    writeln!(out, "mode={}", run.mode)
-        .map_err(|error| TynraError::runtime(format!("Report write error: {error}")))?;
+    writeln!(out, "mode={}", run.mode).map_err(|error| TynraError::runtime(format!("Report write error: {error}")))?;
     writeln!(out, "stdout={:?}", run.stdout)
         .map_err(|error| TynraError::runtime(format!("Report write error: {error}")))?;
     writeln!(out, "memory={:?}", run.memory)

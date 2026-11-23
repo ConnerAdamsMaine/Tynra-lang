@@ -27,11 +27,11 @@ pub enum BackendTargetRequirement {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct BackendCapabilities {
     /// Host target required by this backend.
-    pub target: BackendTargetRequirement,
+    pub target:             BackendTargetRequirement,
     /// Whether the backend emits machine code instead of interpreting IR.
     pub emits_machine_code: bool,
     /// Cargo feature required to compile the backend, if any.
-    pub required_feature: Option<&'static str>,
+    pub required_feature:   Option<&'static str>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -48,21 +48,27 @@ impl ExecutionBackend {
     /// `prepare` remains authoritative for backend availability.
     pub const fn capabilities(self) -> BackendCapabilities {
         match self {
-            Self::Interpreter => BackendCapabilities {
-                target: BackendTargetRequirement::Any,
-                emits_machine_code: false,
-                required_feature: None,
-            },
-            Self::NativeAsm => BackendCapabilities {
-                target: BackendTargetRequirement::NativeX86_64,
-                emits_machine_code: true,
-                required_feature: None,
-            },
-            Self::Cranelift => BackendCapabilities {
-                target: BackendTargetRequirement::X86_64,
-                emits_machine_code: true,
-                required_feature: Some("cranelift"),
-            },
+            Self::Interpreter => {
+                BackendCapabilities {
+                    target:             BackendTargetRequirement::Any,
+                    emits_machine_code: false,
+                    required_feature:   None,
+                }
+            }
+            Self::NativeAsm => {
+                BackendCapabilities {
+                    target:             BackendTargetRequirement::NativeX86_64,
+                    emits_machine_code: true,
+                    required_feature:   None,
+                }
+            }
+            Self::Cranelift => {
+                BackendCapabilities {
+                    target:             BackendTargetRequirement::X86_64,
+                    emits_machine_code: true,
+                    required_feature:   Some("cranelift"),
+                }
+            }
         }
     }
 }
@@ -88,7 +94,7 @@ impl ExecutionBackend {
                 {
                     Err(EngineError::BackendUnavailable {
                         backend: "cranelift",
-                        reason: "build with --features cranelift".to_owned(),
+                        reason:  "build with --features cranelift".to_owned(),
                     })
                 }
             }
@@ -139,7 +145,7 @@ impl ExecutionBackend {
                     let _ = program;
                     Err(EngineError::BackendUnavailable {
                         backend: "x86-64 ASM",
-                        reason: "this backend requires x86-64 Windows or Linux".to_owned(),
+                        reason:  "this backend requires x86-64 Windows or Linux".to_owned(),
                     })
                 }
             }
@@ -153,7 +159,7 @@ impl ExecutionBackend {
                     let _ = program;
                     Err(EngineError::BackendUnavailable {
                         backend: "cranelift",
-                        reason: "build with --features cranelift".to_owned(),
+                        reason:  "build with --features cranelift".to_owned(),
                     })
                 }
             }

@@ -3,7 +3,15 @@ use std::io::Write;
 use std::sync::Arc;
 
 use crate::{
-    JitOptions, JitProgram, Program, Result, TynraError, TynraMemory, TynraRunReport, VM, VerifiedProgram,
+    JitOptions,
+    JitProgram,
+    Program,
+    Result,
+    TynraError,
+    TynraMemory,
+    TynraRunReport,
+    VM,
+    VerifiedProgram,
     compile_source_verified,
 };
 

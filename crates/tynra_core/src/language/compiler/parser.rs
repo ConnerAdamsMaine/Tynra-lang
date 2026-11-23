@@ -7,14 +7,37 @@ use std::sync::Arc;
 use crate::language::decorators::Decorator;
 use crate::source::bytecode::{BytecodeSource, SourceOffset};
 use crate::{
-    BUILTINS, EnumVariantDef, Function, Instr, Lexer, ModuleCapabilities, ModuleDef, ModuleImportDef, ModuleInfo,
-    ModulePermissions, Op, Program, Resolver, Result, SharedState, SourceMap, StructDef, SymbolTable, TynraError,
-    Token, TokenKind, VmSettings, builtin_index, default_import_alias, module_name_from_import, unique_module_name,
+    BUILTINS,
+    EnumVariantDef,
+    Function,
+    Instr,
+    Lexer,
+    ModuleCapabilities,
+    ModuleDef,
+    ModuleImportDef,
+    ModuleInfo,
+    ModulePermissions,
+    Op,
+    Program,
+    Resolver,
+    Result,
+    SharedState,
+    SourceMap,
+    StructDef,
+    SymbolTable,
+    Token,
+    TokenKind,
+    TynraError,
+    VmSettings,
+    builtin_index,
+    default_import_alias,
+    module_name_from_import,
+    unique_module_name,
 };
 
 #[derive(Debug)]
 struct LoopContext {
-    start: usize,
+    start:  usize,
     breaks: Vec<usize>,
 }
 
@@ -31,20 +54,20 @@ struct CaptureSource {
 }
 
 struct Capture {
-    name: String,
+    name:   String,
     source: CaptureSource,
     /// The captured value is a shared environment cell rather than a plain value.
-    boxed: bool,
+    boxed:  bool,
 }
 
 struct EnclosingCaptureContext {
-    captures: Vec<Capture>,
-    capture_slots: HashMap<String, usize>,
-    outer_symbols: Option<SymbolTable>,
-    outer_slots: HashMap<String, usize>,
-    outer_globals: HashMap<String, usize>,
+    captures:       Vec<Capture>,
+    capture_slots:  HashMap<String, usize>,
+    outer_symbols:  Option<SymbolTable>,
+    outer_slots:    HashMap<String, usize>,
+    outer_globals:  HashMap<String, usize>,
     outer_function: bool,
-    outer_boxed: HashSet<usize>,
+    outer_boxed:    HashSet<usize>,
 }
 
 /// Generated closure functions use this prefix; user declarations may not.
@@ -52,14 +75,14 @@ pub(crate) const CLOSURE_NAME_PREFIX: &str = "__tynra_closure_";
 
 fn placeholder_function(name: &str) -> Function {
     Function {
-        name: name.to_string(),
-        decorators: Vec::new(),
+        name:           name.to_string(),
+        decorators:     Vec::new(),
         generic_params: Vec::new(),
-        param_count: 0,
-        code: Vec::new(),
-        source: None,
-        slot_count: 0,
-        names: Vec::new(),
+        param_count:    0,
+        code:           Vec::new(),
+        source:         None,
+        slot_count:     0,
+        names:          Vec::new(),
     }
 }
 
@@ -72,8 +95,7 @@ fn capture_slot_operand(index: usize) -> Result<i64> {
 }
 
 fn remap_capture_slots(code: &mut [Instr], capture_count: usize) -> Result<()> {
-    let shift =
-        i64::try_from(capture_count).map_err(|_| TynraError::compile("Closure capture count is too large"))?;
+    let shift = i64::try_from(capture_count).map_err(|_| TynraError::compile("Closure capture count is too large"))?;
     for instruction in code {
         if !matches!(instruction.op, Op::Load | Op::Store) {
             continue;
@@ -150,56 +172,56 @@ const MAX_IMPORT_DEPTH: usize = 48;
 
 pub(crate) struct Compiler {
     // Own the lexer's allocation, but only expose/consume its unparsed suffix.
-    tokens: std::vec::IntoIter<Token>,
-    eof_token: Token,
-    source_map: Arc<SourceMap>,
-    source_offsets: Vec<SourceOffset>,
-    last_source_offset: SourceOffset,
-    last_token_end: usize,
-    filename: String,
-    resolver: Option<Resolver>,
-    module_mode: bool,
-    module_filename: Option<String>,
-    module_qualified_name: Option<String>,
-    module_imports: Vec<ModuleImportDef>,
-    namespaces: HashMap<String, ModuleInfo>,
-    extension_aliases: HashMap<String, &'static str>,
-    accept_imports: bool,
-    symbols: SymbolTable,
-    code: Vec<Instr>,
-    shared: SharedState,
-    next_closure_id: usize,
+    tokens:                 std::vec::IntoIter<Token>,
+    eof_token:              Token,
+    source_map:             Arc<SourceMap>,
+    source_offsets:         Vec<SourceOffset>,
+    last_source_offset:     SourceOffset,
+    last_token_end:         usize,
+    filename:               String,
+    resolver:               Option<Resolver>,
+    module_mode:            bool,
+    module_filename:        Option<String>,
+    module_qualified_name:  Option<String>,
+    module_imports:         Vec<ModuleImportDef>,
+    namespaces:             HashMap<String, ModuleInfo>,
+    extension_aliases:      HashMap<String, &'static str>,
+    accept_imports:         bool,
+    symbols:                SymbolTable,
+    code:                   Vec<Instr>,
+    shared:                 SharedState,
+    next_closure_id:        usize,
     local_function_indexes: HashMap<String, usize>,
-    local_struct_indexes: HashMap<String, usize>,
-    local_enum_names: HashSet<String>,
-    function_globals: HashMap<String, usize>,
-    captures: Vec<Capture>,
-    capture_slots: HashMap<String, usize>,
-    capture_outer_symbols: Option<SymbolTable>,
-    capture_outer_slots: HashMap<String, usize>,
-    capture_outer_globals: HashMap<String, usize>,
+    local_struct_indexes:   HashMap<String, usize>,
+    local_enum_names:       HashSet<String>,
+    function_globals:       HashMap<String, usize>,
+    captures:               Vec<Capture>,
+    capture_slots:          HashMap<String, usize>,
+    capture_outer_symbols:  Option<SymbolTable>,
+    capture_outer_slots:    HashMap<String, usize>,
+    capture_outer_globals:  HashMap<String, usize>,
     capture_outer_function: bool,
-    enclosing_captures: Vec<EnclosingCaptureContext>,
-    loops: Vec<LoopContext>,
+    enclosing_captures:     Vec<EnclosingCaptureContext>,
+    loops:                  Vec<LoopContext>,
     /// Names in the current function that need shared cells (assigned and referenced by a nested closure).
-    boxed_names: HashSet<String>,
+    boxed_names:            HashSet<String>,
     /// Local slots in the current function that hold shared cells.
-    boxed_slots: HashSet<usize>,
+    boxed_slots:            HashSet<usize>,
     /// Boxed local slots of the function that encloses the closure being compiled.
-    capture_outer_boxed: HashSet<usize>,
-    in_function: bool,
-    unsafe_depth: usize,
+    capture_outer_boxed:    HashSet<usize>,
+    in_function:            bool,
+    unsafe_depth:           usize,
     /// Live count of guarded recursion levels (`primary`, `block`, index
     /// postfix); bounds parser recursion so hostile sources fail with a
     /// compile error instead of exhausting the host stack.
-    nesting_depth: usize,
+    nesting_depth:          usize,
     /// Number of import links above this compiler. Bounded by
     /// [`MAX_IMPORT_DEPTH`] so a long chain of distinct modules fails with a
     /// compile error instead of exhausting the host stack.
-    import_depth: usize,
-    root_capabilities: ModuleCapabilities,
-    root_permissions: ModulePermissions,
-    vm_settings: VmSettings,
+    import_depth:           usize,
+    root_capabilities:      ModuleCapabilities,
+    root_permissions:       ModulePermissions,
+    vm_settings:            VmSettings,
 }
 
 impl Compiler {
@@ -230,15 +252,15 @@ impl Compiler {
                     state.modules.insert(
                         filename.clone(),
                         ModuleInfo {
-                            name: name.clone(),
-                            capabilities: module_permissions.capabilities(),
-                            permissions: module_permissions,
+                            name:             name.clone(),
+                            capabilities:     module_permissions.capabilities(),
+                            permissions:      module_permissions,
                             function_exports: HashMap::new(),
-                            struct_exports: HashMap::new(),
-                            all_functions: HashSet::new(),
-                            all_structs: HashSet::new(),
-                            imports: Vec::new(),
-                            finalized: false,
+                            struct_exports:   HashMap::new(),
+                            all_functions:    HashSet::new(),
+                            all_structs:      HashSet::new(),
+                            imports:          Vec::new(),
+                            finalized:        false,
                         },
                     );
                     name
@@ -252,8 +274,8 @@ impl Compiler {
             eof_token: Token {
                 kind: TokenKind::Eof,
                 text: String::new(),
-                pos: source_len,
-                end: source_len,
+                pos:  source_len,
+                end:  source_len,
             },
             source_map,
             source_offsets: Vec::new(),
@@ -324,20 +346,20 @@ impl Compiler {
         // elements. Moving growable builders directly retained excess capacity
         // in every function's local-name table and in the final shared tables.
         Ok(Program {
-            code: self.code.into_boxed_slice().into_vec(),
-            source: Some(BytecodeSource::new(self.source_map, self.source_offsets)),
-            slot_count: self.symbols.slot_count(),
-            names: self.symbols.names.into_boxed_slice().into_vec(),
-            functions: state.functions.into_boxed_slice().into_vec(),
-            strings: state.strings.into_boxed_slice().into_vec(),
-            structs: state.structs.into_boxed_slice().into_vec(),
-            fields: state.fields.into_boxed_slice().into_vec(),
-            modules: state.module_defs.into_boxed_slice().into_vec(),
-            enum_variants: state.enum_variants.into_boxed_slice().into_vec(),
+            code:              self.code.into_boxed_slice().into_vec(),
+            source:            Some(BytecodeSource::new(self.source_map, self.source_offsets)),
+            slot_count:        self.symbols.slot_count(),
+            names:             self.symbols.names.into_boxed_slice().into_vec(),
+            functions:         state.functions.into_boxed_slice().into_vec(),
+            strings:           state.strings.into_boxed_slice().into_vec(),
+            structs:           state.structs.into_boxed_slice().into_vec(),
+            fields:            state.fields.into_boxed_slice().into_vec(),
+            modules:           state.module_defs.into_boxed_slice().into_vec(),
+            enum_variants:     state.enum_variants.into_boxed_slice().into_vec(),
             root_capabilities: self.root_capabilities,
-            root_permissions: self.root_permissions,
-            policy_trusted: true,
-            vm_settings: self.vm_settings,
+            root_permissions:  self.root_permissions,
+            policy_trusted:    true,
+            vm_settings:       self.vm_settings,
         })
     }
 
@@ -439,14 +461,18 @@ impl Compiler {
             TokenKind::Ident if self.peek_kind(1) == Some(TokenKind::Equal) => self.assignment_statement(),
             TokenKind::Return => self.return_statement(),
             TokenKind::Set => self.set_statement(),
-            TokenKind::Fn => Err(self.error(
-                "Function definitions are only allowed at top level and before executable statements",
-                self.current().clone(),
-            )),
-            TokenKind::Import | TokenKind::Struct | TokenKind::Export => Err(self.error(
-                "Imports, exports, and struct definitions are only allowed at top level before statements",
-                self.current().clone(),
-            )),
+            TokenKind::Fn => {
+                Err(self.error(
+                    "Function definitions are only allowed at top level and before executable statements",
+                    self.current().clone(),
+                ))
+            }
+            TokenKind::Import | TokenKind::Struct | TokenKind::Export => {
+                Err(self.error(
+                    "Imports, exports, and struct definitions are only allowed at top level before statements",
+                    self.current().clone(),
+                ))
+            }
             _ if self.is_expression_start() => self.expression_statement(),
             _ => Err(self.error("Expected statement", self.current().clone())),
         }
@@ -530,7 +556,7 @@ impl Compiler {
         self.expression()?;
         let exit_jump = self.emit_placeholder(Op::JumpIfZero);
         self.loops.push(LoopContext {
-            start: loop_start,
+            start:  loop_start,
             breaks: Vec::new(),
         });
         let result = self.block();
@@ -769,15 +795,15 @@ impl Compiler {
                     Token {
                         kind: TokenKind::Ident,
                         text: name,
-                        pos: 0,
-                        end: 0,
+                        pos:  0,
+                        end:  0,
                     },
                 ));
             }
             let index = state.structs.len();
             state.struct_indexes.insert(full_name.clone(), index);
             state.structs.push(StructDef {
-                name: full_name,
+                name:   full_name,
                 fields: fields.into_boxed_slice().into_vec(),
             });
             index
@@ -913,8 +939,8 @@ impl Compiler {
                     Token {
                         kind: TokenKind::Ident,
                         text: name.clone(),
-                        pos: 0,
-                        end: 0,
+                        pos:  0,
+                        end:  0,
                     },
                 ));
             }
@@ -1056,13 +1082,13 @@ impl Compiler {
         let restore_parent_capture_context = self.capture_outer_symbols.is_some();
         if restore_parent_capture_context {
             self.enclosing_captures.push(EnclosingCaptureContext {
-                captures: std::mem::take(&mut self.captures),
-                capture_slots: std::mem::take(&mut self.capture_slots),
-                outer_symbols: self.capture_outer_symbols.take(),
-                outer_slots: std::mem::take(&mut self.capture_outer_slots),
-                outer_globals: std::mem::take(&mut self.capture_outer_globals),
+                captures:       std::mem::take(&mut self.captures),
+                capture_slots:  std::mem::take(&mut self.capture_slots),
+                outer_symbols:  self.capture_outer_symbols.take(),
+                outer_slots:    std::mem::take(&mut self.capture_outer_slots),
+                outer_globals:  std::mem::take(&mut self.capture_outer_globals),
                 outer_function: std::mem::replace(&mut self.capture_outer_function, false),
-                outer_boxed: std::mem::take(&mut self.capture_outer_boxed),
+                outer_boxed:    std::mem::take(&mut self.capture_outer_boxed),
             });
         }
         let previous_capture_outer_boxed = std::mem::replace(&mut self.capture_outer_boxed, self.boxed_slots.clone());
@@ -1796,20 +1822,24 @@ impl Compiler {
         // `None` means the closure currently being compiled.
         match (context_index, source) {
             (None, ReadSlot::Local(slot)) => self.capture_outer_boxed.contains(&slot),
-            (Some(index), ReadSlot::Local(slot)) => self
-                .enclosing_captures
-                .get(index)
-                .is_some_and(|context| context.outer_boxed.contains(&slot)),
-            (None, ReadSlot::Capture(slot)) => self
-                .enclosing_captures
-                .last()
-                .and_then(|context| context.captures.get(slot))
-                .is_some_and(|capture| capture.boxed),
-            (Some(index), ReadSlot::Capture(slot)) => index
-                .checked_sub(1)
-                .and_then(|parent| self.enclosing_captures.get(parent))
-                .and_then(|context| context.captures.get(slot))
-                .is_some_and(|capture| capture.boxed),
+            (Some(index), ReadSlot::Local(slot)) => {
+                self.enclosing_captures
+                    .get(index)
+                    .is_some_and(|context| context.outer_boxed.contains(&slot))
+            }
+            (None, ReadSlot::Capture(slot)) => {
+                self.enclosing_captures
+                    .last()
+                    .and_then(|context| context.captures.get(slot))
+                    .is_some_and(|capture| capture.boxed)
+            }
+            (Some(index), ReadSlot::Capture(slot)) => {
+                index
+                    .checked_sub(1)
+                    .and_then(|parent| self.enclosing_captures.get(parent))
+                    .and_then(|context| context.captures.get(slot))
+                    .is_some_and(|capture| capture.boxed)
+            }
             (_, ReadSlot::Global(_)) => false,
         }
     }
@@ -2361,13 +2391,17 @@ mod tests {
     fn nesting_at_the_parser_limit_compiles() {
         // 127 parenthesized levels plus the innermost leaf expression make up
         // the 128 allowed recursion levels.
-        compiler(&parenthesized_nesting(127)).compile().expect("128 nesting levels stay within the parser limit");
+        compiler(&parenthesized_nesting(127))
+            .compile()
+            .expect("128 nesting levels stay within the parser limit");
     }
 
     #[test]
     fn nesting_one_level_past_the_limit_cites_source_location() {
         // `print ` occupies six bytes, so the 129th `(` sits at column 135.
-        let error = compiler(&parenthesized_nesting(129)).compile().expect_err("one nesting level over the limit");
+        let error = compiler(&parenthesized_nesting(129))
+            .compile()
+            .expect_err("one nesting level over the limit");
         let caret = format!("{}^", " ".repeat(134));
         let expected = format!(
             "tokens.to:1:135: Nesting depth exceeds the parser limit of 128\n{}\n{}",

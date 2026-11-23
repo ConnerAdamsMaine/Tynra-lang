@@ -62,7 +62,7 @@ struct SlotVersion(u32);
 #[derive(Debug, Clone, Copy)]
 pub(super) struct SlotRead {
     pub(super) slot: SlotId,
-    version: SlotVersion,
+    version:         SlotVersion,
 }
 
 impl SlotRead {
@@ -115,12 +115,12 @@ pub(super) enum Action {
 #[derive(Default)]
 pub(super) struct LocalBlock {
     pub(super) expressions: Vec<Expression>,
-    pub(super) effects: Vec<JitOp>,
-    actions: Vec<Action>,
-    pending_definition: Option<TempId>,
-    expression_origins: Vec<BytecodeOffset>,
-    action_origins: Vec<OpOrigin>,
-    origin: OpOrigin,
+    pub(super) effects:     Vec<JitOp>,
+    actions:                Vec<Action>,
+    pending_definition:     Option<TempId>,
+    expression_origins:     Vec<BytecodeOffset>,
+    action_origins:         Vec<OpOrigin>,
+    origin:                 OpOrigin,
 }
 
 impl LocalBlock {
@@ -205,7 +205,7 @@ impl LocalBlock {
 #[derive(Default, Clone, Copy)]
 struct SlotFact {
     version: SlotVersion,
-    value: Option<TempId>,
+    value:   Option<TempId>,
 }
 
 /// Generation-stamped dense facts avoid clearing all 65,536 possible slots
@@ -331,10 +331,12 @@ impl LocalOptimizer {
                     for index in next_definition..end {
                         let expression = match block.expressions[index] {
                             Expression::Slot(read) => Expression::Slot(self.read(read.slot)),
-                            Expression::Stored { source, fallback } => Expression::Stored {
-                                source,
-                                fallback: self.read(fallback.slot),
-                            },
+                            Expression::Stored { source, fallback } => {
+                                Expression::Stored {
+                                    source,
+                                    fallback: self.read(fallback.slot),
+                                }
+                            }
                             Expression::Copy { source, fallback } => {
                                 let read = match block.expression(source) {
                                     Expression::Slot(read) if read.version == self.read(read.slot).version => read,
@@ -562,7 +564,7 @@ mod tests {
         let slot = SlotId::parse(0).expect("slot");
         block.push_action(Action::Store {
             destination: slot,
-            value: last,
+            value:       last,
         });
         let before = block
             .define(Expression::Slot(SlotRead::new(slot)))
@@ -571,7 +573,7 @@ mod tests {
         block.push_action(Action::Materialize(before));
         block.push_action(Action::Store {
             destination: slot,
-            value: replacement,
+            value:       replacement,
         });
         let after = block
             .define(Expression::Slot(SlotRead::new(slot)))

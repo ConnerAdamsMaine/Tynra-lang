@@ -70,14 +70,16 @@ fn runtime_format_inner(context: &TynraRuntimeContext, value: &Value, seen: &mut
                         .collect::<Result<Vec<_>>>()?;
                     Ok(format!("[{}]", parts.join(", ")))
                 }
-                HeapData::Buffer(data) => Ok(format!(
-                    "buffer[{}]",
-                    data.as_slice()
-                        .iter()
-                        .map(|byte| format!("{byte:02x}"))
-                        .collect::<Vec<_>>()
-                        .join(" ")
-                )),
+                HeapData::Buffer(data) => {
+                    Ok(format!(
+                        "buffer[{}]",
+                        data.as_slice()
+                            .iter()
+                            .map(|byte| format!("{byte:02x}"))
+                            .collect::<Vec<_>>()
+                            .join(" ")
+                    ))
+                }
                 HeapData::Struct(record) => {
                     let fields = record.fields();
                     let type_name = object.type_name.clone();

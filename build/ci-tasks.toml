@@ -8,7 +8,7 @@ PYTHON_VERSION = "3.12"
 
 [tasks.ci-fmt-check]
 description = "CI: cargo fmt --all --check + taplo lint (fail hard, no fallback)"
-env.RUSTUP_TOOLCHAIN = "nightly"
+env.RUSTUP_TOOLCHAIN = "nightly-2026-09-26"
 command = "cargo"
 args = ["fmt", "--all", "--check"]
 

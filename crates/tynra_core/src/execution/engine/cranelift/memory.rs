@@ -70,9 +70,11 @@ impl JITMemoryProvider for MappedMemory {
     }
 
     fn finalize(&mut self, branch_protection: BranchProtection) -> ModuleResult<()> {
-        let failure = |err| ModuleError::Allocation {
-            message: "JIT mapping finalization",
-            err,
+        let failure = |err| {
+            ModuleError::Allocation {
+                message: "JIT mapping finalization",
+                err,
+            }
         };
         if branch_protection != BranchProtection::None {
             return Err(failure(io::Error::new(

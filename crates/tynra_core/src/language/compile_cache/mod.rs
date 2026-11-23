@@ -12,7 +12,13 @@ use serde::{Deserialize, Serialize};
 
 use self::origins::SourceInput;
 use crate::{
-    ModuleResolver, ResolverInput, Result, TynraError, VerifiedProgram, content_digest, load_verified_artifact,
+    ModuleResolver,
+    ResolverInput,
+    Result,
+    TynraError,
+    VerifiedProgram,
+    content_digest,
+    load_verified_artifact,
     write_binary_artifact,
 };
 
@@ -41,25 +47,25 @@ pub enum CompileCacheStatus {
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 struct CacheRecord {
-    format_version: u32,
-    compiler_version: String,
-    optimize: bool,
-    root: PathBuf,
-    fingerprint: String,
-    module_count: usize,
-    input_bytes: usize,
+    format_version:       u32,
+    compiler_version:     String,
+    optimize:             bool,
+    root:                 PathBuf,
+    fingerprint:          String,
+    module_count:         usize,
+    input_bytes:          usize,
     /// Earliest expiry among module signatures verified during compilation.
     /// `None` means the source graph did not require module signatures.
     signature_expires_at: Option<u64>,
-    inputs: Vec<CacheInput>,
-    resolutions: Vec<CacheResolution>,
-    modules: Vec<CacheModule>,
+    inputs:               Vec<CacheInput>,
+    resolutions:          Vec<CacheResolution>,
+    modules:              Vec<CacheModule>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 struct CacheInput {
-    path: PathBuf,
-    digest: Option<String>,
+    path:     PathBuf,
+    digest:   Option<String>,
     identity: Option<CacheInputIdentity>,
 }
 
@@ -68,7 +74,7 @@ struct CacheInput {
 /// trust decision because timestamps and lengths can be preserved or spoofed.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 struct CacheInputIdentity {
-    size_bytes: u64,
+    size_bytes:          u64,
     modified_unix_nanos: Option<u64>,
 }
 
@@ -85,12 +91,12 @@ struct CacheModule {
 }
 
 pub(crate) struct IncrementalCandidate {
-    pub(crate) program: Option<VerifiedProgram>,
-    pub(crate) module_path: PathBuf,
-    pub(crate) module_name: String,
+    pub(crate) program:       Option<VerifiedProgram>,
+    pub(crate) module_path:   PathBuf,
+    pub(crate) module_name:   String,
     pub(crate) module_source: Option<String>,
     pub(crate) module_digest: [u8; 16],
-    record: CacheRecord,
+    record:                   CacheRecord,
 }
 
 pub(crate) enum CacheLookup {
@@ -280,7 +286,7 @@ pub(crate) fn remember_bypass(root: &Path, optimize: bool) {
 
 #[derive(Debug)]
 struct BypassEntry {
-    root: PathBuf,
+    root:     PathBuf,
     optimize: bool,
 }
 
@@ -313,10 +319,12 @@ pub(crate) fn store(
         signature_expires_at: resolver.signed_module_valid_until(),
         inputs: inputs
             .into_iter()
-            .map(|(path, digest)| CacheInput {
-                identity: digest.as_ref().and_then(|_| cache_input_identity(&path)),
-                path,
-                digest: digest.map(hex::encode),
+            .map(|(path, digest)| {
+                CacheInput {
+                    identity: digest.as_ref().and_then(|_| cache_input_identity(&path)),
+                    path,
+                    digest: digest.map(hex::encode),
+                }
             })
             .collect(),
         resolutions: resolver
@@ -361,8 +369,8 @@ pub(crate) fn store_incremental(
         candidate.module_path.clone(),
         CacheInput {
             identity: cache_input_identity(&candidate.module_path),
-            path: candidate.module_path.clone(),
-            digest: Some(hex::encode(candidate.module_digest)),
+            path:     candidate.module_path.clone(),
+            digest:   Some(hex::encode(candidate.module_digest)),
         },
     );
     candidate.record.inputs = inputs.into_values().collect();
@@ -439,11 +447,13 @@ enum InputMetadataMatch {
 
 fn input_metadata_match(input: &CacheInput) -> InputMetadataMatch {
     match (&input.digest, &input.identity) {
-        (Some(_), Some(expected)) => match cache_input_identity(&input.path) {
-            Some(actual) if actual == *expected => InputMetadataMatch::Same,
-            Some(_) => InputMetadataMatch::Changed,
-            None => InputMetadataMatch::Unavailable,
-        },
+        (Some(_), Some(expected)) => {
+            match cache_input_identity(&input.path) {
+                Some(actual) if actual == *expected => InputMetadataMatch::Same,
+                Some(_) => InputMetadataMatch::Changed,
+                None => InputMetadataMatch::Unavailable,
+            }
+        }
         (Some(_), None) => InputMetadataMatch::Unavailable,
         (None, _) if input.path.exists() => InputMetadataMatch::Changed,
         (None, _) => InputMetadataMatch::Same,
@@ -551,9 +561,9 @@ fn signature_cache_entry_is_current(expires_at: Option<u64>) -> Result<bool> {
 
 struct CachePaths {
     directory: PathBuf,
-    metadata: PathBuf,
-    artifact: PathBuf,
-    origins: PathBuf,
+    metadata:  PathBuf,
+    artifact:  PathBuf,
+    origins:   PathBuf,
 }
 
 fn cache_paths(root: &Path, optimize: bool) -> CachePaths {

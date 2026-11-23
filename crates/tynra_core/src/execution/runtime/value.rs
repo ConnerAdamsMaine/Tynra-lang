@@ -2,7 +2,7 @@ use crate::TypeKind;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct HeapRef {
-    pub(crate) address: usize,
+    pub(crate) address:    usize,
     pub(crate) generation: u64,
 }
 
@@ -123,12 +123,12 @@ impl CastKind {
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct RawPointer {
-    pub(crate) address: usize,
-    pub(crate) kind: PointerKind,
-    pub(crate) index: i64,
-    pub(crate) field: String,
+    pub(crate) address:    usize,
+    pub(crate) kind:       PointerKind,
+    pub(crate) index:      i64,
+    pub(crate) field:      String,
     pub(crate) generation: u64,
-    pub(crate) cast: CastKind,
+    pub(crate) cast:       CastKind,
 }
 
 impl RawPointer {

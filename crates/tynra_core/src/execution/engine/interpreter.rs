@@ -40,10 +40,12 @@ impl ScalarFunction {
             }
             fuel -= 1;
             // Lowering proves stack heights, operands and successor indices.
-            let height = self.stack_heights()[pc].ok_or_else(|| EngineError::InvalidIr {
-                function: self.name().to_owned(),
-                instruction: pc,
-                message: "execution reached an unreachable instruction".to_owned(),
+            let height = self.stack_heights()[pc].ok_or_else(|| {
+                EngineError::InvalidIr {
+                    function:    self.name().to_owned(),
+                    instruction: pc,
+                    message:     "execution reached an unreachable instruction".to_owned(),
+                }
             })?;
             pc += 1;
             match self.instructions()[instruction] {
@@ -69,9 +71,9 @@ impl ScalarFunction {
                 }
                 Instruction::Call(..) => {
                     return Err(EngineError::InvalidIr {
-                        function: self.name().to_owned(),
+                        function:    self.name().to_owned(),
                         instruction: pc,
-                        message: "call instructions require ScalarProgram execution".to_owned(),
+                        message:     "call instructions require ScalarProgram execution".to_owned(),
                     });
                 }
                 Instruction::Return => return Ok(stack[height - 1]),

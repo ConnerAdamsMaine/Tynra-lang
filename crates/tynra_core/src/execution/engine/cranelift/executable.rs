@@ -15,7 +15,7 @@ pub(super) fn jit_builder() -> Result<JITBuilder, EngineError> {
     if !cfg!(target_arch = "x86_64") {
         return Err(EngineError::BackendUnavailable {
             backend: "cranelift",
-            reason: "owned executable mappings currently support only x86-64".to_owned(),
+            reason:  "owned executable mappings currently support only x86-64".to_owned(),
         });
     }
     let mut flags = settings::builder();
@@ -29,19 +29,23 @@ pub(super) fn jit_builder() -> Result<JITBuilder, EngineError> {
             .map_err(|error| EngineError::Codegen(error.to_string()))?;
     }
     let isa = cranelift_native::builder()
-        .map_err(|reason| EngineError::BackendUnavailable {
-            backend: "cranelift",
-            reason: reason.to_owned(),
+        .map_err(|reason| {
+            EngineError::BackendUnavailable {
+                backend: "cranelift",
+                reason:  reason.to_owned(),
+            }
         })?
         .finish(settings::Flags::new(flags))
-        .map_err(|error| EngineError::BackendUnavailable {
-            backend: "cranelift",
-            reason: error.to_string(),
+        .map_err(|error| {
+            EngineError::BackendUnavailable {
+                backend: "cranelift",
+                reason:  error.to_string(),
+            }
         })?;
     if isa.pointer_type() != types::I64 {
         return Err(EngineError::BackendUnavailable {
             backend: "cranelift",
-            reason: "the generated frame ABI requires 64-bit pointers".to_owned(),
+            reason:  "the generated frame ABI requires 64-bit pointers".to_owned(),
         });
     }
     let mut builder = JITBuilder::with_isa(isa, default_libcall_names());
@@ -68,8 +72,8 @@ impl Drop for ModuleMemory {
 /// generated machine code. It never calls the scalar interpreter or the VM.
 pub struct CraneliftFunction {
     function: ScalarFunction,
-    entry: Entry,
-    _memory: ModuleMemory,
+    entry:    Entry,
+    _memory:  ModuleMemory,
 }
 
 impl CraneliftFunction {
@@ -141,14 +145,14 @@ mod windows_page_protection_tests {
     #[repr(C)]
     #[derive(Default)]
     struct MemoryInformation {
-        base: *mut c_void,
-        allocation_base: *mut c_void,
+        base:               *mut c_void,
+        allocation_base:    *mut c_void,
         allocation_protect: u32,
-        partition_id: u16,
-        region_size: usize,
-        state: u32,
-        protect: u32,
-        kind: u32,
+        partition_id:       u16,
+        region_size:        usize,
+        state:              u32,
+        protect:            u32,
+        kind:               u32,
     }
 
     #[link(name = "kernel32")]
@@ -190,7 +194,9 @@ mod linux_page_protection_tests {
     fn covers(line: &str, address: usize) -> bool {
         let mut fields = line.split_whitespace();
         let Some(range) = fields.next() else { return false };
-        let Some((start, end)) = range.split_once('-') else { return false };
+        let Some((start, end)) = range.split_once('-') else {
+            return false;
+        };
         let (Ok(start), Ok(end)) = (usize::from_str_radix(start, 16), usize::from_str_radix(end, 16)) else {
             return false;
         };

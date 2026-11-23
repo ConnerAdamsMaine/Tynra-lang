@@ -10,14 +10,14 @@ type ThreadResult = (Result<Value>, Vec<u8>);
 pub(crate) struct TynraMutex {
     // None = unlocked; Some(tid) = locked by thread tid
     state: Mutex<Option<ThreadId>>,
-    cond: Condvar,
+    cond:  Condvar,
 }
 
 impl TynraMutex {
     pub(crate) fn new() -> Arc<Self> {
         Arc::new(Self {
             state: Mutex::new(None),
-            cond: Condvar::new(),
+            cond:  Condvar::new(),
         })
     }
 

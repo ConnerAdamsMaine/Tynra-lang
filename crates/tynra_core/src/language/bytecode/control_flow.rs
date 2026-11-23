@@ -48,8 +48,8 @@ impl fmt::Display for StackDepth {
 
 #[derive(Debug)]
 pub(crate) struct BasicBlock {
-    start: BytecodeOffset,
-    end: BytecodeOffset,
+    start:                  BytecodeOffset,
+    end:                    BytecodeOffset,
     /// None means unreachable, not an assumed empty incoming stack.
     pub(crate) entry_depth: Option<StackDepth>,
 }
@@ -76,10 +76,7 @@ impl InstructionFlow {
                     .ok()
                     .filter(|&target| target < code_len)
                     .ok_or_else(|| {
-                        TynraError::compile(format!(
-                            "Verifier: instruction {pc} in {chunk_name} targets {}",
-                            instr.arg
-                        ))
+                        TynraError::compile(format!("Verifier: instruction {pc} in {chunk_name} targets {}", instr.arg))
                     })?;
                 Ok(Self::Branch(BytecodeOffset::parse(target)?))
             }
@@ -91,7 +88,7 @@ impl InstructionFlow {
 
 pub(super) struct BlockStarts {
     starts: Vec<BytecodeOffset>,
-    end: BytecodeOffset,
+    end:    BytecodeOffset,
 }
 
 impl BlockStarts {
@@ -100,7 +97,7 @@ impl BlockStarts {
             // Entry zero is implicit. Straight-line chunks need no temporary
             // leader allocation before their single boxed block is installed.
             starts: Vec::new(),
-            end: BytecodeOffset::parse(code_len)?,
+            end:    BytecodeOffset::parse(code_len)?,
         })
     }
 
@@ -123,8 +120,8 @@ impl BlockStarts {
     pub(super) fn finish(mut self, depths: &[Option<StackDepth>]) -> Box<[BasicBlock]> {
         if self.starts.is_empty() {
             return Box::new([BasicBlock {
-                start: BytecodeOffset(0),
-                end: self.end,
+                start:       BytecodeOffset(0),
+                end:         self.end,
                 entry_depth: depths[0],
             }]);
         }
@@ -135,10 +132,12 @@ impl BlockStarts {
             .iter()
             .copied()
             .enumerate()
-            .map(|(index, start)| BasicBlock {
-                start,
-                end: self.starts.get(index + 1).copied().unwrap_or(self.end),
-                entry_depth: depths[start.index()],
+            .map(|(index, start)| {
+                BasicBlock {
+                    start,
+                    end: self.starts.get(index + 1).copied().unwrap_or(self.end),
+                    entry_depth: depths[start.index()],
+                }
             })
             .collect()
     }

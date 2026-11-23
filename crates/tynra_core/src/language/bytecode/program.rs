@@ -69,9 +69,11 @@ impl ModuleCapability {
             "graphics" | "gpu" => Ok(Self::Graphics),
             "hardware" => Ok(Self::Hardware),
             "linux_pipelines" | "pipelines" => Ok(Self::LinuxPipelines),
-            _ => Err(TynraError::compile(format!(
-                "Unknown module capability {name:?}; expected filesystem, environment, threads, unsafe_memory, network (or sockets), graphics (or gpu), hardware, or linux_pipelines"
-            ))),
+            _ => {
+                Err(TynraError::compile(format!(
+                    "Unknown module capability {name:?}; expected filesystem, environment, threads, unsafe_memory, network (or sockets), graphics (or gpu), hardware, or linux_pipelines"
+                )))
+            }
         }
     }
 }
@@ -156,20 +158,20 @@ impl ModuleCapabilities {
 /// a signed declaration into a broader grant.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct ModulePermissions {
-    capabilities: ModuleCapabilities,
-    filesystem_read: bool,
-    filesystem_write: bool,
+    capabilities:            ModuleCapabilities,
+    filesystem_read:         bool,
+    filesystem_write:        bool,
     /// `None` is the legacy/configured broad environment grant. `Some` is an
     /// exact signed-manifest allowlist, including `Some(vec![])` for no grant.
-    environment_read: Option<Vec<String>>,
-    network_outbound: bool,
-    network_listen: bool,
-    process_spawn: bool,
-    ffi_allowed: bool,
-    graphics_gpu: bool,
-    hardware_access: bool,
-    threads_allowed: bool,
-    unsafe_memory_allowed: bool,
+    environment_read:        Option<Vec<String>>,
+    network_outbound:        bool,
+    network_listen:          bool,
+    process_spawn:           bool,
+    ffi_allowed:             bool,
+    graphics_gpu:            bool,
+    hardware_access:         bool,
+    threads_allowed:         bool,
+    unsafe_memory_allowed:   bool,
     linux_pipelines_allowed: bool,
 }
 
@@ -309,9 +311,7 @@ impl ModulePermissions {
             linux_pipelines_allowed,
         );
         if !expected.is_subset_of(capabilities) {
-            return Err(TynraError::compile(
-                "Artifact module detailed permissions exceed its declared capabilities",
-            ));
+            return Err(TynraError::compile("Artifact module detailed permissions exceed its declared capabilities"));
         }
         Ok(Self {
             capabilities,
@@ -442,22 +442,22 @@ impl ModulePermissions {
 
 #[derive(Debug, Clone)]
 pub struct Function {
-    pub(crate) name: String,
+    pub(crate) name:           String,
     /// Generic parameters are erased at runtime. They are retained in the
     /// program metadata so v2 tooling and artifact consumers can inspect the
     /// declared parametric API.
     pub(crate) generic_params: Vec<String>,
-    pub(crate) param_count: usize,
-    pub(crate) code: Vec<Instr>,
-    pub(crate) source: Option<std::sync::Arc<BytecodeSource>>,
-    pub(crate) slot_count: usize,
-    pub(crate) names: Vec<String>,
-    pub(crate) decorators: Vec<Decorator>,
+    pub(crate) param_count:    usize,
+    pub(crate) code:           Vec<Instr>,
+    pub(crate) source:         Option<std::sync::Arc<BytecodeSource>>,
+    pub(crate) slot_count:     usize,
+    pub(crate) names:          Vec<String>,
+    pub(crate) decorators:     Vec<Decorator>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct StructDef {
-    pub(crate) name: String,
+    pub(crate) name:   String,
     pub(crate) fields: Vec<String>,
 }
 
@@ -467,53 +467,53 @@ pub struct StructDef {
 /// nested enum-name lookup is needed on the execution hot path.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct EnumVariantDef {
-    pub enum_name: String,
+    pub enum_name:    String,
     pub variant_name: String,
-    pub tag: u32,
-    pub fields: Vec<String>,
+    pub tag:          u32,
+    pub fields:       Vec<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ModuleImportDef {
-    pub alias: String,
-    pub path: String,
-    pub module: String,
+    pub alias:    String,
+    pub path:     String,
+    pub module:   String,
     pub resolved: String,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ModuleDef {
-    pub(crate) name: String,
-    pub(crate) path: String,
-    pub(crate) imports: Vec<ModuleImportDef>,
+    pub(crate) name:               String,
+    pub(crate) path:               String,
+    pub(crate) imports:            Vec<ModuleImportDef>,
     pub(crate) exported_functions: Vec<String>,
-    pub(crate) exported_structs: Vec<String>,
-    pub(crate) capabilities: ModuleCapabilities,
-    pub(crate) permissions: ModulePermissions,
+    pub(crate) exported_structs:   Vec<String>,
+    pub(crate) capabilities:       ModuleCapabilities,
+    pub(crate) permissions:        ModulePermissions,
 }
 
 #[derive(Debug, Clone)]
 pub struct Program {
-    pub(crate) code: Vec<Instr>,
-    pub(crate) source: Option<std::sync::Arc<BytecodeSource>>,
-    pub(crate) slot_count: usize,
-    pub(crate) names: Vec<String>,
-    pub(crate) functions: Vec<Function>,
-    pub(crate) strings: Vec<String>,
-    pub(crate) structs: Vec<StructDef>,
-    pub(crate) fields: Vec<String>,
-    pub(crate) modules: Vec<ModuleDef>,
-    pub(crate) enum_variants: Vec<EnumVariantDef>,
+    pub(crate) code:              Vec<Instr>,
+    pub(crate) source:            Option<std::sync::Arc<BytecodeSource>>,
+    pub(crate) slot_count:        usize,
+    pub(crate) names:             Vec<String>,
+    pub(crate) functions:         Vec<Function>,
+    pub(crate) strings:           Vec<String>,
+    pub(crate) structs:           Vec<StructDef>,
+    pub(crate) fields:            Vec<String>,
+    pub(crate) modules:           Vec<ModuleDef>,
+    pub(crate) enum_variants:     Vec<EnumVariantDef>,
     /// Authority available to root code. Imported modules retain their own,
     /// narrower grants even when called by root code.
     pub(crate) root_capabilities: ModuleCapabilities,
-    pub(crate) root_permissions: ModulePermissions,
+    pub(crate) root_permissions:  ModulePermissions,
     /// Decoded artifacts are data, not an authority grant. This flag is set
     /// only by compiler output or an embedding that explicitly authenticates
     /// an artifact before opting into its serialized policy.
-    pub(crate) policy_trusted: bool,
+    pub(crate) policy_trusted:    bool,
     /// Per-program limits selected by the project configuration.
-    pub(crate) vm_settings: VmSettings,
+    pub(crate) vm_settings:       VmSettings,
 }
 
 // Source origins are diagnostic context, not executable/artifact identity.
@@ -983,9 +983,9 @@ pub struct VerifiedProgram {
 
 #[derive(Debug)]
 struct VerifiedProgramData {
-    program: std::sync::Arc<Program>,
-    fingerprint: std::sync::OnceLock<String>,
-    certificate: VerificationCertificate,
+    program:       std::sync::Arc<Program>,
+    fingerprint:   std::sync::OnceLock<String>,
+    certificate:   VerificationCertificate,
     storage_bytes: std::sync::OnceLock<usize>,
 }
 

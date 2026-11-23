@@ -339,11 +339,17 @@ fn native_program_rejects_arity_mismatch_before_execution() {
     let machine = native(&scalar);
     assert!(matches!(
         machine.invoke(&[], u64::MAX),
-        Err(EngineError::InvalidArguments { expected: 1, actual: 0 })
+        Err(EngineError::InvalidArguments {
+            expected: 1,
+            actual:   0,
+        })
     ));
     assert!(matches!(
         machine.invoke(&[1, 2], u64::MAX),
-        Err(EngineError::InvalidArguments { expected: 1, actual: 2 })
+        Err(EngineError::InvalidArguments {
+            expected: 1,
+            actual:   2,
+        })
     ));
 }
 

@@ -45,17 +45,11 @@ jobs:
       - name: "Checkout"
         uses: actions/checkout@v4
 
-      # IMPORTANT: nightly must not respect rust-toolchain.toml (stable). Remove it so
-      # rustup respects the explicit toolchain input. See docs/CI_CD.md.
-      - name: "Remove stable toolchain pin"
-        shell: "bash"
-        run: rm -f rust-toolchain.toml
-
       - name: "Setup Rust (nightly)"
         uses: "./.github/actions/setup-rust"
         with:
           target: "${{ matrix.target }}"
-          toolchain: "nightly"
+          toolchain: "nightly-2026-09-26"
           components: "clippy,rustfmt"
 
       - name: "${{ matrix.task }} (nightly)"

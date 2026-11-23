@@ -20,15 +20,15 @@ pub enum EngineError {
     UnknownFunction(String),
     #[error("{function} instruction {instruction}: unsupported opcode {opcode}")]
     UnsupportedInstruction {
-        function: String,
+        function:    String,
         instruction: usize,
-        opcode: String,
+        opcode:      String,
     },
     #[error("{function} instruction {instruction}: invalid scalar IR: {message}")]
     InvalidIr {
-        function: String,
+        function:    String,
         instruction: usize,
-        message: String,
+        message:     String,
     },
     #[error("Expected {expected} arguments, received {actual}")]
     InvalidArguments { expected: usize, actual: usize },

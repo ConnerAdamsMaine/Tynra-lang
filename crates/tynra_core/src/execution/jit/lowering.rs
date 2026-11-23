@@ -17,10 +17,10 @@ mod storage_tests;
 /// Incoming values stay physical; roots are the deferred values above them.
 #[derive(Default)]
 pub(super) struct SymbolicLowerer {
-    block: LocalBlock,
-    roots: Vec<TempId>,
-    optimizer: LocalOptimizer,
-    encoder: LocalEncoder,
+    block:          LocalBlock,
+    roots:          Vec<TempId>,
+    optimizer:      LocalOptimizer,
+    encoder:        LocalEncoder,
     physical_depth: usize,
 }
 

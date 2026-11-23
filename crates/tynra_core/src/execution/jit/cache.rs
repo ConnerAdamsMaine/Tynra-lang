@@ -3,7 +3,14 @@ use std::io::Write;
 
 use super::compiled_cache::{CompiledPrograms, JitCompiledCacheStats};
 use crate::{
-    JitOp, JitProgram, Program, Result, TynraMemory, TynraRunReport, VerifiedProgram, compile_source_verified,
+    JitOp,
+    JitProgram,
+    Program,
+    Result,
+    TynraMemory,
+    TynraRunReport,
+    VerifiedProgram,
+    compile_source_verified,
     content_digest,
 };
 
@@ -16,8 +23,8 @@ pub const DEFAULT_SOURCE_CACHE_MAX_BYTES: usize = 8 * 1024 * 1024;
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct JitOptions {
     hot_back_edge_threshold: u16,
-    execution_profile: bool,
-    call_feedback: bool,
+    execution_profile:       bool,
+    call_feedback:           bool,
 }
 
 impl JitOptions {
@@ -25,8 +32,8 @@ impl JitOptions {
     pub const fn new() -> Self {
         Self {
             hot_back_edge_threshold: DEFAULT_HOT_BACK_EDGE_THRESHOLD,
-            execution_profile: false,
-            call_feedback: false,
+            execution_profile:       false,
+            call_feedback:           false,
         }
     }
 
@@ -83,61 +90,61 @@ impl Default for JitOptions {
 
 #[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
 pub struct JitStats {
-    pub compiled_chunks: usize,
-    pub compiled_ops: usize,
-    pub hot_back_edges: u64,
-    pub hot_ranges: usize,
-    pub quickened_ops: usize,
+    pub compiled_chunks:               usize,
+    pub compiled_ops:                  usize,
+    pub hot_back_edges:                u64,
+    pub hot_ranges:                    usize,
+    pub quickened_ops:                 usize,
     /// Number of transient operand stacks allocated because no reusable
     /// stack had enough capacity.
-    pub operand_stack_allocations: u64,
+    pub operand_stack_allocations:     u64,
     /// Number of runs that borrowed a previously allocated operand stack.
-    pub operand_stack_reuses: u64,
+    pub operand_stack_reuses:          u64,
     /// Stacks currently retained for future non-reentrant executions.
-    pub cached_operand_stacks: usize,
+    pub cached_operand_stacks:         usize,
     /// Total capacity of the retained operand stacks.
     pub cached_operand_stack_capacity: usize,
     /// Nonempty function-frame allocations during executions (main excluded).
-    pub frame_memory_allocations: u64,
+    pub frame_memory_allocations:      u64,
     /// Reuses of completely cleared function memory within one execution.
-    pub frame_memory_reuses: u64,
+    pub frame_memory_reuses:           u64,
     /// Maximum simultaneously active Tynra calls, excluding main.
-    pub peak_call_depth: usize,
+    pub peak_call_depth:               usize,
     /// Peak idle frame memory within any run; no frames survive a run.
-    pub peak_idle_frame_bytes: usize,
+    pub peak_idle_frame_bytes:         usize,
 }
 
 #[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
 pub struct JitCacheStats {
-    pub programs: usize,
-    pub source_programs: usize,
-    pub source_bytes: usize,
-    pub source_hits: u64,
-    pub source_misses: u64,
-    pub source_compilations: u64,
-    pub source_evictions: u64,
-    pub source_bypasses: u64,
-    pub compiled_chunks: usize,
-    pub compiled_ops: usize,
-    pub hot_back_edges: u64,
-    pub hot_ranges: usize,
-    pub quickened_ops: usize,
-    pub operand_stack_allocations: u64,
-    pub operand_stack_reuses: u64,
-    pub cached_operand_stacks: usize,
+    pub programs:                      usize,
+    pub source_programs:               usize,
+    pub source_bytes:                  usize,
+    pub source_hits:                   u64,
+    pub source_misses:                 u64,
+    pub source_compilations:           u64,
+    pub source_evictions:              u64,
+    pub source_bypasses:               u64,
+    pub compiled_chunks:               usize,
+    pub compiled_ops:                  usize,
+    pub hot_back_edges:                u64,
+    pub hot_ranges:                    usize,
+    pub quickened_ops:                 usize,
+    pub operand_stack_allocations:     u64,
+    pub operand_stack_reuses:          u64,
+    pub cached_operand_stacks:         usize,
     pub cached_operand_stack_capacity: usize,
-    pub frame_memory_allocations: u64,
-    pub frame_memory_reuses: u64,
-    pub peak_call_depth: usize,
-    pub peak_idle_frame_bytes: usize,
+    pub frame_memory_allocations:      u64,
+    pub frame_memory_reuses:           u64,
+    pub peak_call_depth:               usize,
+    pub peak_idle_frame_bytes:         usize,
 }
 
 /// Operand-stack traffic attributed to one lowered JIT opcode.
 #[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
 pub struct JitOpcodeProfile {
-    pub dispatches: u64,
+    pub dispatches:           u64,
     pub operand_stack_pushes: u64,
-    pub operand_stack_pops: u64,
+    pub operand_stack_pops:   u64,
 }
 
 /// Optional execution attribution for a compiled JIT program.
@@ -147,23 +154,23 @@ pub struct JitOpcodeProfile {
 /// includes stack work that a fused operation intentionally eliminates.
 #[derive(Debug, Default, Clone, PartialEq, Eq)]
 pub struct JitExecutionProfile {
-    pub dispatches: u64,
-    pub operand_stack_pushes: u64,
-    pub operand_stack_pops: u64,
-    pub max_operand_stack_depth: usize,
+    pub dispatches:                u64,
+    pub operand_stack_pushes:      u64,
+    pub operand_stack_pops:        u64,
+    pub max_operand_stack_depth:   usize,
     /// Attempts observed while a site is sampling, including failing ones.
-    pub feedback_samples: u64,
-    pub specialization_hits: u64,
-    pub specialization_misses: u64,
+    pub feedback_samples:          u64,
+    pub specialization_hits:       u64,
+    pub specialization_misses:     u64,
     pub specialization_promotions: u64,
-    pub specialization_demotions: u64,
+    pub specialization_demotions:  u64,
     /// Successful dynamic entries observed by the bounded call-site sampler.
-    pub call_feedback_samples: u64,
-    pub call_guard_hits: u64,
-    pub call_guard_misses: u64,
-    pub call_specializations: u64,
-    pub call_deoptimizations: u64,
-    pub opcodes: BTreeMap<String, JitOpcodeProfile>,
+    pub call_feedback_samples:     u64,
+    pub call_guard_hits:           u64,
+    pub call_guard_misses:         u64,
+    pub call_specializations:      u64,
+    pub call_deoptimizations:      u64,
+    pub opcodes:                   BTreeMap<String, JitOpcodeProfile>,
 }
 
 impl JitExecutionProfile {
@@ -193,42 +200,42 @@ impl JitExecutionProfile {
 
 #[derive(Debug, Clone)]
 struct SourceCacheEntry {
-    source: String,
-    program: VerifiedProgram,
+    source:    String,
+    program:   VerifiedProgram,
     last_used: u64,
 }
 
 #[derive(Debug, Clone)]
 pub struct JitCache {
-    cache: CompiledPrograms,
-    source_cache: HashMap<[u8; 16], Vec<SourceCacheEntry>>,
-    source_cache_bytes: usize,
-    source_access_clock: u64,
-    source_hits: u64,
-    source_misses: u64,
-    source_compilations: u64,
-    source_evictions: u64,
-    source_bypasses: u64,
+    cache:                    CompiledPrograms,
+    source_cache:             HashMap<[u8; 16], Vec<SourceCacheEntry>>,
+    source_cache_bytes:       usize,
+    source_access_clock:      u64,
+    source_hits:              u64,
+    source_misses:            u64,
+    source_compilations:      u64,
+    source_evictions:         u64,
+    source_bypasses:          u64,
     source_cache_max_entries: usize,
-    source_cache_max_bytes: usize,
-    options: JitOptions,
+    source_cache_max_bytes:   usize,
+    options:                  JitOptions,
 }
 
 impl Default for JitCache {
     fn default() -> Self {
         Self {
-            cache: CompiledPrograms::default(),
-            source_cache: HashMap::new(),
-            source_cache_bytes: 0,
-            source_access_clock: 0,
-            source_hits: 0,
-            source_misses: 0,
-            source_compilations: 0,
-            source_evictions: 0,
-            source_bypasses: 0,
+            cache:                    CompiledPrograms::default(),
+            source_cache:             HashMap::new(),
+            source_cache_bytes:       0,
+            source_access_clock:      0,
+            source_hits:              0,
+            source_misses:            0,
+            source_compilations:      0,
+            source_evictions:         0,
+            source_bypasses:          0,
             source_cache_max_entries: DEFAULT_SOURCE_CACHE_MAX_ENTRIES,
-            source_cache_max_bytes: DEFAULT_SOURCE_CACHE_MAX_BYTES,
-            options: JitOptions::default(),
+            source_cache_max_bytes:   DEFAULT_SOURCE_CACHE_MAX_BYTES,
+            options:                  JitOptions::default(),
         }
     }
 }

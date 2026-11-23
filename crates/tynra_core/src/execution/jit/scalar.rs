@@ -1,7 +1,15 @@
 //! Typed operands shared by symbolic lowering and direct scalar execution.
 
 use crate::{
-    JitOp, Op, Result, TynraError, Value, checked_div_int, runtime_add_int, runtime_compare_int, runtime_mul_int,
+    JitOp,
+    Op,
+    Result,
+    TynraError,
+    Value,
+    checked_div_int,
+    runtime_add_int,
+    runtime_compare_int,
+    runtime_mul_int,
     runtime_sub_int,
 };
 

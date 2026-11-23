@@ -25,7 +25,7 @@ unsafe extern "system" {
 
 struct Region {
     address: NonNull<u8>,
-    length: usize,
+    length:  usize,
 }
 
 impl Drop for Region {

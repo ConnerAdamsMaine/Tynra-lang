@@ -169,8 +169,20 @@ mod jit {
     fn cranelift_arity_and_module_lifetime_are_owned() {
         for _ in 0..32 {
             let jit = CraneliftFunction::compile(&scalar("fn test(a) { return a + 1 }")).unwrap();
-            assert!(matches!(jit.invoke(&[], 100), Err(EngineError::InvalidArguments { expected: 1, actual: 0 })));
-            assert!(matches!(jit.invoke(&[1, 2], 100), Err(EngineError::InvalidArguments { expected: 1, actual: 2 })));
+            assert!(matches!(
+                jit.invoke(&[], 100),
+                Err(EngineError::InvalidArguments {
+                    expected: 1,
+                    actual:   0,
+                })
+            ));
+            assert!(matches!(
+                jit.invoke(&[1, 2], 100),
+                Err(EngineError::InvalidArguments {
+                    expected: 1,
+                    actual:   2,
+                })
+            ));
             for n in -8..8 {
                 assert_eq!(jit.invoke(&[n], 100).unwrap(), n + 1);
             }

@@ -169,9 +169,9 @@ pub enum TynraAllocatorError {
         /// Bytes the caller asked for.
         requested: usize,
         /// Live bytes in the table at the time of the failure.
-        live: usize,
+        live:      usize,
         /// Configured byte limit.
-        limit: usize,
+        limit:     usize,
     },
     /// The requested size was not valid (e.g. zero when zero-sized types are
     /// not supported by the backend).
@@ -194,11 +194,11 @@ pub enum TynraAllocatorError {
     /// An allocation exists at `vm_address` but its generation does not match.
     GenerationMismatch {
         /// The VM address that was looked up.
-        vm_address: usize,
+        vm_address:   usize,
         /// The generation the caller expected.
         expected_gen: u64,
         /// The generation recorded in the table.
-        actual_gen: u64,
+        actual_gen:   u64,
     },
     /// `free` was called on an address that was already freed.
     DoubleFree {
@@ -283,9 +283,9 @@ impl std::error::Error for TynraAllocatorError {}
 #[derive(Debug)]
 pub struct AllocationResult {
     /// VM-side address of the newly allocated slot.
-    pub vm_address: usize,
+    pub vm_address:     usize,
     /// Generation counter of the slot at the time of allocation.
-    pub vm_generation: u64,
+    pub vm_generation:  u64,
     /// Native allocator id for this allocation.
     // PHASE3: replace with VmAllocation
     pub native_id: u64,
@@ -301,7 +301,7 @@ pub struct TynraAllocatorConfig {
     /// Capacity of the [`MemoryLog`] ring buffer (number of entries).
     ///
     /// Default: 1 024.
-    pub log_capacity: usize,
+    pub log_capacity:          usize,
     /// Capacity of the [`MemoryErrorPusher`] queue when one is created
     /// automatically.  Not directly used by [`TynraAllocator`] itself, but
     /// exposed here so callers can read it when constructing their own pusher.
@@ -311,15 +311,15 @@ pub struct TynraAllocatorConfig {
     /// Whether the [`MemoryLog`] starts enabled.
     ///
     /// Default: `true`.
-    pub enable_logging: bool,
+    pub enable_logging:        bool,
 }
 
 impl Default for TynraAllocatorConfig {
     fn default() -> Self {
         Self {
-            log_capacity: 1024,
+            log_capacity:          1024,
             error_pusher_capacity: 256,
-            enable_logging: true,
+            enable_logging:        true,
         }
     }
 }
@@ -330,15 +330,15 @@ impl Default for TynraAllocatorConfig {
 #[derive(Debug, Clone)]
 pub struct ShutdownReport {
     /// Number of live allocations that were present at shutdown.
-    pub live_count: usize,
+    pub live_count:      usize,
     /// Total live bytes present at shutdown.
-    pub live_bytes: usize,
+    pub live_bytes:      usize,
     /// Cumulative number of allocations made over the lifetime of this
     /// allocator instance.
     pub total_allocated: u64,
     /// Cumulative number of successful frees over the lifetime of this
     /// allocator instance.
-    pub total_freed: u64,
+    pub total_freed:     u64,
 }
 
 // ── TynraAllocator ─────────────────────────────────────────────────────────────
@@ -363,17 +363,17 @@ pub struct ShutdownReport {
 /// [`free`]: TynraAllocator::free
 /// [`reallocate`]: TynraAllocator::reallocate
 pub struct TynraAllocator {
-    table: AllocTable,
-    log: MemoryLog,
-    hooks: HookRegistry,
+    table:    AllocTable,
+    log:      MemoryLog,
+    hooks:    HookRegistry,
     /// Real Ralloc-backed allocations, keyed by the same id stored in each
     /// live record's `native_handle`. Lives beside `table` rather than
     /// inside it because `VmAllocation` is `!Clone` and `AllocTable::get`
     /// returns cloned records.
-    native: Mutex<HashMap<u64, ralloc::VmAllocation>>,
+    native:   Mutex<HashMap<u64, ralloc::VmAllocation>>,
     /// Monotonic sequence counter; used as both log `seq` and as the native
     /// allocation id (the key into `native`).
-    seq: AtomicU64,
+    seq:      AtomicU64,
     /// Set to `true` by [`shutdown_drain`] to block further allocations.
     ///
     /// [`shutdown_drain`]: TynraAllocator::shutdown_drain
@@ -461,8 +461,8 @@ impl TynraAllocator {
             ));
             self.hooks.dispatch(MemoryEvent::OutOfMemory {
                 requested_size: size,
-                live_bytes: self.table.stats().live_bytes,
-                limit_bytes: ralloc::VmAllocator::capacity(),
+                live_bytes:     self.table.stats().live_bytes,
+                limit_bytes:    ralloc::VmAllocator::capacity(),
             });
             return Err(TynraAllocatorError::NativeAllocFailed);
         };

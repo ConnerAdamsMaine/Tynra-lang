@@ -19,14 +19,14 @@ pub(crate) enum MapKey {
     Integer(i128),
     String(String),
     HeapObject {
-        address: usize,
+        address:    usize,
         generation: u64,
     },
     Pointer {
-        address: usize,
-        kind: PointerKind,
-        index: i64,
-        field: String,
+        address:    usize,
+        kind:       PointerKind,
+        index:      i64,
+        field:      String,
         generation: u64,
     },
 }
@@ -36,8 +36,8 @@ pub(crate) enum MapKey {
 /// exposed through the language memory model.
 #[derive(Debug)]
 pub(crate) struct MapData {
-    entries: RallocVec,
-    pub(crate) index: HashMap<MapKey, usize>,
+    entries:                    RallocVec,
+    pub(crate) index:           HashMap<MapKey, usize>,
     pub(crate) pointer_indices: Vec<usize>,
 }
 
@@ -148,19 +148,19 @@ pub(crate) enum HeapData {
     // Callable
     Closure {
         function_id: u32,
-        captures: RallocVec,
+        captures:    RallocVec,
     },
 
     // Algebraic
     Sum {
-        tag: u32,
+        tag:     u32,
         payload: Option<RallocBytes>,
     },
     /// Physically a `RallocRecord` — `variant()`/`tag()` are the record's
     /// header, `fields` live in its value slots.
     Enum(RallocRecord),
     TaggedUnion {
-        tag: u32,
+        tag:     u32,
         payload: RallocBytes,
     },
 
@@ -175,9 +175,9 @@ pub(crate) enum HeapData {
         value: Option<RallocBytes>,
     },
     Dyn {
-        type_id: u16,
+        type_id:   u16,
         vtable_id: u32,
-        value: RallocBytes,
+        value:     RallocBytes,
     },
 
     // System
@@ -186,7 +186,7 @@ pub(crate) enum HeapData {
 
 #[derive(Debug)]
 pub(crate) struct HeapObject {
-    pub(crate) data: HeapData,
+    pub(crate) data:      HeapData,
     pub(crate) type_name: String,
 }
 
@@ -254,26 +254,26 @@ impl HeapObject {
 
 #[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
 pub struct TynraHeapStats {
-    pub live_objects: usize,
-    pub live_bytes: usize,
-    pub peak_objects: usize,
-    pub peak_bytes: usize,
+    pub live_objects:      usize,
+    pub live_bytes:        usize,
+    pub peak_objects:      usize,
+    pub peak_bytes:        usize,
     pub total_allocations: u64,
-    pub total_frees: u64,
-    pub shutdown_frees: u64,
+    pub total_frees:       u64,
+    pub shutdown_frees:    u64,
 }
 
 pub(crate) struct TynraHeap {
-    pub(crate) objects: Vec<Option<HeapObject>>,
-    pub(crate) free: Vec<usize>,
+    pub(crate) objects:     Vec<Option<HeapObject>>,
+    pub(crate) free:        Vec<usize>,
     pub(crate) generations: Vec<u64>,
-    pub(crate) stats: TynraHeapStats,
-    pub(crate) shutdown: bool,
+    pub(crate) stats:       TynraHeapStats,
+    pub(crate) shutdown:    bool,
     /// One fixed-width cell payload retained across free/reallocate churn.
     /// The cache is bounded to one 64-byte slot and remains protected by the
     /// heap mutex; logical heap accounting still follows live objects only.
-    spare_cell: Option<RallocBytes>,
-    limits: crate::VmExecutionLimits,
+    spare_cell:             Option<RallocBytes>,
+    limits:                 crate::VmExecutionLimits,
 }
 
 impl std::fmt::Debug for TynraHeap {
@@ -309,13 +309,13 @@ fn checked_or<T>(opt: Option<T>, error: &'static str) -> Result<T> {
 impl TynraHeap {
     pub(crate) fn new() -> Self {
         Self {
-            objects: vec![None],
-            free: Vec::new(),
+            objects:     vec![None],
+            free:        Vec::new(),
             generations: vec![0],
-            stats: TynraHeapStats::default(),
-            shutdown: false,
-            spare_cell: None,
-            limits: crate::VmExecutionLimits::default(),
+            stats:       TynraHeapStats::default(),
+            shutdown:    false,
+            spare_cell:  None,
+            limits:      crate::VmExecutionLimits::default(),
         }
     }
 
@@ -508,7 +508,7 @@ impl TynraHeap {
     ) -> Result<HeapRef> {
         let record = RallocRecord::new(0, "", &fields)?;
         self.alloc(HeapObject {
-            data: HeapData::Struct(record),
+            data:      HeapData::Struct(record),
             type_name: type_name.into(),
         })
     }
@@ -612,7 +612,7 @@ impl TynraHeap {
     ) -> Result<HeapRef> {
         let record = RallocRecord::new(tag, &variant.into(), &fields)?;
         self.alloc(HeapObject {
-            data: HeapData::Enum(record),
+            data:      HeapData::Enum(record),
             type_name: type_name.into(),
         })
     }
@@ -822,8 +822,7 @@ pub(crate) fn unpack_char_buffer(bytes: &[u8]) -> Vec<u32> {
 /// never mutated in place afterward — but returns a `Result` since the bytes
 /// themselves are opaque to the type system.
 pub(crate) fn heap_str(bytes: &RallocBytes) -> Result<&str> {
-    std::str::from_utf8(bytes.as_slice())
-        .map_err(|_| TynraError::runtime("String heap object contained invalid UTF-8"))
+    std::str::from_utf8(bytes.as_slice()).map_err(|_| TynraError::runtime("String heap object contained invalid UTF-8"))
 }
 
 /// Allocates a single `value_codec::ENCODED_VALUE_BYTES`-wide `RallocBytes`
@@ -915,7 +914,7 @@ mod tests {
 
         #[derive(Default)]
         struct HashInput {
-            bytes: usize,
+            bytes:  usize,
             writes: usize,
         }
 
@@ -945,17 +944,17 @@ mod tests {
             (
                 "heap",
                 MapKey::HeapObject {
-                    address: 7,
+                    address:    7,
                     generation: 1,
                 },
             ),
             (
                 "pointer",
                 MapKey::Pointer {
-                    address: 7,
-                    kind: PointerKind::Field,
-                    index: 0,
-                    field: "field".to_owned(),
+                    address:    7,
+                    kind:       PointerKind::Field,
+                    index:      0,
+                    field:      "field".to_owned(),
                     generation: 1,
                 },
             ),

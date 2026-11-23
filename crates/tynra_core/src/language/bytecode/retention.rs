@@ -84,9 +84,11 @@ impl Function {
 
 fn decorator_allocation_bytes(decorator: &Decorator) -> usize {
     let Decorator { path, arguments } = decorator;
-    string_table_bytes(path).saturating_add(table_bytes(arguments, |argument| match argument {
-        DecoratorArgument::String(value) | DecoratorArgument::Identifier(value) => value.capacity(),
-        DecoratorArgument::Integer(_) | DecoratorArgument::Bool(_) => 0,
+    string_table_bytes(path).saturating_add(table_bytes(arguments, |argument| {
+        match argument {
+            DecoratorArgument::String(value) | DecoratorArgument::Identifier(value) => value.capacity(),
+            DecoratorArgument::Integer(_) | DecoratorArgument::Bool(_) => 0,
+        }
     }))
 }
 
@@ -224,7 +226,7 @@ mod tests {
 
         program.structs = Vec::with_capacity(2);
         program.structs.push(StructDef {
-            name: reserved_string(),
+            name:   reserved_string(),
             fields: reserved_names(),
         });
         expected +=
@@ -232,10 +234,10 @@ mod tests {
 
         program.enum_variants = Vec::with_capacity(3);
         program.enum_variants.push(EnumVariantDef {
-            enum_name: reserved_string(),
+            enum_name:    reserved_string(),
             variant_name: reserved_string(),
-            tag: 0,
-            fields: reserved_names(),
+            tag:          0,
+            fields:       reserved_names(),
         });
         expected += program.enum_variants.capacity() * size_of::<EnumVariantDef>()
             + program.enum_variants[0].enum_name.capacity()
@@ -259,9 +261,9 @@ mod tests {
         assert_eq!(permissions.allocation_bytes(), string_bytes);
         let mut imports = Vec::with_capacity(5);
         imports.push(ModuleImportDef {
-            alias: reserved_string(),
-            path: reserved_string(),
-            module: reserved_string(),
+            alias:    reserved_string(),
+            path:     reserved_string(),
+            module:   reserved_string(),
             resolved: reserved_string(),
         });
         let import_bytes = imports.capacity() * size_of::<ModuleImportDef>() + 4 * imports[0].alias.capacity();

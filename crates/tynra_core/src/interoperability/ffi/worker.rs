@@ -34,9 +34,8 @@ impl WorkerLimits {
     /// serving a request with host resources unbounded.
     pub(crate) fn acquire() -> Result<Self> {
         #[cfg(unix)]
-        apply_unix_limits().map_err(|error| {
-            TynraError::runtime(format!("sandbox worker could not apply resource limits: {error}"))
-        })?;
+        apply_unix_limits()
+            .map_err(|error| TynraError::runtime(format!("sandbox worker could not apply resource limits: {error}")))?;
         #[cfg(windows)]
         let _job = JobObject::attach_current_process()?;
         Ok(Self {
@@ -131,9 +130,13 @@ impl JobObject {
     /// process itself as early as possible in its lifetime.
     fn attach_current_process() -> Result<Self> {
         use windows_sys::Win32::System::JobObjects::{
-            AssignProcessToJobObject, CreateJobObjectW, JOB_OBJECT_LIMIT_ACTIVE_PROCESS,
-            JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE, JOB_OBJECT_LIMIT_PROCESS_MEMORY,
-            JOBOBJECT_EXTENDED_LIMIT_INFORMATION, JobObjectExtendedLimitInformation,
+            AssignProcessToJobObject,
+            CreateJobObjectW,
+            JOB_OBJECT_LIMIT_ACTIVE_PROCESS,
+            JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE,
+            JOB_OBJECT_LIMIT_PROCESS_MEMORY,
+            JOBOBJECT_EXTENDED_LIMIT_INFORMATION,
+            JobObjectExtendedLimitInformation,
             SetInformationJobObject,
         };
         use windows_sys::Win32::System::Threading::GetCurrentProcess;
@@ -150,12 +153,11 @@ impl JobObject {
                 return Err(job_object_error("create"));
             }
             let mut limits: JOBOBJECT_EXTENDED_LIMIT_INFORMATION = std::mem::zeroed();
-            limits.BasicLimitInformation.LimitFlags = JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE
-                | JOB_OBJECT_LIMIT_ACTIVE_PROCESS
-                | JOB_OBJECT_LIMIT_PROCESS_MEMORY;
+            limits.BasicLimitInformation.LimitFlags =
+                JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE | JOB_OBJECT_LIMIT_ACTIVE_PROCESS | JOB_OBJECT_LIMIT_PROCESS_MEMORY;
             limits.BasicLimitInformation.ActiveProcessLimit = 1;
-            limits.ProcessMemoryLimit = usize::try_from(MEMORY_LIMIT_BYTES)
-                .expect("the worker memory limit fits a platform usize");
+            limits.ProcessMemoryLimit =
+                usize::try_from(MEMORY_LIMIT_BYTES).expect("the worker memory limit fits a platform usize");
             let configured = SetInformationJobObject(
                 job,
                 JobObjectExtendedLimitInformation,

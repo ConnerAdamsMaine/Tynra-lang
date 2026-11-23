@@ -10,7 +10,7 @@ use super::super::super::EngineError;
 
 struct Region {
     address: NonNull<u8>,
-    length: usize,
+    length:  usize,
 }
 
 impl Drop for Region {
@@ -45,9 +45,8 @@ impl WritableMemory {
             return Err(EngineError::Allocation(std::io::Error::last_os_error().to_string()));
         }
         // SAFETY: mmap returned MAP_SUCCESS with `length` accessible bytes.
-        let address = NonNull::new(address.cast::<u8>()).ok_or_else(|| {
-            EngineError::Codegen("kernel returned a null mapping for a nonzero size".to_owned())
-        })?;
+        let address = NonNull::new(address.cast::<u8>())
+            .ok_or_else(|| EngineError::Codegen("kernel returned a null mapping for a nonzero size".to_owned()))?;
         Ok(Self(Region { address, length }))
     }
 

@@ -15,13 +15,13 @@ pub(crate) enum PermissionSetId {
 #[derive(Debug)]
 pub(crate) struct ChunkCertificate {
     pub(crate) max_stack_depth: usize,
-    pub(crate) permissions: PermissionSetId,
-    pub(crate) blocks: Box<[BasicBlock]>,
+    pub(crate) permissions:     PermissionSetId,
+    pub(crate) blocks:          Box<[BasicBlock]>,
 }
 
 #[derive(Debug)]
 pub(crate) struct VerificationCertificate {
     /// Main first, followed by functions in their verified index order.
-    pub(crate) chunks: Box<[ChunkCertificate]>,
+    pub(crate) chunks:             Box<[ChunkCertificate]>,
     pub(crate) denied_permissions: ModulePermissions,
 }

@@ -67,11 +67,11 @@ fn call(runtime: TynraRuntimeHandle, input: &[u8]) -> TynraStatus {
         tynra_v2_call(
             runtime,
             TynraBuffer {
-                data: input.as_ptr(),
+                data:   input.as_ptr(),
                 length: input.len() as u64,
             },
             TynraMutableBuffer {
-                data: output.as_mut_ptr(),
+                data:     output.as_mut_ptr(),
                 capacity: output.len() as u64,
             },
             &mut written,

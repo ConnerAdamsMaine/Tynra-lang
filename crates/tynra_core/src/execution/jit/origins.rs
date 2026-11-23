@@ -21,7 +21,7 @@ pub(super) enum FailureStage {
 pub(super) struct OpOrigin {
     operation: BytecodeOffset,
     secondary: BytecodeOffset,
-    store: BytecodeOffset,
+    store:     BytecodeOffset,
 }
 
 impl OpOrigin {
@@ -29,7 +29,7 @@ impl OpOrigin {
         Self {
             operation: offset,
             secondary: offset,
-            store: offset,
+            store:     offset,
         }
     }
 
@@ -53,14 +53,14 @@ impl OpOrigin {
 #[derive(Debug)]
 struct FusedOrigin {
     instruction: usize,
-    secondary: BytecodeOffset,
-    store: BytecodeOffset,
+    secondary:   BytecodeOffset,
+    store:       BytecodeOffset,
 }
 
 #[derive(Debug)]
 pub(super) struct ChunkOrigins {
     operations: Box<[BytecodeOffset]>,
-    fused: Box<[FusedOrigin]>,
+    fused:      Box<[FusedOrigin]>,
 }
 
 impl ChunkOrigins {
@@ -96,17 +96,17 @@ impl ChunkOrigins {
 /// Only the instruction elements remain mutable after installation.
 #[derive(Default)]
 pub(super) struct LoweredChunk {
-    ops: Vec<JitOp>,
+    ops:        Vec<JitOp>,
     operations: Vec<BytecodeOffset>,
-    fused: Vec<FusedOrigin>,
+    fused:      Vec<FusedOrigin>,
 }
 
 impl LoweredChunk {
     pub(super) fn with_capacity(capacity: usize) -> Self {
         Self {
-            ops: Vec::with_capacity(capacity),
+            ops:        Vec::with_capacity(capacity),
             operations: Vec::with_capacity(capacity),
-            fused: Vec::new(),
+            fused:      Vec::new(),
         }
     }
 
@@ -114,8 +114,8 @@ impl LoweredChunk {
         if origin.secondary != origin.operation || origin.store != origin.operation {
             self.fused.push(FusedOrigin {
                 instruction: self.ops.len(),
-                secondary: origin.secondary,
-                store: origin.store,
+                secondary:   origin.secondary,
+                store:       origin.store,
             });
         }
         self.operations.push(origin.operation);
@@ -137,7 +137,7 @@ impl LoweredChunk {
             self.ops,
             Arc::new(ChunkOrigins {
                 operations: self.operations.into_boxed_slice(),
-                fused: self.fused.into_boxed_slice(),
+                fused:      self.fused.into_boxed_slice(),
             }),
         )
     }

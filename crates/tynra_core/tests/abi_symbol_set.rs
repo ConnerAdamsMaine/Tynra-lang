@@ -39,9 +39,9 @@ fn no_mangle_extern_c_symbols(source: &str) -> Vec<String> {
     let mut symbols = Vec::new();
     let mut rest = source;
     while let Some(position) = rest.find("extern \"C\" fn ") {
-        let tail = &rest[position + "extern \"C\" fn ".len() ..];
-        let preceding = &source[.. source.len() - tail.len()];
-        let window = &preceding[preceding.len().saturating_sub(120) ..];
+        let tail = &rest[position + "extern \"C\" fn ".len()..];
+        let preceding = &source[..source.len() - tail.len()];
+        let window = &preceding[preceding.len().saturating_sub(120)..];
         let name: String = tail
             .chars()
             .take_while(|character| *character == '_' || character.is_ascii_alphanumeric())

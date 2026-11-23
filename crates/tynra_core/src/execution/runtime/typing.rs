@@ -426,9 +426,8 @@ pub fn integer_range(kind: TypeKind) -> Option<(i128, i128)> {
 }
 
 pub fn check_integer_range(kind: TypeKind, value: i128) -> Result<i128> {
-    let (lo, hi) = integer_range(kind).ok_or_else(|| {
-        TynraError::runtime(format!("{:?} is not an integer type with a defined range", kind.name()))
-    })?;
+    let (lo, hi) = integer_range(kind)
+        .ok_or_else(|| TynraError::runtime(format!("{:?} is not an integer type with a defined range", kind.name())))?;
     if value < lo || value > hi {
         return Err(TynraError::runtime(format!(
             "Runtime.Memory_Overflow: {} out of range for {}",

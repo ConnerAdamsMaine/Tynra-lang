@@ -26,23 +26,23 @@ const MAX_VERIFIER_TEXT_BYTES: usize = 1024 * 1024;
 pub struct BytecodeVerifier;
 
 struct VerificationContext<'a> {
-    functions: &'a [Function],
-    strings: &'a [String],
-    structs: &'a [StructDef],
-    fields: &'a [String],
-    enum_variants: &'a [EnumVariantDef],
+    functions:         &'a [Function],
+    strings:           &'a [String],
+    structs:           &'a [StructDef],
+    fields:            &'a [String],
+    enum_variants:     &'a [EnumVariantDef],
     global_slot_count: usize,
-    modules: ModuleGraph,
+    modules:           ModuleGraph,
 }
 
 #[derive(Debug)]
 struct ModuleGraph {
-    function_owners: Vec<Option<usize>>,
-    struct_owners: Vec<Option<usize>>,
+    function_owners:     Vec<Option<usize>>,
+    struct_owners:       Vec<Option<usize>>,
     enum_variant_owners: Vec<Option<usize>>,
-    exported_functions: HashSet<usize>,
-    exported_structs: HashSet<usize>,
-    imports: Vec<HashSet<usize>>,
+    exported_functions:  HashSet<usize>,
+    exported_structs:    HashSet<usize>,
+    imports:             Vec<HashSet<usize>>,
 }
 
 impl ModuleGraph {
@@ -247,7 +247,7 @@ impl BytecodeVerifier {
             )?);
         }
         Ok(VerificationCertificate {
-            chunks: chunks.into_boxed_slice(),
+            chunks:             chunks.into_boxed_slice(),
             denied_permissions: crate::ModulePermissions::none(),
         })
     }
@@ -612,9 +612,7 @@ impl BytecodeVerifier {
         }
         if op == Op::MakeStruct {
             let struct_index = checked_index(arg, context.structs.len()).map_err(|_| {
-                TynraError::compile(format!(
-                    "Verifier: invalid struct index {arg} at instruction {pc} in {chunk_name}"
-                ))
+                TynraError::compile(format!("Verifier: invalid struct index {arg} at instruction {pc} in {chunk_name}"))
             })?;
             let field_count = usize::try_from(arg2).map_err(|_| {
                 TynraError::compile(format!(
@@ -803,7 +801,7 @@ fn next_depth(pc: usize, depth: StackDepth, delta: i64, chunk_name: &str) -> Res
 
 fn next_depth_after_popping_to_one(pc: usize, depth: StackDepth, count: i64, chunk_name: &str) -> Result<StackDepth> {
     StackEffect {
-        inputs: count,
+        inputs:  count,
         outputs: 1,
     }
     .apply(pc, depth, chunk_name)
@@ -847,7 +845,7 @@ fn verify_string_list(name: &str, values: &[String], max_count: usize) -> Result
 }
 
 struct StackEffect {
-    inputs: i64,
+    inputs:  i64,
     outputs: i64,
 }
 
@@ -856,9 +854,7 @@ impl StackEffect {
         // A result is pushed only after all inputs have been consumed. A
         // nonnegative net depth alone would accept ADD with just one operand.
         if depth.value() < self.inputs {
-            return Err(TynraError::compile(format!(
-                "Verifier: stack underflow at instruction {pc} in {chunk_name}"
-            )));
+            return Err(TynraError::compile(format!("Verifier: stack underflow at instruction {pc} in {chunk_name}")));
         }
         let delta = self.outputs.checked_sub(self.inputs).ok_or_else(|| {
             TynraError::compile(format!("Verifier: stack effect overflow at instruction {pc} in {chunk_name}"))
@@ -897,7 +893,7 @@ mod tests {
         let mut function =
             Function::new("calculate", 0, vec![Instr::new(Op::PushInt, 42, 0), Instr::new(Op::Return, 0, 0)], 0);
         function.decorators.push(crate::Decorator {
-            path: vec!["stdx".into(), "coprocessor".into()],
+            path:      vec!["stdx".into(), "coprocessor".into()],
             arguments: vec![crate::DecoratorArgument::String("Arduino".into())],
         });
         Program::new(vec![Instr::new(Op::Halt, 0, 0)], 0).with_functions(vec![function])
@@ -907,43 +903,43 @@ mod tests {
     fn forged_decorator_shapes_and_signatures_are_rejected() {
         let malformed = [
             crate::Decorator {
-                path: vec![],
+                path:      vec![],
                 arguments: vec![],
             },
             crate::Decorator {
-                path: vec!["stdx".into(), "bad-name".into()],
+                path:      vec!["stdx".into(), "bad-name".into()],
                 arguments: vec![],
             },
             crate::Decorator {
-                path: vec!["stdx".into(); 9],
+                path:      vec!["stdx".into(); 9],
                 arguments: vec![],
             },
             crate::Decorator {
-                path: vec!["stdx".into(), "unregistered".into()],
+                path:      vec!["stdx".into(), "unregistered".into()],
                 arguments: vec![],
             },
             crate::Decorator {
-                path: vec!["stdx".into(), "coprocessor".into()],
+                path:      vec!["stdx".into(), "coprocessor".into()],
                 arguments: vec![],
             },
             crate::Decorator {
-                path: vec!["stdx".into(), "coprocessor".into()],
+                path:      vec!["stdx".into(), "coprocessor".into()],
                 arguments: vec![crate::DecoratorArgument::Integer(4)],
             },
             crate::Decorator {
-                path: vec!["stdx".into(), "coprocessor".into()],
+                path:      vec!["stdx".into(), "coprocessor".into()],
                 arguments: vec![crate::DecoratorArgument::Bool(true)],
             },
             crate::Decorator {
-                path: vec!["stdx".into(), "coprocessor".into()],
+                path:      vec!["stdx".into(), "coprocessor".into()],
                 arguments: vec![crate::DecoratorArgument::Identifier("Arduino".into())],
             },
             crate::Decorator {
-                path: vec!["stdx".into(), "coprocessor".into()],
+                path:      vec!["stdx".into(), "coprocessor".into()],
                 arguments: vec![crate::DecoratorArgument::String(String::new())],
             },
             crate::Decorator {
-                path: vec!["stdx".into(), "coprocessor".into()],
+                path:      vec!["stdx".into(), "coprocessor".into()],
                 arguments: vec![crate::DecoratorArgument::String("Arduino".into()); 17],
             },
         ];
@@ -995,13 +991,13 @@ mod tests {
         let mut program = coprocessor_program();
         program.functions[0].name = "device.calculate".into();
         program.modules.push(crate::ModuleDef {
-            name: "device".into(),
-            path: "device".into(),
-            imports: vec![],
+            name:               "device".into(),
+            path:               "device".into(),
+            imports:            vec![],
             exported_functions: vec!["calculate".into()],
-            exported_structs: vec![],
-            capabilities: crate::ModuleCapabilities::none(),
-            permissions: crate::ModulePermissions::none(),
+            exported_structs:   vec![],
+            capabilities:       crate::ModuleCapabilities::none(),
+            permissions:        crate::ModulePermissions::none(),
         });
         assert!(BytecodeVerifier::verify(&program).is_err(), "imported function cannot inherit root hardware grant");
         let hardware = crate::ModuleCapabilities::from_names(&["hardware".into()]).expect("hardware capability");
@@ -1101,10 +1097,10 @@ mod tests {
             0,
         );
         program.enum_variants.push(EnumVariantDef {
-            enum_name: "Maybe".into(),
+            enum_name:    "Maybe".into(),
             variant_name: "Some".into(),
-            tag: 0,
-            fields: vec!["value".into()],
+            tag:          0,
+            fields:       vec!["value".into()],
         });
         assert_eq!(
             BytecodeVerifier::verify(&program)
@@ -1263,10 +1259,10 @@ mod tests {
             ));
             program.structs.push(StructDef::new("Boxed", vec!["value".into()]));
             program.enum_variants.push(EnumVariantDef {
-                enum_name: "Maybe".into(),
+                enum_name:    "Maybe".into(),
                 variant_name: "Some".into(),
-                tag: 0,
-                fields: vec!["value".into()],
+                tag:          0,
+                fields:       vec!["value".into()],
             });
             let error = BytecodeVerifier::verify(&program).expect_err("result cannot supply an input operand");
             assert!(error.to_string().contains("stack underflow"), "{:?}: {error}", instruction.op);

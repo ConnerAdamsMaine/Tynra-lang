@@ -14,9 +14,11 @@ impl PeepholeOptimizer {
             functions: program
                 .functions
                 .into_iter()
-                .map(|mut function| Function {
-                    code: Self::optimize_code(function.code, &mut function.source),
-                    ..function
+                .map(|mut function| {
+                    Function {
+                        code: Self::optimize_code(function.code, &mut function.source),
+                        ..function
+                    }
                 })
                 .collect(),
             ..program
@@ -41,7 +43,7 @@ impl PeepholeOptimizer {
 #[derive(Clone, Copy)]
 struct ConstantFold {
     instruction: Instr,
-    width: usize,
+    width:       usize,
 }
 
 impl ConstantFold {
@@ -53,14 +55,18 @@ impl ConstantFold {
             return None;
         }
         match second.op {
-            Op::Neg => Some(Self {
-                instruction: Instr::new(Op::PushInt, first.arg.checked_neg()?, 0),
-                width: 2,
-            }),
-            Op::PushInt => Some(Self {
-                instruction: fold_binop(rest.first()?.op, first.arg, second.arg)?,
-                width: 3,
-            }),
+            Op::Neg => {
+                Some(Self {
+                    instruction: Instr::new(Op::PushInt, first.arg.checked_neg()?, 0),
+                    width:       2,
+                })
+            }
+            Op::PushInt => {
+                Some(Self {
+                    instruction: fold_binop(rest.first()?.op, first.arg, second.arg)?,
+                    width:       3,
+                })
+            }
             _ => None,
         }
     }
@@ -81,9 +87,11 @@ fn optimize_pass(code: &mut [Instr], source: Option<&mut Arc<BytecodeSource>>) -
     let first_candidate = (0..code.len()).find(|&start| ConstantFold::at(&code[start..]).is_some())?;
     let branch_targets: HashSet<usize> = code
         .iter()
-        .filter_map(|instr| match instr.op {
-            Op::Jump | Op::JumpIfZero => usize::try_from(instr.arg).ok(),
-            _ => None,
+        .filter_map(|instr| {
+            match instr.op {
+                Op::Jump | Op::JumpIfZero => usize::try_from(instr.arg).ok(),
+                _ => None,
+            }
         })
         .collect();
     let (start, first) = (first_candidate..code.len()).find_map(|start| {

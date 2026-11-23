@@ -28,9 +28,9 @@ use super::{EngineError, ScalarFunction, TrapKind};
 
 #[derive(Clone, Debug)]
 pub struct ScalarProgram {
-    entry: usize,
+    entry:            usize,
     /// All functions reachable from `entry`, indexed by program function index.
-    functions: Vec<Option<ScalarFunction>>,
+    functions:        Vec<Option<ScalarFunction>>,
     call_depth_limit: usize,
 }
 
@@ -50,9 +50,11 @@ impl ScalarProgram {
             let targets: Vec<usize> = function
                 .instructions()
                 .iter()
-                .filter_map(|instruction| match instruction {
-                    &super::Instruction::Call(callee, _) => Some(callee),
-                    _ => None,
+                .filter_map(|instruction| {
+                    match instruction {
+                        &super::Instruction::Call(callee, _) => Some(callee),
+                        _ => None,
+                    }
                 })
                 .collect();
             // Callees are lowered before the caller result is published: any
@@ -107,10 +109,12 @@ impl ScalarProgram {
             }
             *fuel -= 1;
             // Lowering proves stack heights, operands and successor indices.
-            let height = function.stack_heights()[instruction].ok_or_else(|| EngineError::InvalidIr {
-                function: function.name().to_owned(),
-                instruction,
-                message: "execution reached an unreachable instruction".to_owned(),
+            let height = function.stack_heights()[instruction].ok_or_else(|| {
+                EngineError::InvalidIr {
+                    function: function.name().to_owned(),
+                    instruction,
+                    message: "execution reached an unreachable instruction".to_owned(),
+                }
             })?;
             pc += 1;
             match function.instructions()[instruction] {

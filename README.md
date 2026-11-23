@@ -172,12 +172,11 @@ Run the repo-local CI/release gate from the repository root:
 The gate checks tynra_core, tynra_ralloc, the xtask harness, language
 fixtures, formatting, Clippy, benchmark smoke coverage, ABI drift, and
 publishable crate archives. Packaging requires a clean working tree. It
-requires `uv` for the Python tooling steps and an installed nightly Rust
-toolchain with `rustfmt`. Only the formatting commands explicitly select
-nightly, matching `.github/workflows/format.yml`; other Cargo checks retain
-the repository's stable toolchain selection. For a manual formatting check,
-use `rustup run nightly cargo fmt --all --check`: `.rustfmt.toml` contains
-nightly-only options that stable rustfmt ignores.
+requires `uv` for the Python tooling steps and the nightly Rust toolchain
+specified in `rust-toolchain.toml`, with `rustfmt`. Formatting commands use
+the same dated nightly as `.github/workflows/format.yml`. For a manual check,
+use `rustup run nightly-2026-09-26 cargo fmt --all --check`: `.rustfmt.toml`
+contains nightly-only options that stable rustfmt ignores.
 
 This creates the debug executable at `target/debug/tynra`.
 Build with `--release` when you want the optimized executable at

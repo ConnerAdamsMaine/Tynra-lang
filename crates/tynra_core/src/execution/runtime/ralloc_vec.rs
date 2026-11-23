@@ -23,8 +23,8 @@ use crate::{Result, TynraError};
 
 #[derive(Debug)]
 pub(crate) struct RallocVec {
-    bytes: RallocBytes,
-    len: usize,
+    bytes:  RallocBytes,
+    len:    usize,
     stride: usize,
 }
 

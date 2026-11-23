@@ -9,27 +9,53 @@ pub use interchange::VmHeapValue;
 
 use crate::source::bytecode::BytecodeSite;
 use crate::{
-    HeapData, Instr, Op, Program, Result, TynraHeapStats, TynraError, TynraMemory, TynraRuntimeContext, TypeKind,
-    Value, VerifiedProgram, checked_div, checked_non_negative_usize, pop_args, runtime_add, runtime_call_builtin,
-    runtime_compare, runtime_get_field, runtime_index, runtime_is_false, runtime_make_array, runtime_make_enum,
-    runtime_make_struct, runtime_mul, runtime_neg, runtime_null, runtime_print, runtime_set_field, runtime_set_index,
+    HeapData,
+    Instr,
+    Op,
+    Program,
+    Result,
+    TynraError,
+    TynraHeapStats,
+    TynraMemory,
+    TynraRuntimeContext,
+    TypeKind,
+    Value,
+    VerifiedProgram,
+    checked_div,
+    checked_non_negative_usize,
+    pop_args,
+    runtime_add,
+    runtime_call_builtin,
+    runtime_compare,
+    runtime_get_field,
+    runtime_index,
+    runtime_is_false,
+    runtime_make_array,
+    runtime_make_enum,
+    runtime_make_struct,
+    runtime_mul,
+    runtime_neg,
+    runtime_null,
+    runtime_print,
+    runtime_set_field,
+    runtime_set_index,
     runtime_sub,
 };
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct TynraRunReport {
-    pub memory: TynraMemory,
+    pub memory:               TynraMemory,
     pub heap_before_shutdown: TynraHeapStats,
-    pub heap_after_shutdown: TynraHeapStats,
+    pub heap_after_shutdown:  TynraHeapStats,
 }
 
 pub struct VM {
     pub(crate) program: Arc<Program>,
-    memory: TynraMemory,
+    memory:             TynraMemory,
     pub(crate) context: TynraRuntimeContext,
-    call_depth: usize,
-    call_depth_limit: usize,
-    failure_site: Option<BytecodeSite>,
+    call_depth:         usize,
+    call_depth_limit:   usize,
+    failure_site:       Option<BytecodeSite>,
 }
 
 enum ChunkIdentity<'a> {
@@ -254,7 +280,7 @@ impl VM {
                 &mut memory,
                 stdout,
                 ChunkIdentity::Function {
-                    name: &fn_name,
+                    name:  &fn_name,
                     index: fn_index,
                 },
                 Some(&global_memory),
@@ -333,8 +359,8 @@ impl VM {
                     }
                     Op::LoadGlobal => {
                         let slot = checked_non_negative_usize(instr.arg, "global memory slot")?;
-                        let globals = global_memory
-                            .ok_or_else(|| TynraError::runtime("Global load outside a function frame"))?;
+                        let globals =
+                            global_memory.ok_or_else(|| TynraError::runtime("Global load outside a function frame"))?;
                         stack.push(globals.load(slot)?);
                     }
                     Op::Store => {
@@ -450,10 +476,11 @@ impl VM {
                         let field_count = checked_non_negative_usize(instr.arg2, "struct arity")?;
                         let values = pop_args(&mut stack, field_count)?;
                         let struct_index = checked_non_negative_usize(instr.arg, "struct index")?;
-                        let struct_def =
-                            self.program.structs.get(struct_index).ok_or_else(|| {
-                                TynraError::runtime(format!("Invalid struct index {struct_index}"))
-                            })?;
+                        let struct_def = self
+                            .program
+                            .structs
+                            .get(struct_index)
+                            .ok_or_else(|| TynraError::runtime(format!("Invalid struct index {struct_index}")))?;
                         stack.push(runtime_make_struct(
                             &mut self.context,
                             &struct_def.name,
@@ -478,9 +505,10 @@ impl VM {
                         let field_count = checked_non_negative_usize(instr.arg2, "enum variant arity")?;
                         let values = pop_args(&mut stack, field_count)?;
                         let variant_id = checked_non_negative_usize(instr.arg, "enum variant index")?;
-                        let variant_def = self.program.enum_variants.get(variant_id).ok_or_else(|| {
-                            TynraError::runtime(format!("Invalid enum variant index {variant_id}"))
-                        })?;
+                        let variant_def =
+                            self.program.enum_variants.get(variant_id).ok_or_else(|| {
+                                TynraError::runtime(format!("Invalid enum variant index {variant_id}"))
+                            })?;
                         stack.push(runtime_make_enum(
                             &mut self.context,
                             &variant_def.enum_name,
@@ -594,7 +622,7 @@ impl VM {
             &mut memory,
             stdout,
             ChunkIdentity::Function {
-                name: &fn_name,
+                name:  &fn_name,
                 index: function_index,
             },
             Some(global_memory),

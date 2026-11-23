@@ -1,7 +1,21 @@
 use crate::language::decorators::{MAX_ARGUMENTS, MAX_DECORATOR_TEXT_BYTES, MAX_DECORATORS, MAX_PATH_SEGMENTS};
 use crate::{
-    Decorator, DecoratorArgument, EnumVariantDef, Function, Instr, ModuleCapabilities, ModuleDef, ModuleImportDef,
-    ModulePermissions, Op, Program, Result, StructDef, TynraError, VerifiedProgram, VmSettings,
+    Decorator,
+    DecoratorArgument,
+    EnumVariantDef,
+    Function,
+    Instr,
+    ModuleCapabilities,
+    ModuleDef,
+    ModuleImportDef,
+    ModulePermissions,
+    Op,
+    Program,
+    Result,
+    StructDef,
+    TynraError,
+    VerifiedProgram,
+    VmSettings,
 };
 
 pub(crate) const BINARY_ARTIFACT_MAGIC: &[u8; 8] = b"TYNRA\0\0\0";
@@ -163,7 +177,7 @@ impl Program {
         let mut structs = Vec::with_capacity(struct_count);
         for _ in 0..struct_count {
             structs.push(StructDef {
-                name: reader.string("struct name")?,
+                name:   reader.string("struct name")?,
                 fields: reader.string_list("struct fields", MAX_STRUCT_FIELDS)?,
             });
         }
@@ -177,9 +191,9 @@ impl Program {
             let mut imports = Vec::with_capacity(import_count);
             for _ in 0..import_count {
                 imports.push(ModuleImportDef {
-                    alias: reader.string("module import alias")?,
-                    path: reader.string("module import path")?,
-                    module: reader.string("module import target")?,
+                    alias:    reader.string("module import alias")?,
+                    path:     reader.string("module import path")?,
+                    module:   reader.string("module import target")?,
                     resolved: reader.string("resolved module import target")?,
                 });
             }
@@ -201,10 +215,10 @@ impl Program {
         let mut enum_variants = Vec::with_capacity(enum_count);
         for _ in 0..enum_count {
             enum_variants.push(EnumVariantDef {
-                enum_name: reader.string("enum name")?,
+                enum_name:    reader.string("enum name")?,
                 variant_name: reader.string("enum variant name")?,
-                tag: reader.u32()?,
-                fields: reader.string_list("enum variant fields", MAX_ENUM_FIELDS)?,
+                tag:          reader.u32()?,
+                fields:       reader.string_list("enum variant fields", MAX_ENUM_FIELDS)?,
             });
         }
         if !reader.is_empty() {
@@ -258,7 +272,7 @@ impl VerifiedProgram {
 
 #[derive(Default)]
 struct BinaryWriter {
-    bytes: Vec<u8>,
+    bytes:                Vec<u8>,
     decorator_text_bytes: usize,
 }
 
@@ -383,9 +397,9 @@ impl BinaryWriter {
 }
 
 struct BinaryReader<'a> {
-    bytes: &'a [u8],
-    offset: usize,
-    total_code_ops: usize,
+    bytes:                &'a [u8],
+    offset:               usize,
+    total_code_ops:       usize,
     decorator_text_bytes: usize,
 }
 
@@ -605,7 +619,7 @@ mod tests {
     fn binary_decorators_preserve_order_and_argument_kinds() {
         let decorators = vec![
             Decorator {
-                path: vec!["extension".into(), "first".into()],
+                path:      vec!["extension".into(), "first".into()],
                 arguments: vec![
                     DecoratorArgument::String("device".into()),
                     DecoratorArgument::Integer(i64::MIN),
@@ -614,7 +628,7 @@ mod tests {
                 ],
             },
             Decorator {
-                path: vec!["second".into()],
+                path:      vec!["second".into()],
                 arguments: Vec::new(),
             },
         ];
@@ -684,7 +698,7 @@ mod tests {
         let mut function =
             Function::new("multiply", 0, vec![Instr::new(Op::PushInt, 1, 0), Instr::new(Op::Return, 0, 0)], 0);
         function.decorators.push(Decorator {
-            path: vec!["stdx".into(), "coprocessor".into()],
+            path:      vec!["stdx".into(), "coprocessor".into()],
             arguments: vec![DecoratorArgument::String("Arduino".into())],
         });
         let program = Program::new(vec![Instr::new(Op::Halt, 0, 0)], 0).with_functions(vec![function]);

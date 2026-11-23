@@ -111,6 +111,6 @@ impl TokenKind {
 pub(crate) struct Token {
     pub(crate) kind: TokenKind,
     pub(crate) text: String,
-    pub(crate) pos: usize,
-    pub(crate) end: usize,
+    pub(crate) pos:  usize,
+    pub(crate) end:  usize,
 }

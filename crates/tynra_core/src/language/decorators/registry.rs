@@ -1,6 +1,12 @@
 use super::{
-    DeclarationTarget, Decorator, DecoratorArgument, MAX_ARGUMENTS, MAX_DECORATOR_TEXT_BYTES, MAX_DECORATORS,
-    MAX_PATH_SEGMENTS, stdx,
+    DeclarationTarget,
+    Decorator,
+    DecoratorArgument,
+    MAX_ARGUMENTS,
+    MAX_DECORATOR_TEXT_BYTES,
+    MAX_DECORATORS,
+    MAX_PATH_SEGMENTS,
+    stdx,
 };
 use crate::{ModuleCapabilities, ModulePermissions, Result, TynraError};
 
@@ -11,12 +17,12 @@ pub(crate) struct DecoratorRegistry {
 }
 
 struct Definition {
-    path: &'static [&'static str],
-    target: DeclarationTarget,
+    path:          &'static [&'static str],
+    target:        DeclarationTarget,
     repeatability: Repeatability,
-    normalize: fn(&mut Decorator) -> Result<()>,
-    validate: fn(&Decorator) -> Result<()>,
-    permissions: fn(ModuleCapabilities, &ModulePermissions) -> Result<()>,
+    normalize:     fn(&mut Decorator) -> Result<()>,
+    validate:      fn(&Decorator) -> Result<()>,
+    permissions:   fn(ModuleCapabilities, &ModulePermissions) -> Result<()>,
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -28,32 +34,32 @@ enum Repeatability {
 
 const DEFINITIONS: &[Definition] = &[
     Definition {
-        path: &["stdx", "coprocessor"],
-        target: DeclarationTarget::Function,
+        path:          &["stdx", "coprocessor"],
+        target:        DeclarationTarget::Function,
         repeatability: Repeatability::Once,
-        normalize: stdx::normalize_coprocessor,
-        validate: stdx::validate_coprocessor,
-        permissions: stdx::validate_hardware_grant,
+        normalize:     stdx::normalize_coprocessor,
+        validate:      stdx::validate_coprocessor,
+        permissions:   stdx::validate_hardware_grant,
     },
     // Compiler-extension fixtures exercise the generic path without shipping
     // unrelated decorators in the production registry.
     #[cfg(test)]
     Definition {
-        path: &["tag"],
-        target: DeclarationTarget::Function,
+        path:          &["tag"],
+        target:        DeclarationTarget::Function,
         repeatability: Repeatability::Multiple,
-        normalize: normalize_metadata,
-        validate: accept_metadata,
-        permissions: accept_permissions,
+        normalize:     normalize_metadata,
+        validate:      accept_metadata,
+        permissions:   accept_permissions,
     },
     #[cfg(test)]
     Definition {
-        path: &["test", "metadata"],
-        target: DeclarationTarget::Function,
+        path:          &["test", "metadata"],
+        target:        DeclarationTarget::Function,
         repeatability: Repeatability::Multiple,
-        normalize: normalize_metadata,
-        validate: accept_metadata,
-        permissions: accept_permissions,
+        normalize:     normalize_metadata,
+        validate:      accept_metadata,
+        permissions:   accept_permissions,
     },
 ];
 

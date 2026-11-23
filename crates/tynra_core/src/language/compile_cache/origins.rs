@@ -121,8 +121,7 @@ pub(super) fn encode(verified: &VerifiedProgram, record: &CacheRecord) -> Result
             if offset > source.source_owner().source().len() {
                 return Err(TynraError::compile("Cache source offset exceeds source length"));
             }
-            let offset =
-                u32::try_from(offset).map_err(|_| TynraError::compile("Cache source offset exceeds u32"))?;
+            let offset = u32::try_from(offset).map_err(|_| TynraError::compile("Cache source offset exceeds u32"))?;
             bytes.extend_from_slice(&offset.to_le_bytes());
         }
     }
@@ -209,21 +208,21 @@ mod tests {
         let root = std::path::PathBuf::from("cache-main.to");
         let verified = compile_source_verified_with_filename(text, &root.to_string_lossy()).expect("fixture");
         let record = CacheRecord {
-            format_version: CACHE_FORMAT_VERSION,
-            compiler_version: env!("CARGO_PKG_VERSION").to_owned(),
-            optimize: true,
-            root: root.clone(),
-            fingerprint: verified.fingerprint().to_owned(),
-            module_count: 0,
-            input_bytes: text.len(),
+            format_version:       CACHE_FORMAT_VERSION,
+            compiler_version:     env!("CARGO_PKG_VERSION").to_owned(),
+            optimize:             true,
+            root:                 root.clone(),
+            fingerprint:          verified.fingerprint().to_owned(),
+            module_count:         0,
+            input_bytes:          text.len(),
             signature_expires_at: None,
-            inputs: vec![CacheInput {
-                path: root,
-                digest: Some(hex::encode(content_digest(text.as_bytes()))),
+            inputs:               vec![CacheInput {
+                path:     root,
+                digest:   Some(hex::encode(content_digest(text.as_bytes()))),
                 identity: None,
             }],
-            resolutions: Vec::new(),
-            modules: Vec::new(),
+            resolutions:          Vec::new(),
+            modules:              Vec::new(),
         };
         (verified, record)
     }
@@ -304,8 +303,8 @@ mod tests {
         }
 
         record.inputs.push(CacheInput {
-            path: "tynra.json".into(),
-            digest: Some(hex::encode(content_digest(b"{}"))),
+            path:     "tynra.json".into(),
+            digest:   Some(hex::encode(content_digest(b"{}"))),
             identity: None,
         });
         let mut encoded = encode(&verified, &record).expect("encode with a manifest input");

@@ -7,7 +7,7 @@ pub(crate) struct PackedSlotCompareJump {
     // Slot indexes are verifier-bounded to u16. Public verified chunks can
     // exceed 65,536 instructions, so new() declines wider branch targets and
     // lowering preserves their ordinary, full-width branch operations.
-    value: i64,
+    value:    i64,
     metadata: u64,
 }
 
@@ -47,7 +47,7 @@ impl PackedMapGetAdd {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) struct PackedMapSetMul {
     multiplier: i64,
-    metadata: u64,
+    metadata:   u64,
 }
 
 impl PackedMapSetMul {
@@ -374,18 +374,22 @@ impl JitOp {
             }
             Op::GetField => Self::GetField(jit_operand(instr.arg, "field index")?),
             Op::SetField => Self::SetField(jit_operand(instr.arg, "field index")?),
-            Op::MakeEnum => Self::MakeEnum(
-                jit_operand(instr.arg, "enum variant index")?,
-                jit_operand(instr.arg2, "enum variant arity")?,
-            ),
+            Op::MakeEnum => {
+                Self::MakeEnum(
+                    jit_operand(instr.arg, "enum variant index")?,
+                    jit_operand(instr.arg2, "enum variant arity")?,
+                )
+            }
             Op::PushBool => Self::PushBool(instr.arg != 0),
             Op::PushFloat => Self::PushFloat(instr.arg as u64),
             Op::PushFunction => Self::PushFunction(jit_operand(instr.arg, "function index")?),
             Op::CallValue => Self::CallValue(jit_operand(instr.arg, "call arity")?),
-            Op::MakeClosure => Self::MakeClosure(
-                jit_operand(instr.arg, "closure function index")?,
-                jit_operand(instr.arg2, "closure capture count")?,
-            ),
+            Op::MakeClosure => {
+                Self::MakeClosure(
+                    jit_operand(instr.arg, "closure function index")?,
+                    jit_operand(instr.arg2, "closure capture count")?,
+                )
+            }
             Op::MakeCell => Self::MakeCell,
             Op::LoadCell => Self::LoadCell,
             Op::StoreCell => Self::StoreCell,
@@ -440,13 +444,15 @@ impl JitOp {
 
     pub(super) fn specialized(self) -> Self {
         match self {
-            Self::SampleBinary(mode) => match mode {
-                ScalarOp::Add => Self::AddInt,
-                ScalarOp::Sub => Self::SubInt,
-                ScalarOp::Mul => Self::MulInt,
-                ScalarOp::Div => Self::DivInt,
-                _ => Self::CompareInt(mode.opcode()),
-            },
+            Self::SampleBinary(mode) => {
+                match mode {
+                    ScalarOp::Add => Self::AddInt,
+                    ScalarOp::Sub => Self::SubInt,
+                    ScalarOp::Mul => Self::MulInt,
+                    ScalarOp::Div => Self::DivInt,
+                    _ => Self::CompareInt(mode.opcode()),
+                }
+            }
             Self::SampleSlotInt(mode, slot, value) => mode.hot(slot.index(), value),
             Self::SampleCompareSlotIntJumpIfZero(operands) => Self::CompareSlotIntJumpIfZeroHot(operands),
             Self::SampleJumpIfZeroSlot(slot, target) => Self::JumpIfZeroSlotHot(slot, target),
@@ -636,12 +642,14 @@ impl JitOp {
             Self::BinarySlotIntStore(_, _, _, _) => "binary.slot.i.store",
             Self::BinarySlotFloatStore(_, _, _, _) => "binary.slot.f.store",
             Self::SampleBinary(_) => "sample.binary",
-            Self::SampleSlotInt(mode, _, _) => match mode {
-                SlotIntMode::MulAssign => "sample.slot.mul.i",
-                SlotIntMode::DivAssign => "sample.slot.div.i",
-                SlotIntMode::MulPush => "sample.push.slot.mul.i",
-                SlotIntMode::DivPush => "sample.push.slot.div.i",
-            },
+            Self::SampleSlotInt(mode, _, _) => {
+                match mode {
+                    SlotIntMode::MulAssign => "sample.slot.mul.i",
+                    SlotIntMode::DivAssign => "sample.slot.div.i",
+                    SlotIntMode::MulPush => "sample.push.slot.mul.i",
+                    SlotIntMode::DivPush => "sample.push.slot.div.i",
+                }
+            }
             Self::SampleCompareSlotIntJumpIfZero(_) => "sample.slot.cmp.i.jz",
             Self::GenericCompareSlotIntJumpIfZero(_) => "generic.slot.cmp.i.jz",
             Self::SampleJumpIfZeroSlot(_, _) => "sample.slot.jz",
@@ -697,22 +705,24 @@ impl JitOp {
             Self::MakeCell => "make.cell",
             Self::LoadCell => "load.cell",
             Self::StoreCell => "store.cell",
-            Self::BuiltinDirect(builtin) => match builtin {
-                JitBuiltin::Len => "builtin.direct.len",
-                JitBuiltin::ArrayPush => "builtin.direct.push",
-                JitBuiltin::ArrayPop => "builtin.direct.pop",
-                JitBuiltin::VecNew => "builtin.direct.vec.new",
-                JitBuiltin::VecClear => "builtin.direct.vec.clear",
-                JitBuiltin::MapNew => "builtin.direct.map.new",
-                JitBuiltin::MapSet => "builtin.direct.map.set",
-                JitBuiltin::MapGet => "builtin.direct.map.get",
-                JitBuiltin::MapHas => "builtin.direct.map.has",
-                JitBuiltin::MapDel => "builtin.direct.map.del",
-                JitBuiltin::Alloc => "builtin.direct.alloc",
-                JitBuiltin::Load => "builtin.direct.load",
-                JitBuiltin::Store => "builtin.direct.store",
-                JitBuiltin::Free => "builtin.direct.free",
-            },
+            Self::BuiltinDirect(builtin) => {
+                match builtin {
+                    JitBuiltin::Len => "builtin.direct.len",
+                    JitBuiltin::ArrayPush => "builtin.direct.push",
+                    JitBuiltin::ArrayPop => "builtin.direct.pop",
+                    JitBuiltin::VecNew => "builtin.direct.vec.new",
+                    JitBuiltin::VecClear => "builtin.direct.vec.clear",
+                    JitBuiltin::MapNew => "builtin.direct.map.new",
+                    JitBuiltin::MapSet => "builtin.direct.map.set",
+                    JitBuiltin::MapGet => "builtin.direct.map.get",
+                    JitBuiltin::MapHas => "builtin.direct.map.has",
+                    JitBuiltin::MapDel => "builtin.direct.map.del",
+                    JitBuiltin::Alloc => "builtin.direct.alloc",
+                    JitBuiltin::Load => "builtin.direct.load",
+                    JitBuiltin::Store => "builtin.direct.store",
+                    JitBuiltin::Free => "builtin.direct.free",
+                }
+            }
             Self::Builtin(_, _) => "builtin",
             Self::Return => "return",
             Self::Print => "print",
@@ -792,8 +802,7 @@ impl JitOp {
 }
 
 fn jit_operand(value: i64, name: &str) -> Result<usize> {
-    checked_non_negative_usize(value, name)
-        .map_err(|error| TynraError::compile(format!("JIT invalid {name}: {error}")))
+    checked_non_negative_usize(value, name).map_err(|error| TynraError::compile(format!("JIT invalid {name}: {error}")))
 }
 
 #[cfg(test)]

@@ -4,16 +4,16 @@ use std::sync::{Arc, Mutex, MutexGuard};
 use crate::{Program, Result, TynraHeap, TynraHeapStats, VerifiedProgram};
 
 pub(crate) struct TynraRuntimeContext {
-    pub(crate) heap_arc: Arc<Mutex<TynraHeap>>,
-    pub(crate) program_arc: Option<Arc<Program>>,
+    pub(crate) heap_arc:         Arc<Mutex<TynraHeap>>,
+    pub(crate) program_arc:      Option<Arc<Program>>,
     pub(crate) verified_program: Option<VerifiedProgram>,
-    pub(crate) queued_stdout: Vec<u8>,
-    pub(crate) inputs: Vec<String>,
-    pub(crate) input_index: usize,
-    pub(crate) io_stdout: String,
-    pub(crate) io_stderr: String,
-    pub(crate) sys_args: Vec<String>,
-    pub(crate) sys_env: HashMap<String, String>,
+    pub(crate) queued_stdout:    Vec<u8>,
+    pub(crate) inputs:           Vec<String>,
+    pub(crate) input_index:      usize,
+    pub(crate) io_stdout:        String,
+    pub(crate) io_stderr:        String,
+    pub(crate) sys_args:         Vec<String>,
+    pub(crate) sys_env:          HashMap<String, String>,
 }
 
 impl TynraRuntimeContext {
@@ -27,16 +27,16 @@ impl TynraRuntimeContext {
         // TynraAllocator users retain its full default diagnostics.
         let heap = TynraHeap::new();
         Self {
-            heap_arc: Arc::new(Mutex::new(heap)),
-            program_arc: None,
+            heap_arc:         Arc::new(Mutex::new(heap)),
+            program_arc:      None,
             verified_program: None,
-            queued_stdout: Vec::new(),
-            inputs: inputs.into_iter().collect(),
-            input_index: 0,
-            io_stdout: String::new(),
-            io_stderr: String::new(),
-            sys_args: Vec::new(),
-            sys_env: HashMap::new(),
+            queued_stdout:    Vec::new(),
+            inputs:           inputs.into_iter().collect(),
+            input_index:      0,
+            io_stdout:        String::new(),
+            io_stderr:        String::new(),
+            sys_args:         Vec::new(),
+            sys_env:          HashMap::new(),
         }
     }
 

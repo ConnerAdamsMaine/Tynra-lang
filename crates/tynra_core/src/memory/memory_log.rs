@@ -152,13 +152,13 @@ pub struct MemoryLog {
 
 struct LogInner {
     /// Fixed-capacity ring buffer pre-allocated at construction time.
-    buf: Vec<Option<MemoryLogEntry>>,
+    buf:      Vec<Option<MemoryLogEntry>>,
     /// Capacity (== `buf.len()`).
     capacity: usize,
     /// Index of the *next* write slot (wraps at `capacity`).
-    head: usize,
+    head:     usize,
     /// Number of entries currently stored (saturates at `capacity`).
-    len: usize,
+    len:      usize,
 }
 
 impl LogInner {
@@ -227,7 +227,7 @@ impl MemoryLog {
     #[must_use]
     pub fn new(capacity: usize) -> Self {
         Self {
-            inner: Mutex::new(LogInner::new(capacity)),
+            inner:   Mutex::new(LogInner::new(capacity)),
             enabled: AtomicBool::new(true),
         }
     }

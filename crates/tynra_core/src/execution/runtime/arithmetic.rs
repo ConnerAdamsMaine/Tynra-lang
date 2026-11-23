@@ -41,10 +41,7 @@ pub(crate) fn runtime_cast_int(value: &Value, kind: TypeKind, operation: &str) -
 pub(crate) fn integer_value_from_kind(kind: TypeKind, value: i128, operation: &str) -> Result<Value> {
     use crate::execution::runtime::typing::check_integer_range;
     let checked = check_integer_range(kind, value).map_err(|_| {
-        TynraError::runtime(format!(
-            "Runtime.Memory_Overflow: {value} out of range for {} in {operation}",
-            kind.name()
-        ))
+        TynraError::runtime(format!("Runtime.Memory_Overflow: {value} out of range for {} in {operation}", kind.name()))
     })?;
     Ok(match kind {
         TypeKind::I8 => Value::I8(checked as i8),
@@ -270,9 +267,11 @@ pub(crate) fn runtime_mul(lhs: Value, rhs: Value) -> Result<Value> {
 pub(crate) fn checked_div_int(lhs: Value, rhs: Value) -> Result<Value> {
     match (lhs, rhs) {
         (Value::I64(_), Value::I64(0)) => Err(TynraError::runtime("Division by zero")),
-        (Value::I64(lhs), Value::I64(rhs)) => floor_div(lhs, rhs)
-            .map(Value::I64)
-            .ok_or_else(|| TynraError::runtime("Division overflow")),
+        (Value::I64(lhs), Value::I64(rhs)) => {
+            floor_div(lhs, rhs)
+                .map(Value::I64)
+                .ok_or_else(|| TynraError::runtime("Division overflow"))
+        }
         (lhs, rhs) => checked_div(lhs, rhs),
     }
 }
@@ -298,8 +297,7 @@ pub(crate) fn checked_div(lhs: Value, rhs: Value) -> Result<Value> {
     }
     let result = if kind == TypeKind::I64 {
         let lhs = i64::try_from(lhs_value).map_err(|_| TynraError::runtime("Division left operand is too large"))?;
-        let rhs =
-            i64::try_from(rhs_value).map_err(|_| TynraError::runtime("Division right operand is too large"))?;
+        let rhs = i64::try_from(rhs_value).map_err(|_| TynraError::runtime("Division right operand is too large"))?;
         i128::from(floor_div(lhs, rhs).ok_or_else(|| TynraError::runtime("Division overflow"))?)
     } else {
         lhs_value
@@ -383,8 +381,7 @@ pub(crate) fn runtime_neg(value: Value) -> Result<Value> {
     if let Value::Float { kind, bits } = value {
         return Ok(Value::Float { kind, bits: -bits });
     }
-    let kind =
-        runtime_integer_kind(&value).ok_or_else(|| TynraError::runtime("Negation expects integer operands"))?;
+    let kind = runtime_integer_kind(&value).ok_or_else(|| TynraError::runtime("Negation expects integer operands"))?;
     if kind.is_unsigned() {
         return Err(TynraError::runtime("Negation expects a signed integer operand"));
     }

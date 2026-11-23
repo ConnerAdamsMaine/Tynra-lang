@@ -8,12 +8,44 @@ use super::op::SlotIntMode;
 use super::origins::FailureStage;
 use crate::source::bytecode::BytecodeSite;
 use crate::{
-    HeapData, JitBuiltin, JitOp, JitProgram, Result, TynraError, TynraMemory, TynraRunReport, TynraRuntimeContext,
-    TypeKind, Value, VerifiedProgram, checked_div, checked_div_int, pop_args, require_builtin_capability, runtime_add,
-    runtime_add_int, runtime_array_pop, runtime_array_push, runtime_call_builtin, runtime_compare, runtime_compare_int,
-    runtime_get_field, runtime_index, runtime_is_false, runtime_make_array, runtime_make_enum, runtime_make_struct,
-    runtime_mul, runtime_mul_int, runtime_neg, runtime_null, runtime_print, runtime_set_field, runtime_set_index,
-    runtime_sub, runtime_sub_int,
+    HeapData,
+    JitBuiltin,
+    JitOp,
+    JitProgram,
+    Result,
+    TynraError,
+    TynraMemory,
+    TynraRunReport,
+    TynraRuntimeContext,
+    TypeKind,
+    Value,
+    VerifiedProgram,
+    checked_div,
+    checked_div_int,
+    pop_args,
+    require_builtin_capability,
+    runtime_add,
+    runtime_add_int,
+    runtime_array_pop,
+    runtime_array_push,
+    runtime_call_builtin,
+    runtime_compare,
+    runtime_compare_int,
+    runtime_get_field,
+    runtime_index,
+    runtime_is_false,
+    runtime_make_array,
+    runtime_make_enum,
+    runtime_make_struct,
+    runtime_mul,
+    runtime_mul_int,
+    runtime_neg,
+    runtime_null,
+    runtime_print,
+    runtime_set_field,
+    runtime_set_index,
+    runtime_sub,
+    runtime_sub_int,
 };
 
 fn jit_pop(stack: &mut Vec<Value>) -> Result<Value> {
@@ -116,10 +148,10 @@ fn run_direct_builtin(
 }
 
 pub(crate) struct JitVm<'a> {
-    program: &'a mut JitProgram,
-    context: TynraRuntimeContext,
+    program:          &'a mut JitProgram,
+    context:          TynraRuntimeContext,
     verified_program: VerifiedProgram,
-    frame_memory: FrameMemoryPool,
+    frame_memory:     FrameMemoryPool,
 }
 
 impl<'a> JitVm<'a> {
@@ -523,12 +555,14 @@ impl<'a> JitVm<'a> {
                                 }
                             };
                             let result = match key {
-                                Value::I64(key) => crate::execution::runtime::stdlib::b_map_set_i64(
-                                    &mut self.context,
-                                    &target,
-                                    key,
-                                    value,
-                                ),
+                                Value::I64(key) => {
+                                    crate::execution::runtime::stdlib::b_map_set_i64(
+                                        &mut self.context,
+                                        &target,
+                                        key,
+                                        value,
+                                    )
+                                }
                                 key => {
                                     crate::execution::runtime::stdlib::b_map_set(&mut self.context, &target, key, value)
                                 }
@@ -712,14 +746,12 @@ impl<'a> JitVm<'a> {
                         JitOp::MakeStruct(struct_index, field_count) => {
                             self.frame_memory.clear();
                             let values = pop_args(stack, field_count)?;
-                            let struct_def =
-                                self.verified_program
-                                    .program()
-                                    .structs
-                                    .get(struct_index)
-                                    .ok_or_else(|| {
-                                        TynraError::runtime(format!("Invalid struct index {struct_index}"))
-                                    })?;
+                            let struct_def = self
+                                .verified_program
+                                .program()
+                                .structs
+                                .get(struct_index)
+                                .ok_or_else(|| TynraError::runtime(format!("Invalid struct index {struct_index}")))?;
                             stack.push(runtime_make_struct(
                                 &mut self.context,
                                 &struct_def.name,
@@ -730,20 +762,24 @@ impl<'a> JitVm<'a> {
                         JitOp::GetField(field_index) => {
                             self.frame_memory.clear();
                             let target = jit_pop(stack)?;
-                            let field =
-                                self.verified_program.program().fields.get(field_index).ok_or_else(|| {
-                                    TynraError::runtime(format!("Invalid field index {field_index}"))
-                                })?;
+                            let field = self
+                                .verified_program
+                                .program()
+                                .fields
+                                .get(field_index)
+                                .ok_or_else(|| TynraError::runtime(format!("Invalid field index {field_index}")))?;
                             stack.push(runtime_get_field(&self.context, target, field)?);
                         }
                         JitOp::SetField(field_index) => {
                             self.frame_memory.clear();
                             let value = jit_pop(stack)?;
                             let target = jit_pop(stack)?;
-                            let field =
-                                self.verified_program.program().fields.get(field_index).ok_or_else(|| {
-                                    TynraError::runtime(format!("Invalid field index {field_index}"))
-                                })?;
+                            let field = self
+                                .verified_program
+                                .program()
+                                .fields
+                                .get(field_index)
+                                .ok_or_else(|| TynraError::runtime(format!("Invalid field index {field_index}")))?;
                             runtime_set_field(&mut self.context, target, field, value)?;
                         }
                         JitOp::MakeEnum(variant_id, field_count) => {
@@ -822,13 +858,7 @@ impl<'a> JitVm<'a> {
         result.map_err(|error| self.annotate_error(chunk_index, instruction, failure_stage, error))
     }
 
-    fn annotate_error(
-        &self,
-        chunk: usize,
-        instruction: usize,
-        stage: FailureStage,
-        error: TynraError,
-    ) -> TynraError {
+    fn annotate_error(&self, chunk: usize, instruction: usize, stage: FailureStage, error: TynraError) -> TynraError {
         let original = self
             .program
             .chunks
@@ -855,15 +885,17 @@ impl<'a> JitVm<'a> {
             CallRequest::Operand { .. }
             | CallRequest::Sampled { .. }
             | CallRequest::Guarded(_)
-            | CallRequest::UnseenOperand { .. } => argument_start
-                .checked_sub(1)
-                .ok_or_else(|| TynraError::runtime("Stack underflow"))?,
+            | CallRequest::UnseenOperand { .. } => {
+                argument_start
+                    .checked_sub(1)
+                    .ok_or_else(|| TynraError::runtime("Stack underflow"))?
+            }
         };
         // A call exit already advanced the suspended cursor past its opcode.
         // Its origin is recoverable here without copying it in every exit.
         let site = CallSite {
             chunk_index: caller.chunk_index,
-            op_pc: caller.pc - 1,
+            op_pc:       caller.pc - 1,
         };
         // Draining the suffix preserves the caller's prefix and capacity.
         // Early errors drop every unconsumed argument without cloning values.
@@ -925,9 +957,7 @@ impl<'a> JitVm<'a> {
             };
             let max_call_depth = self.verified_program.program().max_call_depth();
             if call_depth >= max_call_depth {
-                return Err(TynraError::runtime(format!(
-                    "Call stack overflow after {max_call_depth} nested call(s)"
-                )));
+                return Err(TynraError::runtime(format!("Call stack overflow after {max_call_depth} nested call(s)")));
             }
             let mut memory = self.frame_memory.take(slot_count, &mut self.program.stats)?;
             if let Some(captures) = captures {
@@ -945,8 +975,8 @@ impl<'a> JitVm<'a> {
         let cursor = if let Some(guard) = cached {
             FrameCursor {
                 chunk_index: function_index + 1,
-                pc: 0,
-                stack: self.program.take_operand_stack(guard.stack_capacity()),
+                pc:          0,
+                stack:       self.program.take_operand_stack(guard.stack_capacity()),
             }
         } else {
             self.new_cursor(function_index + 1)?
@@ -976,7 +1006,13 @@ mod tests {
     use super::{CallRequest, FrameCursor, JitVm, jit_pop_pair};
     use crate::execution::runtime::value::{CastKind, PointerKind};
     use crate::{
-        JitOptions, JitProgram, RawPointer, Value, VerifiedProgram, VmSettings, compile_source_verified,
+        JitOptions,
+        JitProgram,
+        RawPointer,
+        Value,
+        VerifiedProgram,
+        VmSettings,
+        compile_source_verified,
         run_verified_program,
     };
 
@@ -1011,7 +1047,10 @@ mod tests {
     fn call_transfer_drains_only_the_suffix_without_growing_the_caller() {
         let verified = compile_source_verified("fn pair(a, b) { return a + b }").expect("function declaration");
         for request in [
-            CallRequest::Function { index: 0, arg_count: 2 },
+            CallRequest::Function {
+                index:     0,
+                arg_count: 2,
+            },
             CallRequest::Operand { arg_count: 2 },
         ] {
             let mut compiled = JitProgram::compile_verified(&verified).expect("lower main");
@@ -1044,14 +1083,17 @@ mod tests {
         let mut vm = JitVm::new(&mut compiled, Vec::new());
         let mut caller = FrameCursor {
             chunk_index: 0,
-            pc: 1,
-            stack: vec![
+            pc:          1,
+            stack:       vec![
                 Value::I64(99),
                 Value::Pointer(RawPointer::new(0, PointerKind::Field, 0, "x".repeat(28), 1, CastKind::None)),
                 Value::Pointer(RawPointer::new(0, PointerKind::Field, 0, "y".repeat(28), 1, CastKind::None)),
             ],
         };
-        let request = CallRequest::Function { index: 0, arg_count: 2 };
+        let request = CallRequest::Function {
+            index:     0,
+            arg_count: 2,
+        };
         let result = vm.start_call(request, &mut caller, 0);
         assert!(result.is_err());
         assert_eq!(caller.stack, [Value::I64(99)]);

@@ -12,7 +12,7 @@ title: CI/CD
 
 | Tool        | Pin file                                                             | Composite input                                      | Bump procedure                                                                                                    |
 | ----------- | -------------------------------------------------------------------- | ---------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------- |
-| Rust        | `rust-toolchain.toml` (`channel = "stable"` + `components`)          | `setup-rust` `inputs.toolchain` (default reads file) | Edit `rust-toolchain.toml`, update `docs/CI_CD.md` table, verify `cargo make ci-gate` locally                     |
+| Rust        | `rust-toolchain.toml` (`channel = "nightly-2026-09-26"` + `components`) | `setup-rust` `inputs.toolchain` (default reads file) | Update the pin and explicit formatting and nightly CI references, then verify `cargo make ci-gate` locally |
 | Python      | `.python-version` (`3.12`)                                           | `setup-python` `inputs.python-version`               | Edit `.python-version` + `build/ci-tasks.toml` `[env] PYTHON_VERSION`, verify `uv run`                            |
 | uv          | `setup-python` `inputs.uv-version` (`latest`)                        | `setup-python`                                       | Bump in `setup-python/action.yml` default                                                                         |
 | GCC/Clang   | `setup-gcc` `inputs.gcc-version` / `clang-version`                   | `setup-gcc`                                          | Edit `setup-gcc/action.yml` defaults + this doc; keep `build/` owned by `@mrdwarf7` so Connor can't silently bump |
@@ -22,8 +22,8 @@ title: CI/CD
 **Rules for agents:**
 
 - Do not add `env:` version lists to composite actions -- use `inputs` with defaults (tested: `env` is disallowed in action files).
-- `nightly.yml` must `rm -f rust-toolchain.toml` before `setup-rust` so `inputs.toolchain = nightly` takes precedence.
-- `cranelift.yml` is isolated for the same reason (codegen backend affects language performance).
+- `nightly.yml` uses the same dated nightly as `rust-toolchain.toml`.
+- `cranelift.yml` is isolated because the codegen backend affects language performance.
 - GCC pinning matters for C ABI artifacts; do not trust "developer not lazy", pin explicitly and require owner sign-off.
 
 ### Rust formatting toolchain
@@ -31,12 +31,10 @@ title: CI/CD
 Rust formatting requires an installed nightly toolchain with `rustfmt` because
 `.rustfmt.toml` uses nightly-only options. `format.yml` already selects nightly
 through `RUSTUP_TOOLCHAIN`; the xtask `fmt-check` and `release-gate` commands
-select it explicitly through `rustup run nightly cargo fmt`. Other xtask Cargo
-commands retain the repository's stable toolchain selection.
+select it explicitly through `rustup run nightly-2026-09-26 cargo fmt`. Other xtask Cargo
+commands use the same repository toolchain selection.
 
-The matching standalone check is `rustup run nightly cargo fmt --all --check`.
-Bare `cargo fmt` under the pinned stable toolchain ignores those options and
-does not reproduce the CI formatting gate.
+The matching standalone check is `rustup run nightly-2026-09-26 cargo fmt --all --check`.
 
 ## Paths
 

@@ -71,11 +71,17 @@ fn integer_execution_checks_overflow_division_and_fuel() {
     assert!(matches!(
         add.interpret(&[1, 2], 0),
         Err(EngineError::Trap {
-            kind: tynra::engine::TrapKind::FuelExhausted,
+            kind:        tynra::engine::TrapKind::FuelExhausted,
             instruction: 0,
         })
     ));
-    assert!(matches!(add.interpret(&[1], 100), Err(EngineError::InvalidArguments { expected: 2, actual: 1 })));
+    assert!(matches!(
+        add.interpret(&[1], 100),
+        Err(EngineError::InvalidArguments {
+            expected: 2,
+            actual:   1,
+        })
+    ));
     let div = ScalarFunction::lower(&program, 1).unwrap();
     assert!(matches!(
         div.interpret(&[1, 0], 100),
@@ -121,8 +127,7 @@ fn inferred_loop_frames_preserve_vm_semantics() {
     }";
     let program = compile_source_unoptimized_verified(source).unwrap();
     let lowered = ScalarFunction::lower(&program, 0).unwrap();
-    let mut vm =
-        tynra::VM::from_verified_with_limits(&program, vec![], tynra::VmExecutionLimits::default()).unwrap();
+    let mut vm = tynra::VM::from_verified_with_limits(&program, vec![], tynra::VmExecutionLimits::default()).unwrap();
     for (n, expected) in [(0, 0), (1, 0), (10, 45), (100, 4950)] {
         let actual = vm
             .invoke_function_with_fuel(0, vec![tynra::RuntimeValue::I64(n)], &mut Vec::new(), 10000)

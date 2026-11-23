@@ -27,9 +27,9 @@ fn released_descriptor_copies_and_double_releases_are_invalid() {
     let runtime = create_runtime();
     let buffer = acquire(runtime, 4096);
     let copy = TynraOwnedBuffer {
-        data: buffer.data,
-        length: buffer.length,
-        capacity: buffer.capacity,
+        data:        buffer.data,
+        length:      buffer.length,
+        capacity:    buffer.capacity,
         owner_token: buffer.owner_token,
     };
     // SAFETY: both descriptors reference the single live allocation returned above.
@@ -53,9 +53,9 @@ fn stale_descriptor_fails_even_when_the_address_and_capacity_are_reused() {
     // The allocator is likely to hand back the same block for the same size.
     let second = acquire(runtime, 8192);
     let mut stale = TynraOwnedBuffer {
-        data: first.data,
-        length: 0,
-        capacity: first.capacity,
+        data:        first.data,
+        length:      0,
+        capacity:    first.capacity,
         owner_token: first.owner_token,
     };
     // SAFETY: `stale` was never live; the release lookup fails before any dealloc.
@@ -77,9 +77,9 @@ fn forged_token_cannot_release_a_different_live_buffer() {
     // A fabricated descriptor mixing the first allocation's token with the
     // second allocation's address must not match the live second slot.
     let mut forged = TynraOwnedBuffer {
-        data: second.data,
-        length: 0,
-        capacity: second.capacity,
+        data:        second.data,
+        length:      0,
+        capacity:    second.capacity,
         owner_token: first.owner_token,
     };
     // SAFETY: `forged` matches no registry slot; nothing is deallocated.
@@ -102,9 +102,9 @@ fn release_is_scoped_to_the_issuing_runtime() {
     let buffer = acquire(first_runtime, 1024);
 
     let mut cross_runtime = TynraOwnedBuffer {
-        data: buffer.data,
-        length: buffer.length,
-        capacity: buffer.capacity,
+        data:        buffer.data,
+        length:      buffer.length,
+        capacity:    buffer.capacity,
         owner_token: buffer.owner_token,
     };
     // SAFETY: the descriptor is genuine, but the runtime handle is not the issuer.
@@ -154,9 +154,9 @@ fn null_and_mismatched_descriptors_are_rejected_before_lookup() {
 
     let buffer = acquire(runtime, 1024);
     let mut oversized_length = TynraOwnedBuffer {
-        data: buffer.data,
-        length: buffer.capacity + 1,
-        capacity: buffer.capacity,
+        data:        buffer.data,
+        length:      buffer.capacity + 1,
+        capacity:    buffer.capacity,
         owner_token: buffer.owner_token,
     };
     // SAFETY: length > capacity is rejected before any registry access.
@@ -169,9 +169,9 @@ fn null_and_mismatched_descriptors_are_rejected_before_lookup() {
 
 fn copy_of(descriptor: &TynraOwnedBuffer) -> TynraOwnedBuffer {
     TynraOwnedBuffer {
-        data: descriptor.data,
-        length: descriptor.length,
-        capacity: descriptor.capacity,
+        data:        descriptor.data,
+        length:      descriptor.length,
+        capacity:    descriptor.capacity,
         owner_token: descriptor.owner_token,
     }
 }

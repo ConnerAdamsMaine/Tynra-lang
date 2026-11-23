@@ -1,11 +1,40 @@
 use crate::execution::runtime::stdlib;
 use crate::{
-    BUILTINS, HeapData, MAX_ARRAY_LENGTH, ModuleCapability, ModulePermissions, Result, TynraError, TynraMemory,
-    TynraRuntimeContext, VALUE_BYTES, Value, checked_bounded_len, checked_payload_bytes, expect_int, expect_pointer,
-    expect_string, runtime_array_pop, runtime_array_push, runtime_cast_pointer, runtime_make_buffer,
-    runtime_make_field_pointer, runtime_make_pointer, runtime_pointer_add, runtime_pointer_address, runtime_pointer_at,
-    runtime_pointer_base, runtime_pointer_eq, runtime_pointer_field, runtime_pointer_kind, runtime_pointer_load,
-    runtime_pointer_offset, runtime_pointer_store, runtime_pointer_type, runtime_read_uint, runtime_write_uint,
+    BUILTINS,
+    HeapData,
+    MAX_ARRAY_LENGTH,
+    ModuleCapability,
+    ModulePermissions,
+    Result,
+    TynraError,
+    TynraMemory,
+    TynraRuntimeContext,
+    VALUE_BYTES,
+    Value,
+    checked_bounded_len,
+    checked_payload_bytes,
+    expect_int,
+    expect_pointer,
+    expect_string,
+    runtime_array_pop,
+    runtime_array_push,
+    runtime_cast_pointer,
+    runtime_make_buffer,
+    runtime_make_field_pointer,
+    runtime_make_pointer,
+    runtime_pointer_add,
+    runtime_pointer_address,
+    runtime_pointer_at,
+    runtime_pointer_base,
+    runtime_pointer_eq,
+    runtime_pointer_field,
+    runtime_pointer_kind,
+    runtime_pointer_load,
+    runtime_pointer_offset,
+    runtime_pointer_store,
+    runtime_pointer_type,
+    runtime_read_uint,
+    runtime_write_uint,
     validate_pointer_base,
 };
 
@@ -106,22 +135,24 @@ pub(crate) fn runtime_call_builtin(
             let raw = context.read_raw()?;
             Ok(Value::Heap(context.heap().alloc_string(raw)?))
         }
-        "to_int" => match &args[0] {
-            Value::I64(value) => Ok(Value::I64(*value)),
-            Value::U8(value) => Ok(Value::I64(i64::from(*value))),
-            Value::U16(value) => Ok(Value::I64(i64::from(*value))),
-            Value::U32(value) => Ok(Value::I64(i64::from(*value))),
-            _ => {
-                let text = expect_string(context, &args[0], "to_int")?;
-                if !looks_like_int(&text) {
-                    return Err(TynraError::runtime("to_int() expects an integer or numeric string"));
+        "to_int" => {
+            match &args[0] {
+                Value::I64(value) => Ok(Value::I64(*value)),
+                Value::U8(value) => Ok(Value::I64(i64::from(*value))),
+                Value::U16(value) => Ok(Value::I64(i64::from(*value))),
+                Value::U32(value) => Ok(Value::I64(i64::from(*value))),
+                _ => {
+                    let text = expect_string(context, &args[0], "to_int")?;
+                    if !looks_like_int(&text) {
+                        return Err(TynraError::runtime("to_int() expects an integer or numeric string"));
+                    }
+                    Ok(Value::I64(
+                        text.parse()
+                            .map_err(|_| TynraError::runtime("to_int() integer input is out of range"))?,
+                    ))
                 }
-                Ok(Value::I64(
-                    text.parse()
-                        .map_err(|_| TynraError::runtime("to_int() integer input is out of range"))?,
-                ))
             }
-        },
+        }
         "ptr" => runtime_make_pointer(context, args),
         "fieldptr" => runtime_make_field_pointer(context, &args[0], &args[1]),
         "ptr_addr" => runtime_pointer_address(context, &args[0]),
@@ -142,10 +173,12 @@ pub(crate) fn runtime_call_builtin(
             ))
         }
         "ptr_eq" => runtime_pointer_eq(context, &args[0], &args[1]),
-        "ptr_ne" => match runtime_pointer_eq(context, &args[0], &args[1])? {
-            Value::I64(0) => Ok(Value::I64(1)),
-            _ => Ok(Value::I64(0)),
-        },
+        "ptr_ne" => {
+            match runtime_pointer_eq(context, &args[0], &args[1])? {
+                Value::I64(0) => Ok(Value::I64(1)),
+                _ => Ok(Value::I64(0)),
+            }
+        }
         "ptr_base" => runtime_pointer_base(context, &args[0]),
         "ptr_offset" => runtime_pointer_offset(context, &args[0]),
         "ptr_kind" => runtime_pointer_kind(context, &args[0]),

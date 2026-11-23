@@ -260,8 +260,8 @@ mod tests {
         let value = block
             .define(Expression::Binary {
                 mode: ScalarOp::Sub,
-                lhs: children[0],
-                rhs: children[1],
+                lhs:  children[0],
+                rhs:  children[1],
             })
             .expect("parent");
         block.push_action(Action::Materialize(value));

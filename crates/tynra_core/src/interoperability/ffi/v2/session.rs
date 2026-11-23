@@ -11,22 +11,22 @@ pub(crate) const MAX_VM_CALL_DEPTH: u32 = 16;
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub(crate) struct VmLimits {
-    pub max_heap_bytes: u64,
+    pub max_heap_bytes:   u64,
     pub max_heap_objects: u32,
-    pub max_call_depth: u32,
-    pub allow_jit: bool,
+    pub max_call_depth:   u32,
+    pub allow_jit:        bool,
 }
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub(crate) struct ExportedFunction {
-    pub function_index: usize,
+    pub function_index:  usize,
     pub parameter_count: usize,
 }
 
 #[allow(dead_code)]
 pub(crate) struct VmSession {
-    pub execution: VM,
-    pub limits: VmLimits,
+    pub execution:      VM,
+    pub limits:         VmLimits,
     exported_functions: Vec<Option<ExportedFunction>>,
 }
 
@@ -61,10 +61,10 @@ impl VmSession {
         Ok(Self {
             execution,
             limits: VmLimits {
-                max_heap_bytes: request.max_heap_bytes,
+                max_heap_bytes:   request.max_heap_bytes,
                 max_heap_objects: request.max_heap_objects,
-                max_call_depth: request.max_call_depth,
-                allow_jit: request.vm_flags & super::schema::VM_FLAG_ALLOW_JIT != 0,
+                max_call_depth:   request.max_call_depth,
+                allow_jit:        request.vm_flags & super::schema::VM_FLAG_ALLOW_JIT != 0,
             },
             exported_functions,
         })

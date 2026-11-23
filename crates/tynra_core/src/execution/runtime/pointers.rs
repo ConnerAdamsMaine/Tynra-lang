@@ -1,7 +1,18 @@
 use crate::execution::runtime::value::{CastKind, PointerKind};
 use crate::{
-    HeapData, MAX_BUFFER_BYTES, RawPointer, Result, TynraError, TynraRuntimeContext, Value, checked_bounded_len,
-    checked_byte_range, checked_collection_index, checked_non_negative_usize, expect_int, expect_string,
+    HeapData,
+    MAX_BUFFER_BYTES,
+    RawPointer,
+    Result,
+    TynraError,
+    TynraRuntimeContext,
+    Value,
+    checked_bounded_len,
+    checked_byte_range,
+    checked_collection_index,
+    checked_non_negative_usize,
+    expect_int,
+    expect_string,
 };
 
 pub(crate) fn expect_pointer(value: &Value, operation: &str) -> Result<RawPointer> {
@@ -12,7 +23,11 @@ pub(crate) fn expect_pointer(value: &Value, operation: &str) -> Result<RawPointe
     }
 }
 
-pub(crate) fn validate_pointer_base(context: &TynraRuntimeContext, pointer: &RawPointer, operation: &str) -> Result<()> {
+pub(crate) fn validate_pointer_base(
+    context: &TynraRuntimeContext,
+    pointer: &RawPointer,
+    operation: &str,
+) -> Result<()> {
     if pointer.kind == PointerKind::Null && pointer.address == 0 {
         return Ok(());
     }
@@ -64,22 +79,26 @@ pub(crate) fn runtime_make_pointer(context: &TynraRuntimeContext, args: &[Value]
     // literals — translate explicitly rather than reusing one enum for both.
     let kind = context.heap().get(target)?.kind();
     match kind {
-        "array" => Ok(Value::Pointer(RawPointer::new(
-            reference.address,
-            PointerKind::Array,
-            index,
-            "",
-            reference.generation,
-            CastKind::None,
-        ))),
-        "buffer" => Ok(Value::Pointer(RawPointer::new(
-            reference.address,
-            PointerKind::Buffer,
-            index,
-            "",
-            reference.generation,
-            CastKind::None,
-        ))),
+        "array" => {
+            Ok(Value::Pointer(RawPointer::new(
+                reference.address,
+                PointerKind::Array,
+                index,
+                "",
+                reference.generation,
+                CastKind::None,
+            )))
+        }
+        "buffer" => {
+            Ok(Value::Pointer(RawPointer::new(
+                reference.address,
+                PointerKind::Buffer,
+                index,
+                "",
+                reference.generation,
+                CastKind::None,
+            )))
+        }
         _ => Err(TynraError::runtime("ptr(value, index) expects an array or buffer heap value")),
     }
 }
@@ -313,19 +332,25 @@ pub(crate) fn runtime_pointer_eq(context: &TynraRuntimeContext, lhs: &Value, rhs
     Ok(Value::I64(i64::from(pointer_identity(&lhs) == pointer_identity(&rhs))))
 }
 
-pub(crate) fn runtime_cast_pointer(context: &TynraRuntimeContext, pointer: &Value, type_value: &Value) -> Result<Value> {
+pub(crate) fn runtime_cast_pointer(
+    context: &TynraRuntimeContext,
+    pointer: &Value,
+    type_value: &Value,
+) -> Result<Value> {
     let pointer = expect_pointer(pointer, "cast_ptr")?;
     validate_pointer_base(context, &pointer, "cast_ptr")?;
     let type_name = expect_string(context, type_value, "cast_ptr")?;
     match CastKind::parse(&type_name) {
-        Some(cast) => Ok(Value::Pointer(RawPointer::new(
-            pointer.address,
-            pointer.kind,
-            pointer.index,
-            pointer.field,
-            pointer.generation,
-            cast,
-        ))),
+        Some(cast) => {
+            Ok(Value::Pointer(RawPointer::new(
+                pointer.address,
+                pointer.kind,
+                pointer.index,
+                pointer.field,
+                pointer.generation,
+                cast,
+            )))
+        }
         None => Err(TynraError::runtime(format!("Unsupported pointer cast {type_name:?}"))),
     }
 }

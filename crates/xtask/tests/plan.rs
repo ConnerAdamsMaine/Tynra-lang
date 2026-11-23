@@ -51,9 +51,9 @@ fn command_plans_use_current_repo_paths() {
 #[test]
 fn formatting_commands_select_nightly_without_changing_other_cargo_tasks() {
     let expected = vec![
-        "rustup run nightly cargo fmt --manifest-path crates/xtask/Cargo.toml --all --check",
-        "rustup run nightly cargo fmt --manifest-path crates/tynra_core/Cargo.toml --all --check",
-        "rustup run nightly cargo fmt --manifest-path crates/tynra_ralloc/Cargo.toml --all --check",
+        "rustup run nightly-2026-09-26 cargo fmt --manifest-path crates/xtask/Cargo.toml --all --check",
+        "rustup run nightly-2026-09-26 cargo fmt --manifest-path crates/tynra_core/Cargo.toml --all --check",
+        "rustup run nightly-2026-09-26 cargo fmt --manifest-path crates/tynra_ralloc/Cargo.toml --all --check",
     ];
     assert_eq!(plan_for(Task::FmtCheck).render_commands(), expected);
 

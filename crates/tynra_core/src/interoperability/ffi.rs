@@ -7,19 +7,31 @@ use std::process::Command;
 use std::time::Duration;
 
 mod sandbox;
-mod worker;
 pub mod v2;
+mod worker;
 
 use serde::{Deserialize, Serialize};
 use serde_json::{Value as JsonValue, json};
+use worker::{WorkDir, WorkerLimits};
 
 use crate::language::bytecode::artifact::MAX_ARTIFACT_BYTES;
 use crate::{
-    JitProgram, ModuleCapabilities, ModulePermissions, Result, RuntimeValue, TynraHeapStats, TynraError, TynraMemory,
-    VerifiedProgram, compile_authorized_source_verified, compile_file_verified, compile_source_verified, lex_source,
-    module_source_hash, run_verified_program_report,
+    JitProgram,
+    ModuleCapabilities,
+    ModulePermissions,
+    Result,
+    RuntimeValue,
+    TynraError,
+    TynraHeapStats,
+    TynraMemory,
+    VerifiedProgram,
+    compile_authorized_source_verified,
+    compile_file_verified,
+    compile_source_verified,
+    lex_source,
+    module_source_hash,
+    run_verified_program_report,
 };
-use worker::{WorkDir, WorkerLimits};
 
 /// The C ABI version for the Tynra-prefixed JSON entry points.
 pub const TYNRA_ABI_VERSION: u32 = 2;
@@ -47,28 +59,28 @@ enum SandboxRequest {
     RunSource {
         #[serde(default)]
         protocol_version: u32,
-        source: String,
-        mode: String,
-        inputs: Vec<String>,
+        source:           String,
+        mode:             String,
+        inputs:           Vec<String>,
     },
     RunFile {
         #[serde(default)]
         protocol_version: u32,
-        path: String,
-        mode: String,
-        inputs: Vec<String>,
+        path:             String,
+        mode:             String,
+        inputs:           Vec<String>,
     },
     RunArtifact {
         #[serde(default)]
         protocol_version: u32,
-        artifact_json: String,
-        mode: String,
-        inputs: Vec<String>,
+        artifact_json:    String,
+        mode:             String,
+        inputs:           Vec<String>,
     },
     JitListing {
         #[serde(default)]
         protocol_version: u32,
-        artifact_json: String,
+        artifact_json:    String,
     },
 }
 
@@ -272,10 +284,7 @@ fn sandbox_worker_path() -> Result<std::path::PathBuf> {
         if path.is_file() {
             return Ok(path);
         }
-        return Err(TynraError::runtime(format!(
-            "TYNRA_SANDBOX_WORKER does not identify a file: {}",
-            path.display()
-        )));
+        return Err(TynraError::runtime(format!("TYNRA_SANDBOX_WORKER does not identify a file: {}", path.display())));
     }
 
     let current = std::env::current_exe()
@@ -349,10 +358,14 @@ fn worker_response() -> CString {
         .take((MAX_ARTIFACT_BYTES + MAX_FFI_INPUTS_BYTES + MAX_FFI_SOURCE_BYTES) as u64)
         .read_to_end(&mut request_bytes);
     match read_result {
-        Ok(_) => match serde_json::from_slice::<SandboxRequest>(&request_bytes) {
-            Ok(request) => response_cstring(|| execute_sandbox_request(request)),
-            Err(error) => response_cstring(|| Err(TynraError::runtime(format!("invalid sandbox request: {error}")))),
-        },
+        Ok(_) => {
+            match serde_json::from_slice::<SandboxRequest>(&request_bytes) {
+                Ok(request) => response_cstring(|| execute_sandbox_request(request)),
+                Err(error) => {
+                    response_cstring(|| Err(TynraError::runtime(format!("invalid sandbox request: {error}"))))
+                }
+            }
+        }
         Err(error) => response_cstring(|| Err(TynraError::runtime(format!("sandbox request read failed: {error}")))),
     }
 }
@@ -638,7 +651,12 @@ mod protocol_tests {
         let request = json!({"run_file": {"path": "m.to", "mode": "vm", "inputs": []}});
         let parsed: SandboxRequest = serde_json::from_value(request).expect("legacy request must parse");
         match parsed {
-            SandboxRequest::RunFile { protocol_version, path, mode, inputs } => {
+            SandboxRequest::RunFile {
+                protocol_version,
+                path,
+                mode,
+                inputs,
+            } => {
                 assert_eq!(protocol_version, 0);
                 assert_eq!(path, "m.to");
                 assert_eq!(mode, "vm");
@@ -653,9 +671,10 @@ mod protocol_tests {
     /// that contract hold for every field serde does not declare.
     #[test]
     fn unknown_request_field_is_refused() {
-        let request = json!({"run_file": {"path": "m.to", "mode": "vm", "inputs": [], "policy": {"filesystem": "all"}}});
-        let error = serde_json::from_value::<SandboxRequest>(request)
-            .expect_err("an unknown request field must be refused");
+        let request =
+            json!({"run_file": {"path": "m.to", "mode": "vm", "inputs": [], "policy": {"filesystem": "all"}}});
+        let error =
+            serde_json::from_value::<SandboxRequest>(request).expect_err("an unknown request field must be refused");
         assert!(error.to_string().contains("unknown field"), "{error}");
     }
 

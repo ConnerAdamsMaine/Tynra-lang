@@ -23,11 +23,11 @@ use crate::execution::engine::{EngineError, Instruction, ScalarFunction, ScalarP
 #[repr(C)]
 struct ProgramContext {
     depth: u64,
-    trap: u32,
-    pad: u32,
-    fuel: u64,
-    bank: *mut i64,
-    pc: u64,
+    trap:  u32,
+    pad:   u32,
+    fuel:  u64,
+    bank:  *mut i64,
+    pc:    u64,
 }
 
 const OVERFLOW: u32 = 1;
@@ -40,11 +40,11 @@ type Entry = unsafe extern "C" fn(*mut ProgramContext) -> i64;
 /// Owns Cranelift-emitted machine code for one whole scalar call closure plus
 /// its runtime frame-bank specification.
 pub struct CraneliftProgram {
-    parameters: usize,
-    depth_limit: usize,
+    parameters:    usize,
+    depth_limit:   usize,
     stride_values: usize,
-    entry: Entry,
-    _memory: ModuleMemory,
+    entry:         Entry,
+    _memory:       ModuleMemory,
 }
 
 impl CraneliftProgram {
@@ -136,7 +136,7 @@ impl CraneliftProgram {
         if args.len() != self.parameters {
             return Err(EngineError::InvalidArguments {
                 expected: self.parameters,
-                actual: args.len(),
+                actual:   args.len(),
             });
         }
         // Frame bank: the entry frame occupies segment 0 (its prologue reads
@@ -196,9 +196,9 @@ fn program_signature(module: &JITModule) -> ir::Signature {
 /// stride. SSA values survive calls, so frames stay materialized across them.
 #[derive(Clone, Copy)]
 struct Machine {
-    ctx: Value,
-    depth: Value,
-    bank: Value,
+    ctx:          Value,
+    depth:        Value,
+    bank:         Value,
     stride_bytes: Value,
 }
 

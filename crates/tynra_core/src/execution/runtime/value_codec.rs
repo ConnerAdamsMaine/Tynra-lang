@@ -178,8 +178,7 @@ pub(crate) fn div_i64_in_place(bytes: &mut [u8; ENCODED_VALUE_BYTES], value: i64
     if value == 0 {
         return Err(TynraError::runtime("Division by zero"));
     }
-    let next =
-        floor_div(read_i64(bytes, OFF_SCALAR), value).ok_or_else(|| TynraError::runtime("Division overflow"))?;
+    let next = floor_div(read_i64(bytes, OFF_SCALAR), value).ok_or_else(|| TynraError::runtime("Division overflow"))?;
     write_i64(bytes, OFF_SCALAR, next);
     Ok(true)
 }
@@ -340,10 +339,12 @@ pub(crate) fn decode_value(bytes: &[u8; ENCODED_VALUE_BYTES]) -> Value {
             Value::Zst(kind)
         }
         TAG_UNSAFE => Value::Unsafe,
-        TAG_HEAP => Value::Heap(HeapRef {
-            address: read_u64(bytes, OFF_ADDRESS) as usize,
-            generation: read_u64(bytes, OFF_GENERATION),
-        }),
+        TAG_HEAP => {
+            Value::Heap(HeapRef {
+                address:    read_u64(bytes, OFF_ADDRESS) as usize,
+                generation: read_u64(bytes, OFF_GENERATION),
+            })
+        }
         TAG_POINTER => Value::Pointer(decode_pointer(bytes)),
         other => unreachable!("decode_value: invalid Value tag byte {other}"),
     }
@@ -494,7 +495,7 @@ mod tests {
     #[test]
     fn round_trips_heap_ref() {
         round_trip(Value::Heap(HeapRef {
-            address: 12345,
+            address:    12345,
             generation: 9,
         }));
     }

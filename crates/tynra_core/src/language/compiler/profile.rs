@@ -7,7 +7,13 @@ use std::rc::Rc;
 use std::time::{Duration, Instant};
 
 use crate::{
-    Compiler, CompilerSharedState, ModuleCapabilities, ModulePermissions, PeepholeOptimizer, Result, VerifiedProgram,
+    Compiler,
+    CompilerSharedState,
+    ModuleCapabilities,
+    ModulePermissions,
+    PeepholeOptimizer,
+    Result,
+    VerifiedProgram,
 };
 
 const PHASE_COUNT: usize = 4;
@@ -69,7 +75,7 @@ impl FrontendMeasurement {
 #[derive(Debug, Default, PartialEq, Eq)]
 pub struct FrontendProfile {
     elapsed: Duration,
-    phases: [FrontendMeasurement; PHASE_COUNT],
+    phases:  [FrontendMeasurement; PHASE_COUNT],
 }
 
 impl FrontendProfile {

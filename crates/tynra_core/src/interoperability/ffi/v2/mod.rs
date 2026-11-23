@@ -17,9 +17,24 @@ pub use artifact::{ArtifactError, decode as decode_binary_artifact};
 pub use status::*;
 pub use types::*;
 pub use wire::{
-    ABI_VERSION, FLAG_RESPONSE, HEADER_BYTES, MAGIC, MAX_FRAME_BYTES, OPCODE_ABI_INFO, OPCODE_ECHO,
-    OPCODE_HANDLE_RELEASE, OPCODE_NOP, OPCODE_PROGRAM_LOAD, OPCODE_VM_CREATE, OPCODE_VM_INVOKE, SCHEMA_MAJOR,
-    SCHEMA_MINOR, VALUE_HEADER_BYTES, VALUE_UTF8, ValueCursor, ValueRef,
+    ABI_VERSION,
+    FLAG_RESPONSE,
+    HEADER_BYTES,
+    MAGIC,
+    MAX_FRAME_BYTES,
+    OPCODE_ABI_INFO,
+    OPCODE_ECHO,
+    OPCODE_HANDLE_RELEASE,
+    OPCODE_NOP,
+    OPCODE_PROGRAM_LOAD,
+    OPCODE_VM_CREATE,
+    OPCODE_VM_INVOKE,
+    SCHEMA_MAJOR,
+    SCHEMA_MINOR,
+    VALUE_HEADER_BYTES,
+    VALUE_UTF8,
+    ValueCursor,
+    ValueRef,
 };
 
 const ABI_INFO_PAYLOAD_BYTES: usize = 24;
@@ -197,14 +212,16 @@ pub unsafe extern "C" fn tynra_v2_call(
                 Operation::Echo(frame.payload)
             }
             wire::OPCODE_NOP | wire::OPCODE_ABI_INFO => return TYNRA_STATUS_INVALID_FRAME,
-            _ => match schema::decode_vm_request(frame.opcode, frame.payload) {
-                Ok(Some(schema::VmRequest::HandleRelease(request))) => Operation::HandleRelease(request.handle),
-                Ok(Some(schema::VmRequest::ProgramLoad(request))) => Operation::ProgramLoad(request),
-                Ok(Some(schema::VmRequest::VmCreate(request))) => Operation::VmCreate(request),
-                Ok(Some(schema::VmRequest::VmInvoke(request))) => Operation::VmInvoke(request),
-                Ok(None) => Operation::Unimplemented,
-                Err(status) => return status,
-            },
+            _ => {
+                match schema::decode_vm_request(frame.opcode, frame.payload) {
+                    Ok(Some(schema::VmRequest::HandleRelease(request))) => Operation::HandleRelease(request.handle),
+                    Ok(Some(schema::VmRequest::ProgramLoad(request))) => Operation::ProgramLoad(request),
+                    Ok(Some(schema::VmRequest::VmCreate(request))) => Operation::VmCreate(request),
+                    Ok(Some(schema::VmRequest::VmInvoke(request))) => Operation::VmInvoke(request),
+                    Ok(None) => Operation::Unimplemented,
+                    Err(status) => return status,
+                }
+            }
         };
         let preflight_payload_length = match operation {
             Operation::Nop => 0,
@@ -229,29 +246,39 @@ pub unsafe extern "C" fn tynra_v2_call(
         let mut response_handle = None;
         let mut invoke_result = None;
         let (response_status, payload_length) = match operation {
-            Operation::ProgramLoad(request) => match artifact::decode_request(request) {
-                Ok(program) => match handles::insert_program(runtime, program) {
-                    Ok(handle) => {
-                        response_handle = Some(handle);
-                        (TYNRA_STATUS_OK, VALUE_HEADER_BYTES)
+            Operation::ProgramLoad(request) => {
+                match artifact::decode_request(request) {
+                    Ok(program) => {
+                        match handles::insert_program(runtime, program) {
+                            Ok(handle) => {
+                                response_handle = Some(handle);
+                                (TYNRA_STATUS_OK, VALUE_HEADER_BYTES)
+                            }
+                            Err(status) => (status, STATUS_DETAIL_BYTES),
+                        }
+                    }
+                    Err(_) => (TYNRA_STATUS_INVALID_ARTIFACT, STATUS_DETAIL_BYTES),
+                }
+            }
+            Operation::VmCreate(request) => {
+                match handles::clone_program(runtime, request.program) {
+                    Ok(program) => {
+                        match session::VmSession::new(program, request) {
+                            Ok(session) => {
+                                match handles::insert_vm(runtime, session) {
+                                    Ok(handle) => {
+                                        response_handle = Some(handle);
+                                        (TYNRA_STATUS_OK, VALUE_HEADER_BYTES)
+                                    }
+                                    Err(status) => (status, STATUS_DETAIL_BYTES),
+                                }
+                            }
+                            Err(status) => (status, STATUS_DETAIL_BYTES),
+                        }
                     }
                     Err(status) => (status, STATUS_DETAIL_BYTES),
-                },
-                Err(_) => (TYNRA_STATUS_INVALID_ARTIFACT, STATUS_DETAIL_BYTES),
-            },
-            Operation::VmCreate(request) => match handles::clone_program(runtime, request.program) {
-                Ok(program) => match session::VmSession::new(program, request) {
-                    Ok(session) => match handles::insert_vm(runtime, session) {
-                        Ok(handle) => {
-                            response_handle = Some(handle);
-                            (TYNRA_STATUS_OK, VALUE_HEADER_BYTES)
-                        }
-                        Err(status) => (status, STATUS_DETAIL_BYTES),
-                    },
-                    Err(status) => (status, STATUS_DETAIL_BYTES),
-                },
-                Err(status) => (status, STATUS_DETAIL_BYTES),
-            },
+                }
+            }
             Operation::VmInvoke(request) => {
                 let result =
                     values::decode_arguments(request.arguments, request.argument_count).and_then(|arguments| {
@@ -276,14 +303,18 @@ pub unsafe extern "C" fn tynra_v2_call(
                         invoke_result = Some(result);
                         (TYNRA_STATUS_OK, length)
                     }
-                    Ok(_) => (
-                        TYNRA_STATUS_VM_TRAP,
-                        usize::from(request.max_result_bytes as usize >= STATUS_DETAIL_BYTES) * STATUS_DETAIL_BYTES,
-                    ),
-                    Err(status) => (
-                        status,
-                        usize::from(request.max_result_bytes as usize >= STATUS_DETAIL_BYTES) * STATUS_DETAIL_BYTES,
-                    ),
+                    Ok(_) => {
+                        (
+                            TYNRA_STATUS_VM_TRAP,
+                            usize::from(request.max_result_bytes as usize >= STATUS_DETAIL_BYTES) * STATUS_DETAIL_BYTES,
+                        )
+                    }
+                    Err(status) => {
+                        (
+                            status,
+                            usize::from(request.max_result_bytes as usize >= STATUS_DETAIL_BYTES) * STATUS_DETAIL_BYTES,
+                        )
+                    }
                 }
             }
             Operation::HandleRelease(handle) => {
@@ -385,11 +416,11 @@ mod tests {
             tynra_v2_call(
                 runtime,
                 TynraBuffer {
-                    data: request.as_ptr(),
+                    data:   request.as_ptr(),
                     length: request.len() as u64,
                 },
                 TynraMutableBuffer {
-                    data: short_output.as_mut_ptr(),
+                    data:     short_output.as_mut_ptr(),
                     capacity: short_output.len() as u64,
                 },
                 &mut written,
@@ -405,11 +436,11 @@ mod tests {
             tynra_v2_call(
                 runtime,
                 TynraBuffer {
-                    data: request.as_ptr(),
+                    data:   request.as_ptr(),
                     length: request.len() as u64,
                 },
                 TynraMutableBuffer {
-                    data: output.as_mut_ptr(),
+                    data:     output.as_mut_ptr(),
                     capacity: output.len() as u64,
                 },
                 &mut written,

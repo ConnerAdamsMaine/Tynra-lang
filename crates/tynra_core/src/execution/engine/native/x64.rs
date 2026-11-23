@@ -27,12 +27,12 @@ struct Label(usize);
 
 struct Relocation {
     displacement: usize,
-    target: Label,
+    target:       Label,
 }
 
 struct Assembler {
-    bytes: Vec<u8>,
-    labels: Vec<Option<usize>>,
+    bytes:       Vec<u8>,
+    labels:      Vec<Option<usize>>,
     relocations: Vec<Relocation>,
 }
 
@@ -225,7 +225,7 @@ pub(super) fn emit(function: &ScalarFunction) -> Result<Vec<u8>, EngineError> {
 /// Deferred cross-function call relocation inside the program image.
 struct CrossCall {
     displacement: usize,
-    callee: usize,
+    callee:       usize,
 }
 
 /// One finished body and its pending cross-function relocations.

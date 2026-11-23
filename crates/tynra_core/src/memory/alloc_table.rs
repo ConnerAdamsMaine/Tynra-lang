@@ -84,24 +84,24 @@ pub enum AllocKind {
 #[derive(Debug, Clone)]
 pub struct AllocRecord {
     /// Index into the VM's heap object array (`HeapRef::address`).
-    pub vm_address: usize,
+    pub vm_address:    usize,
     /// Generation counter at the time of allocation (`HeapRef::generation`).
     pub vm_generation: u64,
     /// Ralloc allocation id, or `None` when the heap object owns its Ralloc
     /// bytes directly (for example, strings and buffers).
     pub native_handle: Option<VmAllocHandle>,
     /// The kind of heap object stored in this slot.
-    pub kind: AllocKind,
+    pub kind:          AllocKind,
     /// Logical byte length of the object at allocation time.
-    pub byte_len: usize,
+    pub byte_len:      usize,
     /// Allocated capacity (may exceed `byte_len` for growable objects).
-    pub capacity: usize,
+    pub capacity:      usize,
     /// Ralloc arena identifier; `0` means unassigned.
-    pub arena_id: u8,
+    pub arena_id:      u8,
     /// Log-sequence number captured at allocation time (for write-ahead logging).
-    pub log_seq: u64,
+    pub log_seq:       u64,
     /// Whether the record represents a live (not yet freed) allocation.
-    pub live: bool,
+    pub live:          bool,
 }
 
 // ── AllocTableStats ───────────────────────────────────────────────────────────
@@ -110,13 +110,13 @@ pub struct AllocRecord {
 #[derive(Debug, Clone, Default)]
 pub struct AllocTableStats {
     /// Number of records currently marked live.
-    pub live_count: usize,
+    pub live_count:      usize,
     /// Cumulative number of insertions since the table was created.
     pub total_allocated: u64,
     /// Cumulative number of successful removals since the table was created.
-    pub total_freed: u64,
+    pub total_freed:     u64,
     /// Sum of `byte_len` across all currently-live records.
-    pub live_bytes: usize,
+    pub live_bytes:      usize,
 }
 
 // ── AllocTableError ───────────────────────────────────────────────────────────
@@ -131,7 +131,7 @@ pub enum AllocTableError {
         /// The generation supplied by the caller.
         expected: u64,
         /// The generation stored in the table.
-        actual: u64,
+        actual:   u64,
     },
     /// A live record already exists for the given `vm_address`.
     AlreadyExists,
@@ -161,17 +161,17 @@ impl std::error::Error for AllocTableError {}
 // ── Inner state ───────────────────────────────────────────────────────────────
 
 struct Inner {
-    records: HashMap<usize, AllocRecord>,
+    records:         HashMap<usize, AllocRecord>,
     total_allocated: u64,
-    total_freed: u64,
+    total_freed:     u64,
 }
 
 impl Inner {
     fn new() -> Self {
         Self {
-            records: HashMap::new(),
+            records:         HashMap::new(),
             total_allocated: 0,
-            total_freed: 0,
+            total_freed:     0,
         }
     }
 
@@ -256,7 +256,7 @@ impl AllocTable {
         if record.vm_generation != vm_generation {
             return Err(AllocTableError::GenerationMismatch {
                 expected: vm_generation,
-                actual: record.vm_generation,
+                actual:   record.vm_generation,
             });
         }
         let removed = guard.records.remove(&vm_address).unwrap();
@@ -308,7 +308,7 @@ impl AllocTable {
         if record.vm_generation != vm_generation {
             return Err(AllocTableError::GenerationMismatch {
                 expected: vm_generation,
-                actual: record.vm_generation,
+                actual:   record.vm_generation,
             });
         }
         if !record.live {
@@ -338,10 +338,10 @@ impl AllocTable {
     pub fn stats(&self) -> AllocTableStats {
         let guard = self.inner.lock().unwrap();
         AllocTableStats {
-            live_count: guard.live_count(),
+            live_count:      guard.live_count(),
             total_allocated: guard.total_allocated,
-            total_freed: guard.total_freed,
-            live_bytes: guard.live_bytes(),
+            total_freed:     guard.total_freed,
+            live_bytes:      guard.live_bytes(),
         }
     }
 
@@ -528,7 +528,13 @@ mod tests {
 
         let err = table.remove(10, 4).unwrap_err();
         assert!(
-            matches!(err, AllocTableError::GenerationMismatch { expected: 4, actual: 5 }),
+            matches!(
+                err,
+                AllocTableError::GenerationMismatch {
+                    expected: 4,
+                    actual:   5,
+                }
+            ),
             "unexpected error: {err}"
         );
     }

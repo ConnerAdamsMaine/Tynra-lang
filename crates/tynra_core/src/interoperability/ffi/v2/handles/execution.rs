@@ -2,7 +2,12 @@ use std::panic::{AssertUnwindSafe, catch_unwind};
 
 use super::{ObjectKind, ObjectPayload, REGISTRY, find_object};
 use crate::interoperability::ffi::v2::session::VmSession;
-use crate::interoperability::ffi::v2::status::{TYNRA_STATUS_BUSY, TYNRA_STATUS_INTERNAL, TYNRA_STATUS_PANIC, TynraStatus};
+use crate::interoperability::ffi::v2::status::{
+    TYNRA_STATUS_BUSY,
+    TYNRA_STATUS_INTERNAL,
+    TYNRA_STATUS_PANIC,
+    TynraStatus,
+};
 use crate::interoperability::ffi::v2::types::TynraRuntimeHandle;
 
 // Integration of the selected direct-ownership session strategy. No VM code
@@ -51,11 +56,18 @@ pub(in crate::interoperability::ffi::v2) fn with_vm<R>(
 mod tests {
     use super::*;
     use crate::interoperability::ffi::v2::handles::{
-        create_runtime, destroy_runtime, insert_vm, release_object, validate_runtime,
+        create_runtime,
+        destroy_runtime,
+        insert_vm,
+        release_object,
+        validate_runtime,
     };
     use crate::interoperability::ffi::v2::schema::VmCreate;
     use crate::interoperability::ffi::v2::status::{
-        TYNRA_STATUS_INVALID_HANDLE, TYNRA_STATUS_OK, TYNRA_STATUS_STALE_HANDLE, TYNRA_STATUS_VM_TRAP,
+        TYNRA_STATUS_INVALID_HANDLE,
+        TYNRA_STATUS_OK,
+        TYNRA_STATUS_STALE_HANDLE,
+        TYNRA_STATUS_VM_TRAP,
     };
     use crate::{Instr, Op, Program, RuntimeValue, VerifiedProgram};
 
@@ -71,11 +83,11 @@ mod tests {
         let session = VmSession::new(
             VerifiedProgram::verify(program).unwrap(),
             VmCreate {
-                program: 0,
-                max_heap_bytes: 1024,
+                program:          0,
+                max_heap_bytes:   1024,
                 max_heap_objects: 16,
-                max_call_depth: 4,
-                vm_flags: 0,
+                max_call_depth:   4,
+                vm_flags:         0,
             },
         )
         .unwrap();

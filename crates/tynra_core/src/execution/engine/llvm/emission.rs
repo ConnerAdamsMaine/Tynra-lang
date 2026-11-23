@@ -94,9 +94,9 @@ pub fn emit_llvm_ir(function: &ScalarFunction) -> Result<String, EngineError> {
             // any future emission path from silently fabricating a leaf ABI.
             Instruction::Call(..) => {
                 return Err(EngineError::UnsupportedInstruction {
-                    function: function.name().to_owned(),
+                    function:    function.name().to_owned(),
                     instruction: pc,
-                    opcode: "CALL".to_owned(),
+                    opcode:      "CALL".to_owned(),
                 });
             }
             Instruction::Return => {
@@ -113,7 +113,7 @@ pub fn emit_llvm_ir(function: &ScalarFunction) -> Result<String, EngineError> {
 
 #[derive(Default)]
 pub(super) struct Text {
-    text: String,
+    text:             String,
     allocation_error: Option<std::collections::TryReserveError>,
 }
 
@@ -139,9 +139,11 @@ impl Text {
     }
 
     pub(super) fn emit(&mut self, args: fmt::Arguments<'_>) -> Result<(), EngineError> {
-        fmt::write(self, args).map_err(|error| match self.allocation_error.take() {
-            Some(allocation) => EngineError::Allocation(allocation.to_string()),
-            None => EngineError::Codegen(error.to_string()),
+        fmt::write(self, args).map_err(|error| {
+            match self.allocation_error.take() {
+                Some(allocation) => EngineError::Allocation(allocation.to_string()),
+                None => EngineError::Codegen(error.to_string()),
+            }
         })
     }
 }

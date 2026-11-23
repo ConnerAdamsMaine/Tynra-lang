@@ -369,7 +369,7 @@ fn package_check_step() -> Step {
 fn cargo(args: &[&'static str]) -> CommandSpec {
     if args.first() == Some(&"fmt") {
         // Match format.yml: the repository rustfmt configuration needs nightly.
-        let mut nightly_args = vec!["run", "nightly", "cargo"];
+        let mut nightly_args = vec!["run", "nightly-2026-09-26", "cargo"];
         nightly_args.extend_from_slice(args);
         return CommandSpec::new("rustup", nightly_args);
     }

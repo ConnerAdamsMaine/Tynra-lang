@@ -50,8 +50,8 @@ pub fn load_verified_artifact_bytes(bytes: &[u8]) -> Result<VerifiedProgram> {
     if bytes.starts_with(BINARY_ARTIFACT_MAGIC) {
         return VerifiedProgram::from_binary_artifact(bytes);
     }
-    let text =
-        String::from_utf8(bytes.to_vec()).map_err(|error| TynraError::compile(format!("Artifact must be UTF-8: {error}")))?;
+    let text = String::from_utf8(bytes.to_vec())
+        .map_err(|error| TynraError::compile(format!("Artifact must be UTF-8: {error}")))?;
     let data =
         serde_json::from_str(&text).map_err(|error| TynraError::compile(format!("Artifact JSON error: {error}")))?;
     VerifiedProgram::from_artifact(data)
@@ -71,14 +71,14 @@ pub fn load_verified_artifact_bytes(bytes: &[u8]) -> Result<VerifiedProgram> {
 /// verification fail.
 pub fn load_authorized_artifact(bytes: &[u8], expected_digest: &str) -> Result<VerifiedProgram> {
     if !expected_digest.starts_with("sha256:") || expected_digest.len() != 64 + "sha256:".len() {
-        return Err(TynraError::compile(
-            "authorized execution requires a sha256:<lowercase-hex> digest",
-        ));
+        return Err(TynraError::compile("authorized execution requires a sha256:<lowercase-hex> digest"));
     }
-    if !expected_digest.bytes().skip(7).all(|byte| byte.is_ascii_digit() || (b'a'..=b'f').contains(&byte)) {
-        return Err(TynraError::compile(
-            "authorized execution requires a sha256:<lowercase-hex> digest",
-        ));
+    if !expected_digest
+        .bytes()
+        .skip(7)
+        .all(|byte| byte.is_ascii_digit() || (b'a'..=b'f').contains(&byte))
+    {
+        return Err(TynraError::compile("authorized execution requires a sha256:<lowercase-hex> digest"));
     }
     let digest = crate::module_source_hash(bytes);
     if digest != expected_digest {
@@ -92,9 +92,7 @@ pub fn load_authorized_artifact(bytes: &[u8], expected_digest: &str) -> Result<V
 fn enforce_artifact_byte_limit(len: usize) -> Result<()> {
     let max_bytes = artifact_byte_limit();
     if len > max_bytes {
-        return Err(TynraError::compile(format!(
-            "Artifact rejected: byte size limit {max_bytes} exceeded"
-        )));
+        return Err(TynraError::compile(format!("Artifact rejected: byte size limit {max_bytes} exceeded")));
     }
     Ok(())
 }
@@ -120,8 +118,7 @@ fn load_verified_untrusted_artifact(path: &Path) -> Result<VerifiedProgram> {
 pub fn write_artifact(program: &Program, path: impl AsRef<Path>) -> Result<()> {
     let text = serde_json::to_string_pretty(&program.to_artifact())
         .map_err(|error| TynraError::compile(format!("Artifact JSON error: {error}")))?;
-    fs::write(path, format!("{text}\n"))
-        .map_err(|error| TynraError::compile(format!("Artifact write error: {error}")))
+    fs::write(path, format!("{text}\n")).map_err(|error| TynraError::compile(format!("Artifact write error: {error}")))
 }
 
 /// Serializes `program` to its binary artifact format and writes it to `path`.

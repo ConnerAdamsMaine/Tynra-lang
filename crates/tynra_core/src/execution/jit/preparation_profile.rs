@@ -75,7 +75,7 @@ impl PreparationPhase {
 
 #[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
 pub struct PreparationMeasurement {
-    calls: u64,
+    calls:   u64,
     elapsed: Duration,
 }
 
@@ -105,7 +105,7 @@ impl PreparationMeasurement {
 #[derive(Debug, Default, PartialEq, Eq)]
 pub struct PreparationProfile {
     elapsed: Duration,
-    phases: [PreparationMeasurement; PHASE_COUNT],
+    phases:  [PreparationMeasurement; PHASE_COUNT],
 }
 
 impl PreparationProfile {
@@ -147,12 +147,14 @@ struct CaptureGuard;
 
 impl CaptureGuard {
     fn start() -> Result<Self, PreparationProfileError> {
-        CAPTURE.with_borrow_mut(|state| match state {
-            CaptureState::Inactive => {
-                *state = CaptureState::Recording(Box::new(Ok(PreparationProfile::default())));
-                Ok(Self)
+        CAPTURE.with_borrow_mut(|state| {
+            match state {
+                CaptureState::Inactive => {
+                    *state = CaptureState::Recording(Box::new(Ok(PreparationProfile::default())));
+                    Ok(Self)
+                }
+                CaptureState::Recording(_) => Err(PreparationProfileError::AlreadyActive),
             }
-            CaptureState::Recording(_) => Err(PreparationProfileError::AlreadyActive),
         })
     }
 
@@ -204,7 +206,10 @@ fn elapsed_since(started: Instant) -> Result<Duration, PreparationProfileError> 
 /// crosses a thread boundary. Disabled captures never read the clock.
 pub(super) enum PreparationSpan {
     Inactive,
-    Recording { phase: PreparationPhase, started: Instant },
+    Recording {
+        phase:   PreparationPhase,
+        started: Instant,
+    },
 }
 
 impl PreparationSpan {
@@ -338,12 +343,12 @@ mod tests {
         });
         assert!(matches!(invalid, Err(PreparationProfileError::ClockWentBackwards)));
         let mut measurement = PreparationMeasurement {
-            calls: u64::MAX,
+            calls:   u64::MAX,
             elapsed: Duration::ZERO,
         };
         assert_eq!(measurement.add(Duration::ZERO), Err(PreparationProfileError::CounterOverflow));
         measurement = PreparationMeasurement {
-            calls: 0,
+            calls:   0,
             elapsed: Duration::MAX,
         };
         assert_eq!(measurement.add(Duration::from_nanos(1)), Err(PreparationProfileError::CounterOverflow));

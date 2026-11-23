@@ -25,9 +25,9 @@ pub enum ArtifactError {
 
 #[derive(Clone, Copy)]
 struct Section {
-    kind: u16,
-    offset: usize,
-    length: usize,
+    kind:       u16,
+    offset:     usize,
+    length:     usize,
     item_count: usize,
 }
 
@@ -131,9 +131,9 @@ fn parse_section(bytes: &[u8], offset: usize) -> Result<Section, ArtifactError> 
         return Err(ArtifactError::Malformed);
     }
     Ok(Section {
-        kind: read_u16(entry, 0),
-        offset: read_u32(entry, 4) as usize,
-        length: read_u32(entry, 8) as usize,
+        kind:       read_u16(entry, 0),
+        offset:     read_u32(entry, 4) as usize,
+        length:     read_u32(entry, 8) as usize,
         item_count: read_u32(entry, 12) as usize,
     })
 }
@@ -215,7 +215,7 @@ mod compiler_tests {
         let bytes = source.to_binary_artifact().unwrap();
         let program = decode_request(ProgramLoad {
             artifact_format: ArtifactFormat::CompilerBinary,
-            artifact: &bytes,
+            artifact:        &bytes,
         })
         .unwrap();
         assert_eq!(source.functions().len(), program.program().functions().len());

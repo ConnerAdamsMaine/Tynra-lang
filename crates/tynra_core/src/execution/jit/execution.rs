@@ -7,10 +7,10 @@ use crate::{JitChunk, JitExecutionProfile, JitOp, JitStats, Result, TynraError, 
 /// fetch and feedback recording. This borrow ends on call, return or error;
 /// lazy installation and recursive resumption therefore see current code.
 pub(super) struct ChunkExecution<'a> {
-    chunk: &'a mut JitChunk,
-    threshold: u16,
-    stats: &'a mut JitStats,
-    profile: Option<&'a mut JitExecutionProfile>,
+    chunk:          &'a mut JitChunk,
+    threshold:      u16,
+    stats:          &'a mut JitStats,
+    profile:        Option<&'a mut JitExecutionProfile>,
     feedback_bytes: &'a mut usize,
 }
 

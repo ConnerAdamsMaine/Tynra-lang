@@ -227,13 +227,13 @@ mod tests {
         .into_program();
         program.functions[0].name = "device.work".into();
         program.modules.push(ModuleDef {
-            name: "device".into(),
-            path: "device".into(),
-            imports: Vec::new(),
+            name:               "device".into(),
+            path:               "device".into(),
+            imports:            Vec::new(),
             exported_functions: vec!["work".into()],
-            exported_structs: Vec::new(),
-            capabilities: ModuleCapabilities::all(),
-            permissions: ModulePermissions::from_capabilities(ModuleCapabilities::all()),
+            exported_structs:   Vec::new(),
+            capabilities:       ModuleCapabilities::all(),
+            permissions:        ModulePermissions::from_capabilities(ModuleCapabilities::all()),
         });
         program
     }

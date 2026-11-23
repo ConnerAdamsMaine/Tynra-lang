@@ -5,8 +5,8 @@ use std::sync::atomic::{AtomicU64, Ordering};
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
 pub(crate) struct RuntimeCostCounters {
     pub(crate) heap_lock_acquisitions: u64,
-    pub(crate) value_encodes: u64,
-    pub(crate) value_decodes: u64,
+    pub(crate) value_encodes:          u64,
+    pub(crate) value_decodes:          u64,
 }
 
 #[cfg(feature = "testing-hooks")]
@@ -38,8 +38,8 @@ pub(crate) fn record_value_decode() {
 pub(crate) fn snapshot() -> RuntimeCostCounters {
     RuntimeCostCounters {
         heap_lock_acquisitions: HEAP_LOCK_ACQUISITIONS.load(Ordering::Relaxed),
-        value_encodes: VALUE_ENCODES.load(Ordering::Relaxed),
-        value_decodes: VALUE_DECODES.load(Ordering::Relaxed),
+        value_encodes:          VALUE_ENCODES.load(Ordering::Relaxed),
+        value_decodes:          VALUE_DECODES.load(Ordering::Relaxed),
     }
 }
 

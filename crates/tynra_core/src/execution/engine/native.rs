@@ -22,7 +22,7 @@ pub struct NativeFunction {
     #[cfg(all(target_arch = "x86_64", any(target_os = "windows", target_os = "linux")))]
     function: ScalarFunction,
     #[cfg(all(target_arch = "x86_64", any(target_os = "windows", target_os = "linux")))]
-    code: executable::ExecutableMemory,
+    code:     executable::ExecutableMemory,
 }
 
 // repr(C) field offsets are shared with the private emitter via offset_of!.
@@ -31,11 +31,11 @@ pub struct NativeFunction {
 #[cfg(all(target_arch = "x86_64", any(target_os = "windows", target_os = "linux")))]
 #[repr(C)]
 struct CallFrame {
-    slots: *mut i64,
-    stack: *mut i64,
-    fuel: u64,
-    result: i64,
-    trap: u64,
+    slots:       *mut i64,
+    stack:       *mut i64,
+    fuel:        u64,
+    result:      i64,
+    trap:        u64,
     instruction: u64,
 }
 
@@ -128,7 +128,7 @@ impl NativeFunction {
 fn unavailable() -> EngineError {
     EngineError::BackendUnavailable {
         backend: "x86-64 ASM",
-        reason: "this backend requires x86-64 Windows or Linux".to_owned(),
+        reason:  "this backend requires x86-64 Windows or Linux".to_owned(),
     }
 }
 
@@ -138,24 +138,24 @@ fn unavailable() -> EngineError {
 #[repr(C)]
 struct ProgramContext {
     depth: u64,
-    trap: u32,
-    pad: u32,
-    fuel: u64,
-    bank: *mut i64,
-    pc: u64,
+    trap:  u32,
+    pad:   u32,
+    fuel:  u64,
+    bank:  *mut i64,
+    pc:    u64,
 }
 
 /// Owns the machine-code image of a whole scalar call closure plus its
 /// runtime frame-bank specification.
 pub struct NativeProgram {
     #[cfg(all(target_arch = "x86_64", any(target_os = "windows", target_os = "linux")))]
-    parameters: usize,
+    parameters:    usize,
     #[cfg(all(target_arch = "x86_64", any(target_os = "windows", target_os = "linux")))]
-    depth_limit: usize,
+    depth_limit:   usize,
     #[cfg(all(target_arch = "x86_64", any(target_os = "windows", target_os = "linux")))]
     stride_values: usize,
     #[cfg(all(target_arch = "x86_64", any(target_os = "windows", target_os = "linux")))]
-    code: executable::ExecutableMemory,
+    code:          executable::ExecutableMemory,
 }
 
 #[cfg(all(target_arch = "x86_64", any(target_os = "windows", target_os = "linux")))]
@@ -204,7 +204,7 @@ impl NativeProgram {
             if args.len() != self.parameters {
                 return Err(EngineError::InvalidArguments {
                     expected: self.parameters,
-                    actual: args.len(),
+                    actual:   args.len(),
                 });
             }
             // Frame bank: the entry frame occupies segment 0 (its prologue reads

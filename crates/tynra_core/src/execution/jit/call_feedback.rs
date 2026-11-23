@@ -15,7 +15,7 @@ const HITS_TO_CLEAR_MISSES: u8 = 32;
 #[derive(Clone, Copy)]
 pub(super) struct CallSite {
     pub(super) chunk_index: usize,
-    pub(super) op_pc: usize,
+    pub(super) op_pc:       usize,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -34,8 +34,8 @@ impl FunctionId {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) struct CallSample {
     candidate: FunctionId,
-    streak: u8,
-    samples: u8,
+    streak:    u8,
+    samples:   u8,
 }
 
 enum SampleChange {
@@ -77,13 +77,13 @@ impl CallSample {
 /// cold/unreachable encodings remain full-width generic operations.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) struct GuardedCall {
-    function: FunctionId,
-    arg_count: u16,
-    param_count: u32,
-    slot_count: u32,
+    function:       FunctionId,
+    arg_count:      u16,
+    param_count:    u32,
+    slot_count:     u32,
     stack_capacity: u32,
-    hits: u8,
-    misses: u8,
+    hits:           u8,
+    misses:         u8,
 }
 
 enum GuardChange {
@@ -101,13 +101,13 @@ impl GuardedCall {
         program.chunks.get(chunk_index)?.as_ref()?;
         let certificate = program.verified_program.chunk_certificate(chunk_index).ok()?;
         Some(Self {
-            function: FunctionId::from_index(function_index)?,
-            arg_count: u16::try_from(arg_count).ok()?,
-            param_count: u32::try_from(function.param_count).ok()?,
-            slot_count: u32::try_from(function.slot_count).ok()?,
+            function:       FunctionId::from_index(function_index)?,
+            arg_count:      u16::try_from(arg_count).ok()?,
+            param_count:    u32::try_from(function.param_count).ok()?,
+            slot_count:     u32::try_from(function.slot_count).ok()?,
             stack_capacity: u32::try_from(certificate.max_stack_depth).ok()?,
-            hits: 0,
-            misses: 0,
+            hits:           0,
+            misses:         0,
         })
     }
 
@@ -257,13 +257,13 @@ mod tests {
     #[test]
     fn guard_counters_saturate_for_stable_calls_and_stop_after_four_misses() {
         let mut guard = GuardedCall {
-            function: FunctionId(4095),
-            arg_count: 1,
-            param_count: 65_536,
-            slot_count: 65_536,
+            function:       FunctionId(4095),
+            arg_count:      1,
+            param_count:    65_536,
+            slot_count:     65_536,
             stack_capacity: 65_536,
-            hits: 0,
-            misses: 1,
+            hits:           0,
+            misses:         1,
         };
         assert!(guard.matches(4095, 65_536));
         assert!(!guard.matches(4094, 65_536));
@@ -293,13 +293,13 @@ mod tests {
     fn interrupted_guard_recovery_preserves_the_miss_budget() {
         for hit_run in [0, 1, HITS_TO_CLEAR_MISSES - 1] {
             let mut guard = GuardedCall {
-                function: FunctionId(0),
-                arg_count: 1,
-                param_count: 1,
-                slot_count: 1,
+                function:       FunctionId(0),
+                arg_count:      1,
+                param_count:    1,
+                slot_count:     1,
                 stack_capacity: 1,
-                hits: HITS_TO_CLEAR_MISSES,
-                misses: 0,
+                hits:           HITS_TO_CLEAR_MISSES,
+                misses:         0,
             };
             for misses in 1..=MAX_MISSES {
                 let change = guard.record(false);

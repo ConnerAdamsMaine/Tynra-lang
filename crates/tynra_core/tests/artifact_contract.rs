@@ -9,10 +9,9 @@ const INSTRUCTION_BYTES: usize = 24;
 #[test]
 fn compiler_binary_loads_functions_and_rejects_mismatched_or_damaged_containers() {
     let runtime = create_runtime();
-    let program = tynra::compile_source(
-        "fn answer() { return 42 } fn text() { return \"hello\" } fn items() { return [1, 2] }",
-    )
-    .unwrap();
+    let program =
+        tynra::compile_source("fn answer() { return 42 } fn text() { return \"hello\" } fn items() { return [1, 2] }")
+            .unwrap();
     let binary = program.to_binary_artifact().unwrap();
     let payload = values(&[u32_value(2), bytes_value(&binary)]);
     assert_eq!(call(runtime, OPCODE_PROGRAM_LOAD, &payload, 47).0, TYNRA_STATUS_BUFFER_TOO_SMALL);
@@ -213,11 +212,11 @@ fn call(runtime: TynraRuntimeHandle, opcode: u16, payload: &[u8], capacity: usiz
         tynra_v2_call(
             runtime,
             TynraBuffer {
-                data: request.as_ptr(),
+                data:   request.as_ptr(),
                 length: request.len() as u64,
             },
             TynraMutableBuffer {
-                data: response.as_mut_ptr(),
+                data:     response.as_mut_ptr(),
                 capacity: response.len() as u64,
             },
             &mut written,

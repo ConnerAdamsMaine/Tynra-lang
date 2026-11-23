@@ -21,11 +21,11 @@ pub(super) fn emit(scalar: &ScalarFunction, function: &mut ir::Function) -> Resu
     builder.switch_to_block(entry);
     let params = builder.block_params(entry);
     let mut frame = Frame {
-        slots: params[0],
-        stack: params[1],
+        slots:  params[0],
+        stack:  params[1],
         output: params[2],
-        fuel: params[3],
-        pc: params[4],
+        fuel:   params[3],
+        pc:     params[4],
     };
     let mut blocks = Vec::new();
     blocks
@@ -90,9 +90,9 @@ pub(super) fn emit(scalar: &ScalarFunction, function: &mut ir::Function) -> Resu
             // guards any future Cranelift path from fabricating a leaf call.
             Instruction::Call(..) => {
                 return Err(EngineError::UnsupportedInstruction {
-                    function: scalar.name().to_owned(),
+                    function:    scalar.name().to_owned(),
                     instruction: pc,
-                    opcode: "CALL".to_owned(),
+                    opcode:      "CALL".to_owned(),
                 });
             }
             Instruction::Return => {
@@ -120,11 +120,11 @@ pub(super) trait TrapEmitter {
 
 #[derive(Clone, Copy)]
 struct Frame {
-    slots: Value,
-    stack: Value,
+    slots:  Value,
+    stack:  Value,
     output: Value,
-    fuel: Value,
-    pc: Value,
+    fuel:   Value,
+    pc:     Value,
 }
 
 impl TrapEmitter for Frame {

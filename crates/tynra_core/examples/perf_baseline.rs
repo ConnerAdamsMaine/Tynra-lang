@@ -31,10 +31,10 @@ const FUEL: u64 = 1_000_000;
 const COLD_SAMPLES: usize = 21;
 
 struct Workload {
-    name: &'static str,
-    source: &'static str,
-    input: i64,
-    expected: i64,
+    name:      &'static str,
+    source:    &'static str,
+    input:     i64,
+    expected:  i64,
     /// Single-function scalar lowering rejects `Call`; workloads with
     /// recursion measure the program path and VM only.
     has_calls: bool,
@@ -42,31 +42,31 @@ struct Workload {
 
 const WORKLOADS: [Workload; 4] = [
     Workload {
-        name: "sum100",
-        source: "fn sum(n) { let t=0 let i=0 while i<n { t=t+i i=i+1 } return t }",
-        input: 100,
-        expected: 4_950,
+        name:      "sum100",
+        source:    "fn sum(n) { let t=0 let i=0 while i<n { t=t+i i=i+1 } return t }",
+        input:     100,
+        expected:  4_950,
         has_calls: false,
     },
     Workload {
-        name: "fact10",
-        source: "fn fact(n) { if n < 2 { return 1 } return n * fact(n - 1) }",
-        input: 10,
-        expected: 3_628_800,
+        name:      "fact10",
+        source:    "fn fact(n) { if n < 2 { return 1 } return n * fact(n - 1) }",
+        input:     10,
+        expected:  3_628_800,
         has_calls: true,
     },
     Workload {
-        name: "sel50",
-        source: "fn sel(n) { if n < 10 { return n + 1 } if n < 100 { return n + 2 } return n + 3 }",
-        input: 50,
-        expected: 52,
+        name:      "sel50",
+        source:    "fn sel(n) { if n < 10 { return n + 1 } if n < 100 { return n + 2 } return n + 3 }",
+        input:     50,
+        expected:  52,
         has_calls: false,
     },
     Workload {
-        name: "arith20",
-        source: "fn arith(n) { let a = n * 2 + 1 let b = (a + 3) * (a - 2) return b - n }",
-        input: 20,
-        expected: 1_696,
+        name:      "arith20",
+        source:    "fn arith(n) { let a = n * 2 + 1 let b = (a + 3) * (a - 2) return b - n }",
+        input:     20,
+        expected:  1_696,
         has_calls: false,
     },
 ];
@@ -117,7 +117,12 @@ fn cold_start_rows(cli: &PathBuf) -> Result<(), Box<dyn std::error::Error>> {
     std::fs::write(&source, "fn main() { return 7 * 6 }\n")?;
     for backend in ["interpreter", "asm"] {
         // One untimed warm spawn validates the contract (prints 42, exit 0).
-        let probe = Command::new(cli).arg("--backend").arg(backend).arg(&source).arg("main").output()?;
+        let probe = Command::new(cli)
+            .arg("--backend")
+            .arg(backend)
+            .arg(&source)
+            .arg("main")
+            .output()?;
         if !(probe.status.success() && probe.stdout == b"42\n") {
             return Err(format!(
                 "cold-start contract failed for {backend}: status={:?} stdout={:?}",
@@ -152,16 +157,16 @@ fn peak_rss_bytes() -> Option<u64> {
     unsafe fn query() -> Option<u64> {
         #[repr(C)]
         struct ProcessMemoryCounters {
-            cb: u32,
-            page_fault_count: u32,
-            peak_working_set: usize,
-            working_set: usize,
-            quota_peak_paged: usize,
-            quota_paged: usize,
+            cb:                   u32,
+            page_fault_count:     u32,
+            peak_working_set:     usize,
+            working_set:          usize,
+            quota_peak_paged:     usize,
+            quota_paged:          usize,
             quota_peak_non_paged: usize,
-            quota_non_paged: usize,
-            pagefile: usize,
-            peak_pagefile: usize,
+            quota_non_paged:      usize,
+            pagefile:             usize,
+            peak_pagefile:        usize,
         }
         #[link(name = "kernel32")]
         unsafe extern "system" {
@@ -172,16 +177,16 @@ fn peak_rss_bytes() -> Option<u64> {
             ) -> i32;
         }
         let mut counters = ProcessMemoryCounters {
-            cb: std::mem::size_of::<ProcessMemoryCounters>() as u32,
-            page_fault_count: 0,
-            peak_working_set: 0,
-            working_set: 0,
-            quota_peak_paged: 0,
-            quota_paged: 0,
+            cb:                   std::mem::size_of::<ProcessMemoryCounters>() as u32,
+            page_fault_count:     0,
+            peak_working_set:     0,
+            working_set:          0,
+            quota_peak_paged:     0,
+            quota_paged:          0,
             quota_peak_non_paged: 0,
-            quota_non_paged: 0,
-            pagefile: 0,
-            peak_pagefile: 0,
+            quota_non_paged:      0,
+            pagefile:             0,
+            peak_pagefile:        0,
         };
         // SAFETY: the pseudo-handle (-1) is the current process and `counters`
         // is initialized with its own size for the duration of the call.
@@ -263,9 +268,12 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         };
         let scalar_program = ScalarProgram::lower(&program, 0)?;
         let mut vm = VM::from_verified_with_limits(&program, vec![], VmExecutionLimits::default())?;
-        let vm_result = vm.invoke_function_with_fuel(0, vec![RuntimeValue::I64(workload.input)], &mut Vec::new(), FUEL)?;
+        let vm_result =
+            vm.invoke_function_with_fuel(0, vec![RuntimeValue::I64(workload.input)], &mut Vec::new(), FUEL)?;
         if vm_result != RuntimeValue::I64(workload.expected) {
-            return Err(format!("VM result for {} is {vm_result:?}, expected {}", workload.name, workload.expected).into());
+            return Err(
+                format!("VM result for {} is {vm_result:?}, expected {}", workload.name, workload.expected).into()
+            );
         }
 
         // Compile rows: one set per workload.
@@ -280,7 +288,9 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         // recursion measure the program path and VM only.
         for (name, backend) in &backends {
             if !workload.has_calls {
-                let scalar = scalar.as_ref().expect("function scalar present for call-free workloads");
+                let scalar = scalar
+                    .as_ref()
+                    .expect("function scalar present for call-free workloads");
                 let samples = measure(&mut || {
                     black_box(backend.prepare(black_box(scalar))?);
                     Ok(())
@@ -328,7 +338,12 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 
         // VM rows reuse one VM across samples (warm-state methodology as in engine_bench).
         let samples = measure(&mut || {
-            black_box(vm.invoke_function_with_fuel(0, vec![RuntimeValue::I64(workload.input)], &mut Vec::new(), FUEL)?);
+            black_box(vm.invoke_function_with_fuel(
+                0,
+                vec![RuntimeValue::I64(workload.input)],
+                &mut Vec::new(),
+                FUEL,
+            )?);
             Ok(())
         })?;
         print_row("vm_invoke", workload.name, &samples);

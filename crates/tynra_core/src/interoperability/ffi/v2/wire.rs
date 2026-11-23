@@ -1,5 +1,8 @@
 use super::status::{
-    TYNRA_STATUS_INVALID_ARTIFACT, TYNRA_STATUS_INVALID_FRAME, TYNRA_STATUS_UNSUPPORTED_VERSION, TYNRA_STATUS_VM_TRAP,
+    TYNRA_STATUS_INVALID_ARTIFACT,
+    TYNRA_STATUS_INVALID_FRAME,
+    TYNRA_STATUS_UNSUPPORTED_VERSION,
+    TYNRA_STATUS_VM_TRAP,
     TynraStatus,
 };
 
@@ -43,17 +46,17 @@ const MAX_NESTING: usize = 32;
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub struct Frame<'a> {
-    pub opcode: u16,
+    pub opcode:         u16,
     pub correlation_id: u64,
-    pub payload: &'a [u8],
+    pub payload:        &'a [u8],
 }
 
 /// A validated, zero-copy view of one canonical value record.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub struct ValueRef<'a> {
-    tag: u16,
+    tag:       u16,
     auxiliary: u64,
-    payload: &'a [u8],
+    payload:   &'a [u8],
 }
 
 impl<'a> ValueRef<'a> {
@@ -116,7 +119,7 @@ impl<'a> ValueRef<'a> {
 
 /// Iterates canonical top-level value records without allocating.
 pub struct ValueCursor<'a> {
-    bytes: &'a [u8],
+    bytes:  &'a [u8],
     offset: usize,
 }
 
@@ -136,9 +139,9 @@ impl<'a> ValueCursor<'a> {
         let payload_end = payload_start + payload_length;
         self.offset = start + record_length;
         Ok(Some(ValueRef {
-            tag: read_u16(self.bytes, start),
+            tag:       read_u16(self.bytes, start),
             auxiliary: read_u64(self.bytes, start + 8),
-            payload: &self.bytes[payload_start..payload_end],
+            payload:   &self.bytes[payload_start..payload_end],
         }))
     }
 
@@ -256,7 +259,9 @@ fn validate_value(bytes: &[u8], start: usize, depth: usize) -> Result<usize, Tyn
     if flags != 0 {
         return Err(TYNRA_STATUS_INVALID_FRAME);
     }
-    let payload_start = start.checked_add(VALUE_HEADER_BYTES).ok_or(TYNRA_STATUS_INVALID_FRAME)?;
+    let payload_start = start
+        .checked_add(VALUE_HEADER_BYTES)
+        .ok_or(TYNRA_STATUS_INVALID_FRAME)?;
     let payload_end = payload_start
         .checked_add(value_length)
         .ok_or(TYNRA_STATUS_INVALID_FRAME)?;

@@ -14,8 +14,21 @@ use crate::execution::runtime::heap::{MapData, MapKey};
 use crate::execution::runtime::sync::{TynraMutex, TynraThreadHandle};
 use crate::execution::runtime::typing::{TypeKind, integer_range, promote_integer, smallest_fit_literal};
 use crate::{
-    HeapData, Result, TynraHeap, TynraError, TynraMemory, TynraRuntimeContext, VALUE_BYTES, VM, Value, expect_int,
-    expect_string, integer_value_from_kind, round_to_kind, runtime_cast_int, runtime_integer_kind,
+    HeapData,
+    Result,
+    TynraError,
+    TynraHeap,
+    TynraMemory,
+    TynraRuntimeContext,
+    VALUE_BYTES,
+    VM,
+    Value,
+    expect_int,
+    expect_string,
+    integer_value_from_kind,
+    round_to_kind,
+    runtime_cast_int,
+    runtime_integer_kind,
     runtime_integer_value,
 };
 
@@ -106,7 +119,12 @@ pub fn b_map_set(context: &mut TynraRuntimeContext, target: &Value, key: Value, 
 /// JIT fast path for the overwhelmingly common counted-loop map key. It
 /// preserves the generic path for every other key shape (including pointers)
 /// while avoiding dynamic numeric coercion on every insert/update.
-pub(crate) fn b_map_set_i64(context: &mut TynraRuntimeContext, target: &Value, key: i64, value: Value) -> Result<Value> {
+pub(crate) fn b_map_set_i64(
+    context: &mut TynraRuntimeContext,
+    target: &Value,
+    key: i64,
+    value: Value,
+) -> Result<Value> {
     let encoded_key = crate::execution::runtime::value_codec::encode_i64(key);
     let encoded_value = crate::execution::runtime::value_codec::encode_value(&value)?;
     let mut heap = context.heap();
@@ -272,10 +290,10 @@ fn canonical_map_key(heap: &TynraHeap, value: &Value) -> Result<Option<MapKey>> 
         Value::Pointer(pointer) => {
             validate_map_pointer_base(heap, pointer.address, pointer.generation, pointer.kind)?;
             Ok(Some(MapKey::Pointer {
-                address: pointer.address,
-                kind: pointer.kind,
-                index: pointer.index,
-                field: pointer.field.clone(),
+                address:    pointer.address,
+                kind:       pointer.kind,
+                index:      pointer.index,
+                field:      pointer.field.clone(),
                 generation: pointer.generation,
             }))
         }
@@ -287,10 +305,12 @@ fn canonical_map_key(heap: &TynraHeap, value: &Value) -> Result<Option<MapKey>> 
                 HeapData::String(text) => {
                     Ok(Some(MapKey::String(crate::execution::runtime::heap::heap_str(text)?.to_owned())))
                 }
-                _ => Ok(Some(MapKey::HeapObject {
-                    address: reference.address,
-                    generation: reference.generation,
-                })),
+                _ => {
+                    Ok(Some(MapKey::HeapObject {
+                        address:    reference.address,
+                        generation: reference.generation,
+                    }))
+                }
             }
         }
         _ => Ok(None),
@@ -499,8 +519,7 @@ pub fn b_str_slice(context: &mut TynraRuntimeContext, target: &Value, start: &Va
         if target == total_chars {
             Ok(text_bytes)
         } else {
-            let target =
-                usize::try_from(target).map_err(|_| TynraError::runtime("str_slice: bound is too large"))?;
+            let target = usize::try_from(target).map_err(|_| TynraError::runtime("str_slice: bound is too large"))?;
             text.char_indices()
                 .nth(target)
                 .map(|(byte_index, _)| byte_index)
@@ -680,9 +699,7 @@ pub fn b_thread_spawn(
     let (fn_index, fn_param_count) = program_arc
         .callable_function_from(caller_function, &fn_name)
         .map(|(index, function)| (index, function.param_count))
-        .ok_or_else(|| {
-            TynraError::runtime(format!("thread_spawn: function {fn_name:?} not found or not exported"))
-        })?;
+        .ok_or_else(|| TynraError::runtime(format!("thread_spawn: function {fn_name:?} not found or not exported")))?;
 
     if fn_args.len() != fn_param_count {
         return Err(TynraError::runtime(format!(
@@ -924,9 +941,11 @@ pub fn b_closure_captures(context: &mut TynraRuntimeContext, target: &Value) -> 
         let raw = crate::execution::runtime::heap::decode_array_values(captures);
         // Shared capture cells are an implementation detail: expose snapshots of their contents.
         raw.into_iter()
-            .map(|value| match heap.get(&value) {
-                Ok(object) if matches!(object.data, HeapData::Cell(_)) => heap.cell_load(&value),
-                _ => Ok(value),
+            .map(|value| {
+                match heap.get(&value) {
+                    Ok(object) if matches!(object.data, HeapData::Cell(_)) => heap.cell_load(&value),
+                    _ => Ok(value),
+                }
             })
             .collect::<Result<Vec<_>>>()?
     };
@@ -994,7 +1013,12 @@ pub fn b_tagged_union_unwrap(context: &TynraRuntimeContext, target: &Value) -> R
     Ok(crate::execution::runtime::heap::decode_value_slot(payload))
 }
 
-pub fn b_dyn_new(context: &mut TynraRuntimeContext, type_id: &Value, vtable_id: &Value, value: &Value) -> Result<Value> {
+pub fn b_dyn_new(
+    context: &mut TynraRuntimeContext,
+    type_id: &Value,
+    vtable_id: &Value,
+    value: &Value,
+) -> Result<Value> {
     let type_id = u16::try_from(unsigned_u32(type_id, "dyn_new")?)
         .map_err(|_| TynraError::runtime("dyn_new: type id exceeds u16"))?;
     let vtable_id = unsigned_u32(vtable_id, "dyn_new")?;
@@ -1072,8 +1096,7 @@ pub fn b_char_buffer_new(context: &mut TynraRuntimeContext, values: &Value) -> R
             .collect::<Result<Vec<_>>>()?
     };
     for scalar in &chars {
-        char::from_u32(*scalar)
-            .ok_or_else(|| TynraError::runtime("char_buffer_new: invalid Unicode scalar value"))?;
+        char::from_u32(*scalar).ok_or_else(|| TynraError::runtime("char_buffer_new: invalid Unicode scalar value"))?;
     }
     Ok(Value::Heap(context.heap().alloc_char_buffer(chars)?))
 }

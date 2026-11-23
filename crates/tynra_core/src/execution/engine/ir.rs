@@ -40,12 +40,12 @@ pub enum Instruction {
 /// Only lowering verified bytecode can construct this native-code capability.
 #[derive(Debug, Clone)]
 pub struct ScalarFunction {
-    name: String,
+    name:            String,
     parameter_count: usize,
-    slot_count: usize,
-    instructions: Box<[Instruction]>,
-    stack_heights: Box<[Option<usize>]>,
-    max_stack: usize,
+    slot_count:      usize,
+    instructions:    Box<[Instruction]>,
+    stack_heights:   Box<[Option<usize>]>,
+    max_stack:       usize,
 }
 
 impl ScalarFunction {
@@ -67,10 +67,12 @@ impl ScalarFunction {
             .functions()
             .get(index)
             .ok_or_else(|| EngineError::UnknownFunction(format!("#{index}")))?;
-        let invalid = |instruction, message: &str| EngineError::InvalidIr {
-            function: function.name().to_owned(),
-            instruction,
-            message: message.to_owned(),
+        let invalid = |instruction, message: &str| {
+            EngineError::InvalidIr {
+                function: function.name().to_owned(),
+                instruction,
+                message: message.to_owned(),
+            }
         };
         let code = function.code();
         if code.is_empty() || code.len() > MAX_INSTRUCTIONS {
@@ -129,9 +131,9 @@ impl ScalarFunction {
                 }
                 _ => {
                     return Err(EngineError::UnsupportedInstruction {
-                        function: function.name().to_owned(),
+                        function:    function.name().to_owned(),
                         instruction: pc,
-                        opcode: format!("{:?}", raw.op),
+                        opcode:      format!("{:?}", raw.op),
                     });
                 }
             };
@@ -233,7 +235,7 @@ impl ScalarFunction {
         if args.len() != self.parameter_count {
             return Err(EngineError::InvalidArguments {
                 expected: self.parameter_count,
-                actual: args.len(),
+                actual:   args.len(),
             });
         }
         let allocate = |size| {

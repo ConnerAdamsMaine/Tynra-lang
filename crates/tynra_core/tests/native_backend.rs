@@ -5,7 +5,14 @@ use tynra::engine::{EngineError, ScalarFunction};
 mod native_x64 {
     use tynra::engine::{BinaryOp, Instruction, TrapKind};
     use tynra::{
-        Function, Instr, Op, Program, RuntimeValue, VM, VerifiedProgram, VmExecutionLimits,
+        Function,
+        Instr,
+        Op,
+        Program,
+        RuntimeValue,
+        VM,
+        VerifiedProgram,
+        VmExecutionLimits,
         compile_source_unoptimized_verified,
     };
 
@@ -198,26 +205,41 @@ mod native_x64 {
         assert_eq!(native.invoke(&[], 4).unwrap(), 42);
         assert_eq!(native.invoke(&[], u64::MAX).unwrap(), 42);
         assert_eq!(vm_outcome(&program, 0, &[], 4), Outcome::Value(42));
-        assert!(matches!(native.invoke(&[1], 0), Err(EngineError::InvalidArguments { expected: 0, actual: 1 })));
+        assert!(matches!(
+            native.invoke(&[1], 0),
+            Err(EngineError::InvalidArguments {
+                expected: 0,
+                actual:   1,
+            })
+        ));
 
         let program = fixture(2, &[(Op::Load, 0), (Op::Load, 1), (Op::Div, 0), (Op::Return, 0)]);
         let native = NativeFunction::compile(&scalar(&program, 0)).unwrap();
-        assert!(matches!(native.invoke(&[1], 100), Err(EngineError::InvalidArguments { expected: 2, actual: 1 })));
+        assert!(matches!(
+            native.invoke(&[1], 100),
+            Err(EngineError::InvalidArguments {
+                expected: 2,
+                actual:   1,
+            })
+        ));
         assert!(matches!(
             native.invoke(&[1, 2, 3], 100),
-            Err(EngineError::InvalidArguments { expected: 2, actual: 3 })
+            Err(EngineError::InvalidArguments {
+                expected: 2,
+                actual:   3,
+            })
         ));
         assert!(matches!(
             native.invoke(&[1, 0], 2),
             Err(EngineError::Trap {
-                kind: TrapKind::FuelExhausted,
+                kind:        TrapKind::FuelExhausted,
                 instruction: 2,
             })
         ));
         assert!(matches!(
             native.invoke(&[1, 0], 3),
             Err(EngineError::Trap {
-                kind: TrapKind::DivisionByZero,
+                kind:        TrapKind::DivisionByZero,
                 instruction: 2,
             })
         ));
@@ -288,7 +310,7 @@ mod native_x64 {
         assert!(matches!(
             native.invoke(&[], 10_000),
             Err(EngineError::Trap {
-                kind: TrapKind::FuelExhausted,
+                kind:        TrapKind::FuelExhausted,
                 instruction: 0,
             })
         ));
@@ -375,14 +397,14 @@ mod native_x64 {
 
         #[repr(C)]
         struct MemoryBasicInformation {
-            base_address: *mut c_void,
-            allocation_base: *mut c_void,
+            base_address:       *mut c_void,
+            allocation_base:    *mut c_void,
             allocation_protect: u32,
-            partition_id: u16,
-            region_size: usize,
-            state: u32,
-            protect: u32,
-            kind: u32,
+            partition_id:       u16,
+            region_size:        usize,
+            state:              u32,
+            protect:            u32,
+            kind:               u32,
         }
 
         #[link(name = "kernel32")]
@@ -422,7 +444,9 @@ mod native_x64 {
         fn covers(line: &str, address: usize) -> bool {
             let mut fields = line.split_whitespace();
             let Some(range) = fields.next() else { return false };
-            let Some((start, end)) = range.split_once('-') else { return false };
+            let Some((start, end)) = range.split_once('-') else {
+                return false;
+            };
             let (Ok(start), Ok(end)) = (usize::from_str_radix(start, 16), usize::from_str_radix(end, 16)) else {
                 return false;
             };
@@ -435,7 +459,10 @@ mod native_x64 {
             let native = NativeFunction::compile(&scalar(&program, 0)).unwrap();
             let address = native.code_bytes().as_ptr() as usize;
             let maps = std::fs::read_to_string("/proc/self/maps").unwrap();
-            let entry = maps.lines().find(|line| covers(line, address)).expect("emitted code must appear in /proc/self/maps");
+            let entry = maps
+                .lines()
+                .find(|line| covers(line, address))
+                .expect("emitted code must appear in /proc/self/maps");
             let permissions = entry.split_whitespace().nth(1).expect("maps lines record permissions");
             assert_eq!(permissions, "r-xp", "code mapping must be read-execute, never writable");
             assert_eq!(native.invoke(&[], 2).unwrap(), 42);

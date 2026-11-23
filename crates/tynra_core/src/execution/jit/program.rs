@@ -5,27 +5,37 @@ use std::path::Path;
 
 use super::execution::ChunkExecution;
 use crate::{
-    JitChunk, JitExecutionProfile, JitOptions, JitStats, JitVm, Program, Result, TynraError, TynraMemory,
-    TynraRunReport, Value, VerifiedProgram,
+    JitChunk,
+    JitExecutionProfile,
+    JitOptions,
+    JitStats,
+    JitVm,
+    Program,
+    Result,
+    TynraError,
+    TynraMemory,
+    TynraRunReport,
+    Value,
+    VerifiedProgram,
 };
 
 const MAX_REUSABLE_OPERAND_STACKS: usize = 8;
 
 #[derive(Debug)]
 pub struct JitProgram {
-    pub(crate) verified_program: VerifiedProgram,
-    pub(crate) fingerprint: String,
+    pub(crate) verified_program:  VerifiedProgram,
+    pub(crate) fingerprint:       String,
     // All verified function positions are reserved once. Lazy compilation
     // fills existing slots; it never grows the table or invalidates indexes.
-    pub(crate) chunks: Box<[Option<JitChunk>]>,
-    pub(crate) options: JitOptions,
-    pub(crate) stats: JitStats,
+    pub(crate) chunks:            Box<[Option<JitChunk>]>,
+    pub(crate) options:           JitOptions,
+    pub(crate) stats:             JitStats,
     // Detailed attribution is cold, opt-in storage, not an inline cost paid
     // by every normal compiled program when more counters are introduced.
     pub(crate) execution_profile: Option<Box<JitExecutionProfile>>,
-    operand_stacks: Vec<Vec<Value>>,
-    feedback_bytes: usize,
-    installed_bytes: usize,
+    operand_stacks:               Vec<Vec<Value>>,
+    feedback_bytes:               usize,
+    installed_bytes:              usize,
 }
 
 impl Clone for JitProgram {
@@ -488,9 +498,11 @@ mod storage_tests {
             .ops
             .iter()
             .enumerate()
-            .find_map(|(pc, op)| match *op {
-                JitOp::Jump(target) if target < pc => Some((pc, target)),
-                _ => None,
+            .find_map(|(pc, op)| {
+                match *op {
+                    JitOp::Jump(target) if target < pc => Some((pc, target)),
+                    _ => None,
+                }
             })
             .expect("back edge");
         main.edge_counts[pc] = u16::MAX - 1;

@@ -17,8 +17,15 @@ pub(crate) mod scalar;
 pub(crate) mod vm;
 
 pub use cache::{
-    DEFAULT_HOT_BACK_EDGE_THRESHOLD, DEFAULT_SOURCE_CACHE_MAX_BYTES, DEFAULT_SOURCE_CACHE_MAX_ENTRIES, JitCache,
-    JitCacheStats, JitExecutionProfile, JitOpcodeProfile, JitOptions, JitStats,
+    DEFAULT_HOT_BACK_EDGE_THRESHOLD,
+    DEFAULT_SOURCE_CACHE_MAX_BYTES,
+    DEFAULT_SOURCE_CACHE_MAX_ENTRIES,
+    JitCache,
+    JitCacheStats,
+    JitExecutionProfile,
+    JitOpcodeProfile,
+    JitOptions,
+    JitStats,
 };
 pub(crate) use chunk::JitChunk;
 pub use compiled_cache::{DEFAULT_COMPILED_CACHE_MAX_BYTES, DEFAULT_COMPILED_CACHE_MAX_ENTRIES, JitCompiledCacheStats};

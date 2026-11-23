@@ -9,8 +9,13 @@ use lifetime::SlotLifetime;
 
 use super::session::VmSession;
 use super::status::{
-    TYNRA_STATUS_BUSY, TYNRA_STATUS_INTERNAL, TYNRA_STATUS_INVALID_ARGUMENT, TYNRA_STATUS_INVALID_HANDLE, TYNRA_STATUS_OK,
-    TYNRA_STATUS_OUT_OF_MEMORY, TynraStatus,
+    TYNRA_STATUS_BUSY,
+    TYNRA_STATUS_INTERNAL,
+    TYNRA_STATUS_INVALID_ARGUMENT,
+    TYNRA_STATUS_INVALID_HANDLE,
+    TYNRA_STATUS_OK,
+    TYNRA_STATUS_OUT_OF_MEMORY,
+    TynraStatus,
 };
 use super::types::{TynraOwnedBuffer, TynraRuntimeHandle};
 use super::wire::MAX_FRAME_BYTES;
@@ -56,28 +61,28 @@ impl RuntimeSlot {
 
 #[derive(Clone, Copy)]
 struct BufferSlot {
-    address: usize,
+    address:  usize,
     capacity: usize,
-    runtime: TynraRuntimeHandle,
-    token: u64,
-    active: bool,
+    runtime:  TynraRuntimeHandle,
+    token:    u64,
+    active:   bool,
 }
 
 impl BufferSlot {
     const EMPTY: Self = Self {
-        address: 0,
+        address:  0,
         capacity: 0,
-        runtime: 0,
-        token: 0,
-        active: false,
+        runtime:  0,
+        token:    0,
+        active:   false,
     };
 }
 
 struct ObjectSlot {
-    runtime: TynraRuntimeHandle,
+    runtime:  TynraRuntimeHandle,
     lifetime: SlotLifetime,
-    kind: ObjectKind,
-    payload: Option<ObjectPayload>,
+    kind:     ObjectKind,
+    payload:  Option<ObjectPayload>,
 }
 
 // The registry has a fixed 256-slot bound. Inline VM ownership deliberately
@@ -93,25 +98,25 @@ enum ObjectPayload {
 
 impl ObjectSlot {
     const EMPTY: Self = Self {
-        runtime: 0,
+        runtime:  0,
         lifetime: SlotLifetime::EMPTY,
-        kind: ObjectKind::Program,
-        payload: None,
+        kind:     ObjectKind::Program,
+        payload:  None,
     };
 }
 
 struct Registry {
     runtimes: [RuntimeSlot; MAX_RUNTIMES],
-    buffers: [BufferSlot; MAX_OWNED_BUFFERS],
-    objects: [ObjectSlot; MAX_OBJECTS],
+    buffers:  [BufferSlot; MAX_OWNED_BUFFERS],
+    objects:  [ObjectSlot; MAX_OBJECTS],
 }
 
 impl Registry {
     const fn new() -> Self {
         Self {
             runtimes: [RuntimeSlot::EMPTY; MAX_RUNTIMES],
-            buffers: [BufferSlot::EMPTY; MAX_OWNED_BUFFERS],
-            objects: [const { ObjectSlot::EMPTY }; MAX_OBJECTS],
+            buffers:  [BufferSlot::EMPTY; MAX_OWNED_BUFFERS],
+            objects:  [const { ObjectSlot::EMPTY }; MAX_OBJECTS],
         }
     }
 

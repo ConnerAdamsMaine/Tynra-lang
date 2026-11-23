@@ -20,9 +20,9 @@ pub(crate) const VALUE_BYTES: usize = std::mem::size_of::<RuntimeValue>();
 /// Validated per-VM limits. These can only tighten the runtime hard caps.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct VmExecutionLimits {
-    pub(crate) heap_bytes: usize,
+    pub(crate) heap_bytes:   usize,
     pub(crate) heap_objects: usize,
-    pub(crate) call_depth: usize,
+    pub(crate) call_depth:   usize,
 }
 
 impl VmExecutionLimits {
@@ -51,9 +51,9 @@ impl VmExecutionLimits {
 impl Default for VmExecutionLimits {
     fn default() -> Self {
         Self {
-            heap_bytes: MAX_HEAP_BYTES,
+            heap_bytes:   MAX_HEAP_BYTES,
             heap_objects: MAX_HEAP_OBJECTS,
-            call_depth: MAX_CALL_DEPTH,
+            call_depth:   MAX_CALL_DEPTH,
         }
     }
 }

@@ -9,25 +9,25 @@ const MAX_IDLE_FRAME_BYTES: usize = 64 * 1024;
 
 pub(super) struct FrameCursor {
     pub(super) chunk_index: usize,
-    pub(super) pc: usize,
+    pub(super) pc:          usize,
     // Values are pushed/popped and may own Strings. Vec tracks the initialized
     // prefix and drops removed values; a boxed capacity buffer would need a
     // second length, Option-filled slots, or unsafe initialization tracking.
-    pub(super) stack: Vec<Value>,
+    pub(super) stack:       Vec<Value>,
 }
 
 /// Owns handles, not references into the call vector. Relocating this header
 /// does not move its Ralloc payload or operand-stack allocation.
 pub(super) struct CallFrame {
-    pub(super) cursor: FrameCursor,
-    pub(super) memory: TynraMemory,
+    pub(super) cursor:     FrameCursor,
+    pub(super) memory:     TynraMemory,
     pub(super) slot_count: usize,
 }
 
 #[derive(Clone, Copy)]
 pub(super) enum CallRequest {
     Function {
-        index: usize,
+        index:     usize,
         arg_count: usize,
     },
     /// The callable precedes the arguments on the suspended operand stack.
@@ -36,7 +36,7 @@ pub(super) enum CallRequest {
     },
     Sampled {
         arg_count: usize,
-        sample: CallSample,
+        sample:    CallSample,
     },
     Guarded(GuardedCall),
     UnseenOperand {
@@ -66,7 +66,7 @@ pub(super) enum FrameExit {
 
 struct IdleFrame {
     slot_count: usize,
-    memory: TynraMemory,
+    memory:     TynraMemory,
 }
 
 #[derive(Default)]
@@ -74,7 +74,7 @@ pub(super) struct FrameMemoryPool {
     // The live pool grows/shrinks, never exceeds MAX_IDLE_FRAMES, and remains
     // allocation-free when unused. Do not box each frame: those are already
     // owning handles to separate Ralloc allocations.
-    frames: Vec<IdleFrame>,
+    frames:         Vec<IdleFrame>,
     retained_bytes: usize,
 }
 
@@ -148,12 +148,12 @@ mod tests {
             for _ in 0..depth {
                 let before = frames.capacity();
                 frames.push(CallFrame {
-                    cursor: FrameCursor {
+                    cursor:     FrameCursor {
                         chunk_index: 1,
-                        pc: 0,
-                        stack: Vec::new(),
+                        pc:          0,
+                        stack:       Vec::new(),
                     },
-                    memory: TynraMemory::default(),
+                    memory:     TynraMemory::default(),
                     slot_count: 0,
                 });
                 capacity_changes += usize::from(frames.capacity() != before);

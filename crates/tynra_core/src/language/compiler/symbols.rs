@@ -5,14 +5,14 @@ use crate::{Result, TynraError};
 #[derive(Debug, Default, Clone)]
 pub(crate) struct SymbolTable {
     pub(crate) scopes: Vec<HashMap<String, usize>>,
-    pub(crate) names: Vec<String>,
+    pub(crate) names:  Vec<String>,
 }
 
 impl SymbolTable {
     pub(crate) fn new() -> Self {
         Self {
             scopes: vec![HashMap::new()],
-            names: Vec::new(),
+            names:  Vec::new(),
         }
     }
 

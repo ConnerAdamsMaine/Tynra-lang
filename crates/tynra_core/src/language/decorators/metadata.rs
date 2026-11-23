@@ -6,7 +6,7 @@ use blake2::{Blake2b512, Digest};
 /// registrations and owning permissions independently of these values.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Decorator {
-    pub(crate) path: Vec<String>,
+    pub(crate) path:      Vec<String>,
     pub(crate) arguments: Vec<DecoratorArgument>,
 }
 

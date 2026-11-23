@@ -2,8 +2,8 @@ use crate::Op;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Instr {
-    pub op: Op,
-    pub arg: i64,
+    pub op:   Op,
+    pub arg:  i64,
     pub arg2: i64,
 }
 

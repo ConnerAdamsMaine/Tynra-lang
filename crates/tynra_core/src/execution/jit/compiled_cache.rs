@@ -18,17 +18,17 @@ pub const DEFAULT_COMPILED_CACHE_MAX_BYTES: usize = 16 * 1024 * 1024;
 /// Hash-table capacity is reported separately and released when disabled.
 #[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
 pub struct JitCompiledCacheStats {
-    pub programs: usize,
-    pub retained_bytes: usize,
+    pub programs:        usize,
+    pub retained_bytes:  usize,
     /// One non-reusable result held for the borrowed compile-only API. It is
     /// outside the reusable-entry budget and cleared by the next mutation.
     pub transient_bytes: usize,
-    pub table_capacity: usize,
-    pub hits: u64,
-    pub misses: u64,
-    pub compilations: u64,
-    pub evictions: u64,
-    pub bypasses: u64,
+    pub table_capacity:  usize,
+    pub hits:            u64,
+    pub misses:          u64,
+    pub compilations:    u64,
+    pub evictions:       u64,
+    pub bypasses:        u64,
 }
 
 /// Artifact content is not an authority grant. Options are immutable per
@@ -60,7 +60,10 @@ impl ExecutionIdentity {
 #[derive(Debug, Clone, Copy)]
 enum CacheLimits {
     Disabled,
-    Bounded { entries: NonZeroUsize, bytes: NonZeroUsize },
+    Bounded {
+        entries: NonZeroUsize,
+        bytes:   NonZeroUsize,
+    },
 }
 
 impl CacheLimits {
@@ -93,9 +96,9 @@ impl CacheLimits {
 
 #[derive(Debug)]
 struct CachedProgram {
-    program: JitProgram,
+    program:        JitProgram,
     retained_bytes: usize,
-    last_used: u64,
+    last_used:      u64,
 }
 
 impl CachedProgram {
@@ -117,33 +120,33 @@ impl CachedProgram {
 
 #[derive(Debug)]
 pub(super) struct CompiledPrograms {
-    entries: HashMap<ExecutionIdentity, CachedProgram>,
-    limits: CacheLimits,
+    entries:        HashMap<ExecutionIdentity, CachedProgram>,
+    limits:         CacheLimits,
     retained_bytes: usize,
-    access_clock: u64,
+    access_clock:   u64,
     // The uncommon compile-only bypass must return a borrowed result. Box
     // keeps its large header out of every ordinary cache instance.
-    transient: Option<Box<JitProgram>>,
-    hits: u64,
-    misses: u64,
-    compilations: u64,
-    evictions: u64,
-    bypasses: u64,
+    transient:      Option<Box<JitProgram>>,
+    hits:           u64,
+    misses:         u64,
+    compilations:   u64,
+    evictions:      u64,
+    bypasses:       u64,
 }
 
 impl Default for CompiledPrograms {
     fn default() -> Self {
         Self {
-            entries: HashMap::new(),
-            limits: CacheLimits::new(DEFAULT_COMPILED_CACHE_MAX_ENTRIES, DEFAULT_COMPILED_CACHE_MAX_BYTES),
+            entries:        HashMap::new(),
+            limits:         CacheLimits::new(DEFAULT_COMPILED_CACHE_MAX_ENTRIES, DEFAULT_COMPILED_CACHE_MAX_BYTES),
             retained_bytes: 0,
-            access_clock: 0,
-            transient: None,
-            hits: 0,
-            misses: 0,
-            compilations: 0,
-            evictions: 0,
-            bypasses: 0,
+            access_clock:   0,
+            transient:      None,
+            hits:           0,
+            misses:         0,
+            compilations:   0,
+            evictions:      0,
+            bypasses:       0,
         }
     }
 }
@@ -225,15 +228,15 @@ impl CompiledPrograms {
 
     pub(super) fn stats(&self) -> JitCompiledCacheStats {
         JitCompiledCacheStats {
-            programs: self.entries.len(),
-            retained_bytes: self.retained_bytes,
+            programs:        self.entries.len(),
+            retained_bytes:  self.retained_bytes,
             transient_bytes: self.transient.as_deref().map_or(0, JitProgram::retained_bytes),
-            table_capacity: self.entries.capacity(),
-            hits: self.hits,
-            misses: self.misses,
-            compilations: self.compilations,
-            evictions: self.evictions,
-            bypasses: self.bypasses,
+            table_capacity:  self.entries.capacity(),
+            hits:            self.hits,
+            misses:          self.misses,
+            compilations:    self.compilations,
+            evictions:       self.evictions,
+            bypasses:        self.bypasses,
         }
     }
 

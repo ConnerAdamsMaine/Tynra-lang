@@ -77,7 +77,7 @@ echo "BREAKER: ${BREAKER}"
 #   https://rust-lang.github.io/rustup/overrides.html
 # cargo-make#envs (global) docs:
 #   https://github.com/sagiegurari/cargo-make#global
-env.RUSTUP_TOOLCHAIN = "nightly"
+env.RUSTUP_TOOLCHAIN = "nightly-2026-09-26"
 command = "cargo"
 args = ["fmt", "--", "--emit=files"]
 dependencies = ["_taplo_format", "_taplo_missing_warning"]

@@ -96,9 +96,11 @@ pub fn run(args: impl IntoIterator<Item = String>, stdout: &mut dyn Write) -> Re
     };
     let result = match &leaf {
         Some(function) => backend.prepare(function)?.invoke(&values, fuel)?,
-        None => backend
-            .prepare_program(closure.as_ref().expect("CALL fallback lowers a closure"))?
-            .invoke(&values, fuel)?,
+        None => {
+            backend
+                .prepare_program(closure.as_ref().expect("CALL fallback lowers a closure"))?
+                .invoke(&values, fuel)?
+        }
     };
     writeln!(stdout, "{result}")?;
     Ok(())

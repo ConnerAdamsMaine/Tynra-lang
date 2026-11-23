@@ -87,16 +87,16 @@ enum FeedbackState {
     Sampling,
     Monomorphic {
         observed: ObservedTypes,
-        streak: u8,
+        streak:   u8,
     },
     SmallPolymorphic {
-        first: ObservedTypes,
-        second: ObservedTypes,
-        samples: u8,
+        first:      ObservedTypes,
+        second:     ObservedTypes,
+        samples:    u8,
         i64_streak: u8,
     },
     Specialized {
-        hits: u8,
+        hits:   u8,
         misses: u8,
     },
     Generic,
@@ -112,7 +112,7 @@ pub(super) enum FeedbackChange {
 
 #[derive(Debug, Default, Clone, Copy)]
 pub(super) struct SiteFeedback {
-    state: FeedbackState,
+    state:      FeedbackState,
     promotions: u8,
 }
 
@@ -338,7 +338,7 @@ mod tests {
         assert_eq!(
             site.state,
             FeedbackState::Specialized {
-                hits: HITS_BEFORE_FORGETTING_MISSES,
+                hits:   HITS_BEFORE_FORGETTING_MISSES,
                 misses: 0,
             }
         );
