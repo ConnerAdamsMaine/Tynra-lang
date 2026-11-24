@@ -365,6 +365,7 @@ fn static_capture_validation_and_generic_type_arguments_match() {
     assert_eq!(program.fingerprint(), restored.fingerprint());
     let json_restored = tynra::Program::from_artifact(program.to_artifact()).expect("json restore");
     assert_eq!(json_restored.functions()[0].generic_constraints(), vec![Some("numeric_id".to_owned()), None]);
+    assert_eq!(program.fingerprint(), json_restored.fingerprint());
 
     // Instantiation diagnostics: arity and constraint spelling mismatches.
     let arity_error = compile_source(

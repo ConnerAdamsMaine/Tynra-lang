@@ -1233,12 +1233,8 @@ impl Compiler {
         Ok(())
     }
 
-    /// Parses the v2 declaration form `fn identity<T>(value: T) -> T`.
-    /// `Tynra` is dynamically typed, so generic parameters are erased from
-    /// execution; the names remain in `Function` metadata for tooling and
-    /// artifact consumers.
     /// Parses the v2 declaration form `fn identity<T>(value: T) -> T` with
-    /// per-parameter constraint clauses `fn cast<T: numeric_id>(value: T) -> T`.
+    /// optional per-parameter constraint clauses `fn cast<T: numeric_id>(value: T) -> T`.
     /// `Tynra` is dynamically typed, so generic parameters are erased from
     /// execution; the names and constraint spellings remain in `Function`
     /// metadata for tooling, artifact consumers, and explicit-instantiation

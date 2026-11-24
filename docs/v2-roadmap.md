@@ -71,8 +71,8 @@ constraints provide value.
 
 - Continue closure diagnostic coverage and preserve parity for source-level
   closures, captured calls, nested captures, and module-returned closures.
-- Define generic constraints and type-argument diagnostics without
-  weakening runtime safety.
+- Define a semantic constraint vocabulary (a shared constraint-name table
+  with real static or call-time checking) without weakening runtime safety.
 - Keep `Program` fingerprints, artifacts, verifier rules, VM, JIT, and
   FFI representations synchronized as the language grows.
 - Maintain parity tests for direct calls, function values, captured

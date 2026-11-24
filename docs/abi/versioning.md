@@ -91,6 +91,10 @@ For bytecode artifacts, accept only `format: "tynra-bytecode"` and
 The JSON C API retains artifact layout version 1; Rust artifacts use JSON
 layout version 2 or binary layout version 6. Recompile artifacts from the
 v1 release line because the format name and binary magic have changed.
+Binary layout version 6 adds one serialized entry per generic parameter:
+a constraint spelling string, where the empty string encodes an
+unconstrained parameter; the JSON layout carries the same list as an
+optional `generic_constraints` array whose entries are strings or `null`.
 ABI version 2 does not promise compatibility for internal Rust layouts, heap
 addresses, JIT listing text, or the Rust API.
 
