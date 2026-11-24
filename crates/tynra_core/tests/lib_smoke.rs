@@ -172,7 +172,7 @@ fn tynra_artifacts_roundtrip_through_json_binary_and_file_loaders() {
     let json = program.to_artifact();
     assert_eq!(json["format"], "tynra-bytecode");
     let binary = program.to_binary_artifact().unwrap();
-    assert_eq!(&binary[..10], b"TYNRA\0\0\0\x05\x00");
+    assert_eq!(&binary[..10], b"TYNRA\0\0\0\x06\x00");
 
     let directory = tempfile::tempdir().unwrap();
     let path = directory.path().join("program.tbc");

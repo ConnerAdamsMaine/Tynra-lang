@@ -446,15 +446,16 @@ impl VM {
                                 let capture_count = captures.len();
                                 let explicit_count = args.len();
                                 captures.extend(args);
-                                if let Some(function) = self.program.functions.get(function_index) {
-                                    if capture_count > 0 && captures.len() != function.param_count {
-                                        return Err(closure_arity_error(
-                                            &function.name,
-                                            function.param_count,
-                                            capture_count,
-                                            explicit_count,
-                                        ));
-                                    }
+                                if let Some(function) = self.program.functions.get(function_index)
+                                    && capture_count > 0
+                                    && captures.len() != function.param_count
+                                {
+                                    return Err(closure_arity_error(
+                                        &function.name,
+                                        function.param_count,
+                                        capture_count,
+                                        explicit_count,
+                                    ));
                                 }
                                 (function_index, captures)
                             }

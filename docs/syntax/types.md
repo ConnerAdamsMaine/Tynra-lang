@@ -154,6 +154,67 @@ print counters[0]()   // 2
   instead of producing a closure that can never be called, and an indirect
   call through a closure reports captured and explicit arguments separately
   when the arity is wrong.
+- Source-level captures are validated statically. A free name that is not a
+  parameter, an already-declared local, a capture, or a live global fails at
+  compile time with a closure-specific message, and a closure over more than
+  256 distinct captured bindings is rejected by the compiler.
+
+---
+
+## Generic functions
+
+Function declarations may declare generic parameters. Values remain
+**dynamically typed**, so parameters are erased at execution: one function
+body serves every runtime instantiation, on the VM and the JIT alike.
+
+```tynra
+fn identity<T>(value: T) -> T {
+    return value
+}
+print identity("generic")   // a bare call is valid: types resolve at runtime
+```
+
+### Constraint clauses
+
+A generic parameter optionally declares a constraint spelling:
+
+```tynra
+fn shared<T: environment_id>(value: T) -> T {
+    return value
+}
+```
+
+Constraints are documentation metadata in v2, not a runtime type table. The
+compiler never checks a value against `environment_id` during execution,
+keeping the erased execution model intact. The name is retained in `Function`
+metadata for tooling, artifact consumers, and the instantiation diagnostics
+below.
+
+### Explicit type arguments
+
+A call to a function declared with generic parameters may pass type
+arguments: `identity<int, int>(1, 2)`. Arguments are plain identifier
+spellings; because values stay dynamically typed, they are validated at
+compile time and then erased, leaving an ordinary call. Validation errors
+are compile-time diagnostics and never reach the VM or JIT:
+
+- Arity: `Function "pair" declares 2 generic parameter(s), but 1 type
+  argument(s) were provided`.
+- Constraint spelling: `Type argument "string" does not satisfy the
+  constraint "int" of generic parameter "T" on function "identity"`. The
+  match is textual; there is no runtime type table, so `f<int, int>` is
+  consistent with `T: int` but not with any other spelling.
+
+The syntax is only recognized when the callee name resolves to a function
+declared with generic parameters in the current compilation unit. A bare
+`f` (without type arguments) always works, and non-generic callees keep the
+ordinary expression grammar (`a < b > c` is never a type-argument list).
+Module-qualified calls (`ns.f<T>(...)`) do not carry type arguments yet.
+
+Generic declarations and type arguments require running on both backends
+identically: the same erased function body executes on the VM and the JIT,
+and constraint/parameter metadata roundtrips through JSON and binary
+artifacts with unchanged fingerprints.
 
 Literals compile to a single `MakeClosure function_index, capture_count`
 instruction; shared bindings use `MakeCell`, `LoadCell` and `StoreCell`.

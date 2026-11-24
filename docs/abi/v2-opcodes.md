@@ -42,7 +42,7 @@ JSON artifacts are not accepted by this opcode. Format 1 is
 program with no external metadata pools. Format 2 is the existing compiler's
 `TYNRA\0\0\0` binary artifact, decoded by its untrusted verified loader. It supports
 the compiler's functions and metadata pools without granting serialized host
-permissions. Format 2 currently requires compiler artifact version 5 and at
+permissions. Format 2 currently requires compiler artifact version 6 and at
 most 8 MiB; its compiler-specific version is independent of the TLV2 frame.
 
 Request records:

@@ -35,8 +35,18 @@ that could never be satisfied at construction time, and capture-aware
 indirect-call arity errors carry identical text across the VM and JIT. The
 runtime representation and indirect-call ABI remain unchanged.
 
-V2 follow-up work includes static capture validation for source-level
-closure literals.
+Static capture validation for source-level closure literals is implemented:
+free names that cannot be captured or resolved fail at compile time with a
+closure-specific diagnostic, and a closure over more than 256 distinct
+captured bindings is rejected by the compiler before execution. Explicit
+generic type arguments are implemented as compile-time diagnostics over the
+erased execution model (arity and declared constraint spelling), and
+constraint names roundtrip through `Function` metadata, JSON artifacts, and
+binary artifacts (version 6) with unchanged fingerprints.
+
+V2 follow-up work includes a semantic constraint vocabulary (a table of
+constraint names with real static or call-time checking) and module-qualified
+instantiation syntax.
 
 ## Generic functions
 

@@ -442,17 +442,23 @@ impl ModulePermissions {
 
 #[derive(Debug, Clone)]
 pub struct Function {
-    pub(crate) name:           String,
+    pub(crate) name:                String,
     /// Generic parameters are erased at runtime. They are retained in the
     /// program metadata so v2 tooling and artifact consumers can inspect the
     /// declared parametric API.
-    pub(crate) generic_params: Vec<String>,
-    pub(crate) param_count:    usize,
-    pub(crate) code:           Vec<Instr>,
-    pub(crate) source:         Option<std::sync::Arc<BytecodeSource>>,
-    pub(crate) slot_count:     usize,
-    pub(crate) names:          Vec<String>,
-    pub(crate) decorators:     Vec<Decorator>,
+    pub(crate) generic_params:      Vec<String>,
+    /// One entry per generic parameter. `None` marks an unconstrained
+    /// parameter; `Some(name)` records the declared constraint spelling.
+    /// Constraints are compile-time diagnostic metadata (`docs/v2-roadmap.md`):
+    /// values stay dynamically typed, so the constraint name is never checked
+    /// against a runtime type table and execution remains fully erased.
+    pub(crate) generic_constraints: Vec<Option<String>>,
+    pub(crate) param_count:         usize,
+    pub(crate) code:                Vec<Instr>,
+    pub(crate) source:              Option<std::sync::Arc<BytecodeSource>>,
+    pub(crate) slot_count:          usize,
+    pub(crate) names:               Vec<String>,
+    pub(crate) decorators:          Vec<Decorator>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -542,6 +548,7 @@ impl PartialEq for Function {
     fn eq(&self, other: &Self) -> bool {
         self.name == other.name
             && self.generic_params == other.generic_params
+            && self.generic_constraints == other.generic_constraints
             && self.param_count == other.param_count
             && self.code == other.code
             && self.slot_count == other.slot_count
@@ -762,6 +769,10 @@ impl Program {
         for function in &self.functions {
             hash_string_u32(&mut hasher, &function.name);
             hash_string_list(&mut hasher, function.generic_params.iter());
+            hasher.update((function.generic_constraints.len() as u32).to_le_bytes());
+            for constraint in function.generic_constraints.iter().filter_map(Option::as_deref) {
+                hash_string_u32(&mut hasher, constraint);
+            }
             hasher.update((function.param_count as u64).to_le_bytes());
             hasher.update((function.slot_count as u64).to_le_bytes());
             Self::hash_code(&mut hasher, &function.code);
@@ -823,6 +834,7 @@ impl Function {
         Self {
             name: name.into(),
             generic_params: Vec::new(),
+            generic_constraints: Vec::new(),
             param_count,
             code,
             source: None,
@@ -845,6 +857,15 @@ impl Function {
     #[must_use]
     pub fn generic_params(&self) -> &[String] {
         &self.generic_params
+    }
+
+    /// Constraint spelling per generic parameter, parallel to
+    /// [`Self::generic_params`]. `None` marks an unconstrained parameter.
+    /// Constraints are documentation-level metadata in v2; see the roadmap's
+    /// generic-constraints track.
+    #[must_use]
+    pub fn generic_constraints(&self) -> &[Option<String>] {
+        &self.generic_constraints
     }
 
     /// Ordered compile-time declaration metadata. Paths are canonicalized

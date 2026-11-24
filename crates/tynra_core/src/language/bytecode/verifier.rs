@@ -284,6 +284,19 @@ impl BytecodeVerifier {
                 &function.generic_params,
                 MAX_VERIFIER_NAMES,
             )?;
+            if function.generic_constraints.len() != function.generic_params.len() {
+                return Err(TynraError::compile(format!(
+                    "Verifier: function {:?} has {} generic constraint(s) but {} generic parameter(s)",
+                    function.name,
+                    function.generic_constraints.len(),
+                    function.generic_params.len()
+                )));
+            }
+            for (name, constraint) in function.generic_params.iter().zip(&function.generic_constraints) {
+                if let Some(constraint) = constraint {
+                    verify_identifier(&format!("function {:?} constraint on {name:?}", function.name), constraint)?;
+                }
+            }
             reject_over_limit(
                 &format!("function {:?} slot_count", function.name),
                 function.slot_count,

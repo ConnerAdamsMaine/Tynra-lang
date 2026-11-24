@@ -89,7 +89,7 @@ application-visible failure, not an ABI mismatch.
 For bytecode artifacts, accept only `format: "tynra-bytecode"` and
 `version: 1` unless the consumer explicitly supports another format version.
 The JSON C API retains artifact layout version 1; Rust artifacts use JSON
-layout version 2 or binary layout version 5. Recompile artifacts from the
+layout version 2 or binary layout version 6. Recompile artifacts from the
 v1 release line because the format name and binary magic have changed.
 ABI version 2 does not promise compatibility for internal Rust layouts, heap
 addresses, JIT listing text, or the Rust API.

@@ -67,6 +67,7 @@ impl Function {
         let Self {
             name,
             generic_params,
+            generic_constraints,
             decorators,
             param_count: _,
             code,
@@ -76,10 +77,19 @@ impl Function {
         } = self;
         name.capacity()
             .saturating_add(string_table_bytes(generic_params))
+            .saturating_add(table_bytes(generic_constraints, generic_constraint_allocation_bytes))
             .saturating_add(table_bytes(decorators, decorator_allocation_bytes))
             .saturating_add(code.capacity().saturating_mul(size_of::<crate::Instr>()))
             .saturating_add(string_table_bytes(names))
     }
+}
+
+fn generic_constraint_allocation_bytes(constraint: &Option<String>) -> usize {
+    size_of::<Option<String>>().saturating_add(
+        constraint
+            .iter()
+            .fold(0, |bytes, text| bytes.saturating_add(text.capacity())),
+    )
 }
 
 fn decorator_allocation_bytes(decorator: &Decorator) -> usize {

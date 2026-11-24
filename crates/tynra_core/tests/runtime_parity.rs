@@ -298,6 +298,106 @@ fn first_class_functions_closures_and_erased_generics_match() {
 /// Closure diagnostics (v2 roadmap): capture-aware closure errors must be
 /// precise at construction time and carry identical text across VM and JIT.
 #[test]
+fn static_capture_validation_and_generic_type_arguments_match() {
+    // Well-formed lexical captures run identically on both backends.
+    let well_formed = r#"
+    fn make_multiplier(factor) {
+        let compensated = fn(value) { return value * factor + 1 }
+        return compensated
+    }
+    print make_multiplier(20)(1)
+    "#;
+    assert_backends_match(well_formed, "21\n");
+
+    // A free name that is neither captured nor defined fails at compile time
+    // with a closure-specific diagnostic.
+    let error = compile_source(
+        r#"
+        fn make() {
+            let f = fn() { return missing + 1 }
+            return f
+        }
+        "#,
+    )
+    .err()
+    .expect("undefined capture is a compile error");
+    assert!(
+        error
+            .to_string()
+            .contains("Undefined variable \"missing\" in this closure body"),
+        "{error}"
+    );
+
+    // Capture counts are bounded statically: a closure over 257 distinct free
+    // names fails before any execution backends run.
+    let expression = (0..257).map(|i| format!("n{i}")).collect::<Vec<_>>().join(" + ");
+    let declarations = (0..257).map(|i| format!("    let n{i} = 1\n")).collect::<String>();
+    let source = format!(
+        "fn wrapper() {{\n{declarations}    let closure = fn() {{ return {expression} }}\n    return closure()\n}}"
+    );
+    let error = compile_source(&source)
+        .err()
+        .expect("257 captures must fail at compile time");
+    assert!(
+        error
+            .to_string()
+            .contains("Closure captures exceed the compiler limit of 256"),
+        "{error}"
+    );
+
+    // Constrained generic declarations stay erased at execution while the
+    // explicit type-argument syntax is validated at compile time.
+    let constrained = r#"
+    fn identity<T: numeric_id, U>(first: T, second: U) -> T {
+        return first
+    }
+    print identity<numeric_id, int>("seven", 2)
+    print identity<numeric_id, u8>("eight", 2)
+    "#;
+    assert_backends_match(constrained, "seven\neight\n");
+    let program = compile_source(constrained).expect("constrained generic source");
+    assert_eq!(program.functions()[0].generic_params(), vec!["T", "U"]);
+    assert_eq!(program.functions()[0].generic_constraints(), vec![Some("numeric_id".to_owned()), None]);
+    // Constraint metadata survives binary and JSON artifacts with fingerprints.
+    let binary = program.to_binary_artifact().expect("binary artifact");
+    let restored = tynra::Program::from_binary_artifact(&binary).expect("binary restore");
+    assert_eq!(restored.functions()[0].generic_constraints(), vec![Some("numeric_id".to_owned()), None]);
+    assert_eq!(program.fingerprint(), restored.fingerprint());
+    let json_restored = tynra::Program::from_artifact(program.to_artifact()).expect("json restore");
+    assert_eq!(json_restored.functions()[0].generic_constraints(), vec![Some("numeric_id".to_owned()), None]);
+
+    // Instantiation diagnostics: arity and constraint spelling mismatches.
+    let arity_error = compile_source(
+        r#"
+        fn pair<T, U>() { return 1 }
+        print pair<int>(2)
+        "#,
+    )
+    .err()
+    .expect("count mismatch is a compile error");
+    assert!(
+        arity_error
+            .to_string()
+            .contains("Function \"pair\" declares 2 generic parameter(s), but 1 type argument(s) were provided"),
+        "{arity_error}"
+    );
+
+    let constraint_error = compile_source(
+        r#"
+        fn identity<T: int>(value: T) -> T { return value }
+        print identity<string>("hi")
+        "#,
+    )
+    .err()
+    .expect("constraint mismatch is a compile error");
+    assert!(
+        constraint_error
+            .to_string()
+            .contains("Type argument \"string\" does not satisfy the constraint \"int\" of generic parameter \"T\""),
+        "{constraint_error}"
+    );
+}
+
 fn closure_capture_diagnostics_match_on_both_backends() {
     // Construction-time diagnostic: captures beyond the declared parameter
     // count can never be satisfied, so closure_new fails fail-closed.

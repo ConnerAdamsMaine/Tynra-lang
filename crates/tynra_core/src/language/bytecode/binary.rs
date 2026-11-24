@@ -21,7 +21,7 @@ use crate::{
 pub(crate) const BINARY_ARTIFACT_MAGIC: &[u8; 8] = b"TYNRA\0\0\0";
 pub(crate) const MAX_BINARY_ARTIFACT_BYTES: usize = 8 * 1024 * 1024;
 // Version 5 adds ordered, typed function decorator metadata.
-const BINARY_ARTIFACT_VERSION: u16 = 5;
+const BINARY_ARTIFACT_VERSION: u16 = 6;
 const MAX_FUNCTIONS: usize = 4_096;
 const MAX_STRUCTS: usize = 4_096;
 const MAX_CODE_OPS: usize = 65_536;
@@ -62,6 +62,7 @@ impl Program {
         for function in &self.functions {
             writer.string(&function.name)?;
             writer.string_list(&function.generic_params)?;
+            writer.generic_constraints(&function.generic_constraints)?;
             writer.decorators(&function.decorators)?;
             writer.usize(function.param_count, "function parameter count")?;
             writer.code(&function.code)?;
@@ -156,6 +157,8 @@ impl Program {
         for _ in 0..function_count {
             let name = reader.string("function name")?;
             let generic_params = reader.string_list("generic parameters", MAX_NAMES)?;
+            let generic_constraints =
+                reader.generic_constraints("generic constraints", MAX_NAMES, generic_params.len())?;
             let decorators = reader.decorators()?;
             let param_count = reader.bounded_usize("parameter count", MAX_SLOT_COUNT)?;
             let function_code = reader.code("function code")?;
@@ -164,6 +167,7 @@ impl Program {
             functions.push(Function {
                 name,
                 generic_params,
+                generic_constraints,
                 decorators,
                 param_count,
                 code: function_code,
@@ -310,6 +314,16 @@ impl BinaryWriter {
         self.usize(values.len(), "string list")?;
         for value in values {
             self.string(value)?;
+        }
+        Ok(())
+    }
+
+    /// One entry per generic parameter. `None` constraint markers are stored
+    /// as an empty string to keep the encoding a plain string list.
+    fn generic_constraints(&mut self, constraints: &[Option<String>]) -> Result<()> {
+        self.usize(constraints.len(), "generic constraint list")?;
+        for constraint in constraints {
+            self.string(constraint.as_deref().unwrap_or(""))?;
         }
         Ok(())
     }
@@ -468,6 +482,23 @@ impl<'a> BinaryReader<'a> {
         let length = self.bounded_usize(&format!("{name} bytes"), MAX_TEXT_BYTES)?;
         String::from_utf8(self.take(length)?.to_vec())
             .map_err(|error| TynraError::compile(format!("Binary artifact {name} must be UTF-8: {error}")))
+    }
+
+    /// Reads the constraint list alongside a function's generic parameters;
+    /// each entry must be empty (unconstrained) or a constraint spelling.
+    fn generic_constraints(&mut self, name: &str, max: usize, param_count: usize) -> Result<Vec<Option<String>>> {
+        let items = self
+            .string_list(name, max)?
+            .into_iter()
+            .map(|text| if text.is_empty() { None } else { Some(text) })
+            .collect::<Vec<_>>();
+        if items.len() != param_count {
+            return Err(TynraError::compile(format!(
+                "Binary artifact rejected: {name} list has {} entries but {param_count} generic parameters",
+                items.len()
+            )));
+        }
+        Ok(items)
     }
 
     fn string_list(&mut self, name: &str, max: usize) -> Result<Vec<String>> {
@@ -703,7 +734,7 @@ mod tests {
         });
         let program = Program::new(vec![Instr::new(Op::Halt, 0, 0)], 0).with_functions(vec![function]);
         let mut bytes = program.to_binary_artifact().expect("encode");
-        assert_eq!(&bytes[8..10], &5u16.to_le_bytes());
+        assert_eq!(&bytes[8..10], &BINARY_ARTIFACT_VERSION.to_le_bytes());
         let verified = VerifiedProgram::from_binary_artifact(&bytes).expect("untrusted roundtrip");
         assert_eq!(verified.program().functions()[0].coprocessor_target(), Some("Arduino"));
         assert_eq!(program.fingerprint(), verified.fingerprint());

@@ -68,6 +68,14 @@ impl Program {
             "functions": self.functions.iter().map(|function| json!({
                 "name": function.name,
                 "generic_params": function.generic_params,
+                "generic_constraints": function
+                    .generic_constraints
+                    .iter()
+                    .map(|constraint| match constraint {
+                        Some(name) => JsonValue::String(name.as_str().to_owned()),
+                        None => JsonValue::Null,
+                    })
+                    .collect::<Vec<_>>(),
                 "decorators": encode_decorators(&function.decorators),
                 "param_count": function.param_count,
                 "code": encode_code(&function.code),
@@ -194,6 +202,14 @@ impl Program {
                         .map(|value| expect_string_list_limited(Some(value), "generic_params", MAX_NAMES))
                         .transpose()?
                         .unwrap_or_default(),
+                    // Constraints are optional in the JSON format and append
+                    // nothing to execution; a missing entry list decodes as
+                    // all-unconstrained.
+                    generic_constraints: decode_generic_constraints(
+                        obj.get("generic_params"),
+                        obj.get("generic_constraints"),
+                        MAX_NAMES,
+                    )?,
                     decorators: decode_decorators(obj.get("decorators"), &mut decorator_text_bytes)?,
                     param_count,
                     code: func_code,
@@ -548,6 +564,45 @@ fn expect_string_list_limited(value: Option<&JsonValue>, name: &str, max: usize)
         strings.push(text.to_owned());
     }
     Ok(strings)
+}
+
+/// Decodes the per-parameter constraint list. Absent entries leave the
+/// function's generic parameters unconstrained; present entries must align
+/// with `generic_constraints` one-for-one (`null` for unconstrained).
+fn decode_generic_constraints(
+    raw_params: Option<&JsonValue>,
+    raw_constraints: Option<&JsonValue>,
+    max: usize,
+) -> Result<Vec<Option<String>>> {
+    let param_count = raw_params.and_then(JsonValue::as_array).map(Vec::len).unwrap_or(0);
+    let Some(raw) = raw_constraints else {
+        return Ok(vec![None; param_count]);
+    };
+    let items = expect_array_limited(Some(raw), "generic_constraints", max)?;
+    if items.len() != param_count {
+        return Err(TynraError::compile(format!(
+            "Artifact field generic_constraints has {} entries but generic_params declares {param_count}",
+            items.len()
+        )));
+    }
+    let mut constraints = Vec::with_capacity(items.len());
+    let mut bytes = 0usize;
+    for item in items {
+        match item {
+            JsonValue::Null => constraints.push(None),
+            other => {
+                let text = other.as_str().ok_or_else(|| {
+                    TynraError::compile("Artifact field generic_constraints must contain strings or null")
+                })?;
+                bytes = bytes
+                    .checked_add(text.len())
+                    .ok_or_else(|| TynraError::compile("Artifact field generic_constraints is too large"))?;
+                reject_over_limit("generic_constraints", bytes, MAX_TEXT_BYTES)?;
+                constraints.push(Some(text.to_owned()));
+            }
+        }
+    }
+    Ok(constraints)
 }
 
 fn reject_over_limit(name: &str, got: usize, max: usize) -> Result<()> {

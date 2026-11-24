@@ -60,6 +60,15 @@ struct Capture {
     boxed:  bool,
 }
 
+#[derive(Clone)]
+struct GenericParameter {
+    name:       String,
+    /// Declared constraint spelling (`T: numeric_id`). Metadata-only in v2:
+    /// execution stays erased, so the name is never checked against a runtime
+    /// type table. It is validated textually at explicit-instantiation sites.
+    constraint: Option<String>,
+}
+
 struct EnclosingCaptureContext {
     captures:       Vec<Capture>,
     capture_slots:  HashMap<String, usize>,
@@ -75,14 +84,15 @@ pub(crate) const CLOSURE_NAME_PREFIX: &str = "__tynra_closure_";
 
 fn placeholder_function(name: &str) -> Function {
     Function {
-        name:           name.to_string(),
-        decorators:     Vec::new(),
-        generic_params: Vec::new(),
-        param_count:    0,
-        code:           Vec::new(),
-        source:         None,
-        slot_count:     0,
-        names:          Vec::new(),
+        name:                name.to_string(),
+        decorators:          Vec::new(),
+        generic_params:      Vec::new(),
+        generic_constraints: Vec::new(),
+        param_count:         0,
+        code:                Vec::new(),
+        source:              None,
+        slot_count:          0,
+        names:               Vec::new(),
     }
 }
 
@@ -131,6 +141,14 @@ fn remap_capture_slots(code: &mut [Instr], capture_count: usize) -> Result<()> {
 /// (dev) / ~430 KiB (release). [`MAX_IMPORT_DEPTH`]'s budget reserves room
 /// for that leaf on top of an at-cap import chain.
 const MAX_NESTING_DEPTH: usize = 128;
+
+/// Maximum captured bindings per closure literal. Capture slots become part
+/// of the closure frame's param/slot counts and its `MakeClosure` arity
+/// operand, so a hard compiler limit keeps those planes bounded and gives
+/// pathological sources a source-located diagnostic instead of an overflow or
+/// a runtime resurrection. One order of magnitude above any realistic
+/// callback shape (a real environment has far fewer distinct free names).
+const MAX_CLOSURE_CAPTURES: usize = 256;
 
 /// Maximum import-chain depth the source-side compiler tolerates.
 /// Coupled to the real host stack budget rather than the artifact-side
@@ -999,10 +1017,17 @@ impl Compiler {
             self.block()?;
             self.emit(Op::PushInt, 0, 0);
             self.emit(Op::Return, 0, 0);
-            Ok(Function {
+            let function = Function {
                 name: full_name,
                 decorators,
-                generic_params: generic_params.into_boxed_slice().into_vec(),
+                generic_params: generic_params
+                    .iter()
+                    .map(|param| param.name.clone())
+                    .collect::<Vec<_>>(),
+                generic_constraints: generic_params
+                    .iter()
+                    .map(|param| param.constraint.clone())
+                    .collect::<Vec<_>>(),
                 param_count,
                 code: std::mem::take(&mut self.code).into_boxed_slice().into_vec(),
                 source: Some(BytecodeSource::new(
@@ -1011,7 +1036,8 @@ impl Compiler {
                 )),
                 slot_count: self.symbols.slot_count(),
                 names: std::mem::take(&mut self.symbols.names).into_boxed_slice().into_vec(),
-            })
+            };
+            Ok(function)
         })();
         let function_symbols = std::mem::replace(&mut self.symbols, previous_symbols);
         self.code = previous_code;
@@ -1118,6 +1144,12 @@ impl Compiler {
             let local_slot_count = self.symbols.slot_count();
             let captures = std::mem::take(&mut self.captures);
             let capture_count = captures.len();
+            if capture_count > MAX_CLOSURE_CAPTURES {
+                return Err(self.error_at(
+                    format!("Closure captures exceed the compiler limit of {MAX_CLOSURE_CAPTURES} bindings"),
+                    fn_token.pos,
+                ));
+            }
             remap_capture_slots(&mut self.code, capture_count)?;
             let param_count = param_count
                 .checked_add(capture_count)
@@ -1136,6 +1168,7 @@ impl Compiler {
                     name: full_name.clone(),
                     decorators: Vec::new(),
                     generic_params: Vec::new(),
+                    generic_constraints: Vec::new(),
                     param_count,
                     code: std::mem::take(&mut self.code).into_boxed_slice().into_vec(),
                     source: Some(BytecodeSource::new(
@@ -1204,7 +1237,13 @@ impl Compiler {
     /// `Tynra` is dynamically typed, so generic parameters are erased from
     /// execution; the names remain in `Function` metadata for tooling and
     /// artifact consumers.
-    fn generic_parameter_list(&mut self) -> Result<Vec<String>> {
+    /// Parses the v2 declaration form `fn identity<T>(value: T) -> T` with
+    /// per-parameter constraint clauses `fn cast<T: numeric_id>(value: T) -> T`.
+    /// `Tynra` is dynamically typed, so generic parameters are erased from
+    /// execution; the names and constraint spellings remain in `Function`
+    /// metadata for tooling, artifact consumers, and explicit-instantiation
+    /// diagnostics.
+    fn generic_parameter_list(&mut self) -> Result<Vec<GenericParameter>> {
         if self.current().kind != TokenKind::Lt {
             return Ok(Vec::new());
         }
@@ -1212,10 +1251,20 @@ impl Compiler {
         let mut params = Vec::new();
         loop {
             let token = self.eat(TokenKind::Ident)?;
-            if params.contains(&token.text) {
+            if params.iter().any(|param: &GenericParameter| param.name == token.text) {
                 return Err(self.error(format!("Duplicate generic parameter {:?}", token.text), token));
             }
-            params.push(token.text);
+            let constraint = if self.current().kind == TokenKind::Colon {
+                self.eat(TokenKind::Colon)?;
+                let constraint = self.eat(TokenKind::Ident)?;
+                Some(constraint.text)
+            } else {
+                None
+            };
+            params.push(GenericParameter {
+                name: token.text,
+                constraint,
+            });
             if self.current().kind != TokenKind::Comma {
                 break;
             }
@@ -1429,7 +1478,7 @@ impl Compiler {
                     self.qualified_call_expression(&namespace, &member)?;
                 } else {
                     let name = self.eat(TokenKind::Ident)?;
-                    if self.current().kind == TokenKind::LParen {
+                    if self.current().kind == TokenKind::LParen || self.callee_takes_type_arguments(&name) {
                         self.call_expression(&name)?;
                     } else if self.local_function_indexes.contains_key(&name.text) {
                         self.emit(Op::PushFunction, self.local_function_indexes[&name.text] as i64, 0);
@@ -1468,6 +1517,22 @@ impl Compiler {
             _ => return Err(self.error("Expected expression", self.current().clone())),
         }
         Ok(())
+    }
+
+    /// True when the named call may continue into a type-argument list:
+    /// the name resolves to a function declared with generic parameters in
+    /// this compilation unit and `<` starts an `Ident (, Ident)* > (` shape.
+    /// Everything else stays on the value/comparison grammar (see
+    /// `call_declared_function`).
+    fn callee_takes_type_arguments(&self, name: &Token) -> bool {
+        if self.current().kind != TokenKind::Lt {
+            return false;
+        }
+        let Some(function_index) = self.local_function_indexes.get(&name.text).copied() else {
+            return false;
+        };
+        let declared = self.shared.borrow().functions[function_index].generic_params.len();
+        declared > 0 && self.peek_type_argument_list()
     }
 
     fn is_qualified_call(&self) -> bool {
@@ -1523,9 +1588,112 @@ impl Compiler {
             .get(&name.text)
             .copied()
             .ok_or_else(|| self.error_at(format!("Undefined function or constructor {:?}", name.text), name.pos))?;
+        self.call_declared_function(name, function_index)
+    }
+
+    /// Calls a function declared in this compilation unit. Callees declared
+    /// with generic parameters accept the explicit type-argument syntax
+    /// `f<int>(...)` there because a generic callee otherwise makes `f < i >
+    /// (x)` read as a comparison chain. Type arguments are diagnostics-only:
+    /// they are validated at compile time (count and declared constraint
+    /// spelling) and erased, leaving an ordinary `Op::Call`.
+    fn call_declared_function(&mut self, name: &Token, function_index: usize) -> Result<()> {
+        let (declared, constraints) = {
+            let state = self.shared.borrow();
+            let function = &state.functions[function_index];
+            (function.generic_params.len(), function.generic_constraints.clone())
+        };
+        if declared > 0 && self.current().kind == TokenKind::Lt && self.peek_type_argument_list() {
+            let type_args = self.type_argument_list()?;
+            self.validate_type_arguments(name, function_index, declared, &constraints, &type_args)?;
+        }
         self.eat(TokenKind::LParen)?;
         let arg_count = self.argument_list()?;
         self.emit_at(Op::Call, function_index as i64, arg_count as i64, name.pos);
+        Ok(())
+    }
+
+    /// Lookahead from the current `<`: `Ident (`, or `Ident `, Ident`, ...`,
+    /// `> (`. Because v2 value syntax has no type-argument grammar of its own,
+    /// this decision is only made when the callee is a declared function with
+    /// generic parameters (see `call_declared_function`).
+    fn peek_type_argument_list(&self) -> bool {
+        let mut offset = 1;
+        if self.peek_kind(offset) != Some(TokenKind::Ident) {
+            return false;
+        }
+        offset += 1;
+        loop {
+            match self.peek_kind(offset) {
+                Some(TokenKind::Comma) => {
+                    offset += 1;
+                    if self.peek_kind(offset) != Some(TokenKind::Ident) {
+                        return false;
+                    }
+                    offset += 1;
+                }
+                Some(TokenKind::Gt) => {
+                    return self.peek_kind(offset + 1) == Some(TokenKind::LParen);
+                }
+                _ => return false,
+            }
+        }
+    }
+
+    /// Consumes `< Ident (, Ident)* >`; only called after
+    /// `peek_type_argument_list` matched from the current token.
+    fn type_argument_list(&mut self) -> Result<Vec<String>> {
+        self.eat(TokenKind::Lt)?;
+        let mut args = Vec::new();
+        loop {
+            let token = self.eat(TokenKind::Ident)?;
+            args.push(token.text);
+            if self.current().kind != TokenKind::Comma {
+                break;
+            }
+            self.eat(TokenKind::Comma)?;
+        }
+        self.eat(TokenKind::Gt)?;
+        Ok(args)
+    }
+
+    /// Both counts and constraint spellings are compile time diagnostics:
+    /// execution is erased, so a mismatch never reaches the VM or JIT.
+    fn validate_type_arguments(
+        &self,
+        name: &Token,
+        function_index: usize,
+        declared: usize,
+        constraints: &[Option<String>],
+        type_args: &[String],
+    ) -> Result<()> {
+        if type_args.len() != declared {
+            return Err(self.error_at(
+                format!(
+                    "Function {:?} declares {} generic parameter(s), but {} type argument(s) were provided",
+                    name.text,
+                    declared,
+                    type_args.len()
+                ),
+                name.pos,
+            ));
+        }
+        let param_names = self.shared.borrow().functions[function_index].generic_params.clone();
+        for (index, (constraint, type_arg)) in constraints.iter().zip(type_args.iter()).enumerate() {
+            let Some(constraint) = constraint else { continue };
+            if constraint != type_arg {
+                return Err(self.error_at(
+                    format!(
+                        "Type argument {:?} does not satisfy the constraint {:?} of generic parameter {:?} on function {:?}",
+                        type_arg,
+                        constraint,
+                        param_names.get(index).map(String::as_str).unwrap_or("?"),
+                        name.text
+                    ),
+                    name.pos,
+                ));
+            }
+        }
         Ok(())
     }
 
@@ -1700,6 +1868,15 @@ impl Compiler {
                 token.clone(),
             ));
         }
+        if self.capture_outer_symbols.is_some() {
+            return Err(self.error(
+                format!(
+                    "Undefined variable {:?} in this closure body (closure bodies see parameters, captures, and already-declared names)",
+                    token.text
+                ),
+                token.clone(),
+            ));
+        }
         Err(self.error(format!("Undefined variable {:?}", token.text), token.clone()))
     }
 
@@ -1714,6 +1891,15 @@ impl Compiler {
             && let Some(slot) = self.function_globals.get(&token.text).copied()
         {
             return Ok(ReadSlot::Global(slot));
+        }
+        if self.capture_outer_symbols.is_some() {
+            return Err(self.error(
+                format!(
+                    "Undefined variable {:?} in this closure body (closure bodies see parameters, captures, and already-declared names)",
+                    token.text
+                ),
+                token.clone(),
+            ));
         }
         Err(self.error(format!("Undefined variable {:?}", token.text), token.clone()))
     }

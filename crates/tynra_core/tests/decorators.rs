@@ -78,7 +78,7 @@ fn optimization_and_both_execution_modes_preserve_ordinary_calls() {
 fn future_lowerer_can_enumerate_targets_after_untrusted_round_trips() {
     let compiled = compile_source_verified(MULTIPLY).expect("compile");
     let binary = compiled.program().to_binary_artifact().expect("binary");
-    assert_eq!(u16::from_le_bytes([binary[8], binary[9]]), 5);
+    assert_eq!(u16::from_le_bytes([binary[8], binary[9]]), 6);
     let json = compiled.program().to_artifact();
     for decoded in [
         Program::from_binary_artifact(&binary).expect("decode binary"),

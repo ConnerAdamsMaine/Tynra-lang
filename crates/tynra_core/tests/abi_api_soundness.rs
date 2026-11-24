@@ -65,7 +65,15 @@ fn frozen_c_compile_responses_preserve_function_shape_and_refuse_lossy_decorator
     let value = assert_ffi_ok(&response);
     assert_exact_object_keys(
         &value["artifact"]["functions"][0],
-        &["name", "generic_params", "param_count", "code", "slot_count", "names"],
+        &[
+            "name",
+            "generic_params",
+            "generic_constraints",
+            "param_count",
+            "code",
+            "slot_count",
+            "names",
+        ],
     );
     let source = cstring("import \"stdx\" as stdx\n@stdx.coprocessor(Arduino)\nfn work() { return 1 }");
     // SAFETY: CString owns the NUL-terminated input until the FFI call returns.
