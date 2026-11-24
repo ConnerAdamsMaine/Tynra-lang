@@ -294,9 +294,9 @@ fn first_class_functions_closures_and_erased_generics_match() {
     assert_eq!(restored.functions()[1].generic_params(), vec!["T"]);
 }
 
-#[test]
-/// Closure diagnostics (v2 roadmap): capture-aware closure errors must be
-/// precise at construction time and carry identical text across VM and JIT.
+/// Static capture validation (v2 roadmap) and generic constrained
+/// declarations with explicit type arguments: compile-time diagnostics with
+/// erased execution, identical on VM and JIT.
 #[test]
 fn static_capture_validation_and_generic_type_arguments_match() {
     // Well-formed lexical captures run identically on both backends.
@@ -398,6 +398,9 @@ fn static_capture_validation_and_generic_type_arguments_match() {
     );
 }
 
+/// Closure diagnostics (v2 roadmap): capture-aware closure errors must be
+/// precise at construction time and carry identical text across VM and JIT.
+#[test]
 fn closure_capture_diagnostics_match_on_both_backends() {
     // Construction-time diagnostic: captures beyond the declared parameter
     // count can never be satisfied, so closure_new fails fail-closed.

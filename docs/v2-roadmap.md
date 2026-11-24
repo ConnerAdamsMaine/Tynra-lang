@@ -57,8 +57,14 @@ V2 accepts generic function declarations:
 Generic parameters are recorded in `Function` metadata and bytecode
 artifacts. They are erased during execution because Tynra values
 remain dynamically typed; one function body serves every runtime
-instantiation. V2 follow-up work includes generic constraints,
-explicit-instantiation syntax, and static type checking where those
+instantiation. Constraint clauses (`fn f<T: generic_id>(...)`) are accepted
+per parameter and recorded alongside the names in metadata, JSON artifacts,
+and binary artifacts, and explicit type arguments at call sites
+(`f<int, int>(...)`) are validated at compile time as arity and
+declared-constraint-spelling diagnostics; execution stays fully erased.
+V2 follow-up work includes a semantic constraint vocabulary (a shared table
+of constraint names with real static or call-time checking),
+module-qualified instantiation syntax, and static type checking where those
 constraints provide value.
 
 # Implementation tracks

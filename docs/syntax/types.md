@@ -159,20 +159,26 @@ print counters[0]()   // 2
   compile time with a closure-specific message, and a closure over more than
   256 distinct captured bindings is rejected by the compiler.
 
+Literals compile to a single `MakeClosure function_index, capture_count`
+instruction; shared bindings use `MakeCell`, `LoadCell` and `StoreCell`.
+
 ---
 
 ## Generic functions
 
-Function declarations may declare generic parameters. Values remain
-**dynamically typed**, so parameters are erased at execution: one function
-body serves every runtime instantiation, on the VM and the JIT alike.
+V2 accepts generic function declarations such as:
 
 ```tynra
-fn identity<T>(value: T) -> T {
-    return value
-}
-print identity("generic")   // a bare call is valid: types resolve at runtime
+fn identity<T>(value: T) -> T { return value }
+print identity(42)
+print identity("text")   // a bare call is valid: types resolve at runtime
 ```
+
+Function declarations may declare generic parameters. Values remain
+**dynamically typed**, so parameters are erased at execution: one function
+body serves every runtime instantiation, on the VM and the JIT alike. The
+names stay in `Function` metadata and artifacts while one runtime body
+serves all instantiations.
 
 ### Constraint clauses
 
@@ -211,29 +217,10 @@ declared with generic parameters in the current compilation unit. A bare
 ordinary expression grammar (`a < b > c` is never a type-argument list).
 Module-qualified calls (`ns.f<T>(...)`) do not carry type arguments yet.
 
-Generic declarations and type arguments require running on both backends
-identically: the same erased function body executes on the VM and the JIT,
-and constraint/parameter metadata roundtrips through JSON and binary
-artifacts with unchanged fingerprints.
-
-Literals compile to a single `MakeClosure function_index, capture_count`
-instruction; shared bindings use `MakeCell`, `LoadCell` and `StoreCell`.
-
----
-
-## Generic functions
-
-V2 accepts generic function declarations such as:
-
-```tynra
-fn identity<T>(value: T) -> T { return value }
-print identity(42)
-print identity("text")
-```
-
-Generic parameters are currently erased because Tynra has dynamic runtime
-values. The compiler records the declared parameters in function metadata and
-artifacts, while one runtime body serves all instantiations.
+Generic declarations and type arguments run identically on both backends:
+the same erased function body executes on the VM and the JIT, and
+constraint/parameter metadata roundtrips through JSON and binary artifacts
+with unchanged fingerprints.
 
 ---
 
