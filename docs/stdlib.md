@@ -603,6 +603,24 @@ compiler-generated closure-function prefix are rejected. Runtime errors if the
 name is not resolvable, `captures` is not an array, or the program was not
 compiled with a callable table.
 
+Because captures are prepended to every invocation, a closure over a function
+that takes `n` parameters takes `n - len(captures)` explicit arguments. One
+more capture than the function has parameters can therefore never be
+satisfied, and `closure_new` reports that at construction:
+
+```
+closure_new: 3 capture(s) exceed the 2 parameter(s) of function "add"; the
+closure could never be called
+```
+
+Calling a closure with the wrong number of explicit arguments reports captures
+and call arguments separately, so the counts add up:
+
+```
+Function "add" expects 2 argument(s) in total, got 3 (1 provided by closure
+captures, 2 by the call)
+```
+
 #### `closure_function(c) → int`
 Returns the closure's function id (an index into the compiled program's
 function table), not the function's name.

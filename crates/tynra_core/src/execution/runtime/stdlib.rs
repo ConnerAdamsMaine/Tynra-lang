@@ -919,6 +919,17 @@ pub fn b_closure_new(
         .callable_function_from(caller_function, &name)
         .map(|(index, _)| index)
         .ok_or_else(|| TynraError::runtime(format!("closure_new: function {name:?} not found or not exported")))?;
+    // Captures are prepended to every call, so more captures than declared
+    // parameters makes the closure impossible to invoke. Fail with a precise
+    // construction-site diagnostic instead of an opaque arity error at call time.
+    let function = &program.functions[function_id];
+    if captured_values.len() > function.param_count {
+        return Err(TynraError::runtime(format!(
+            "closure_new: {} capture(s) exceed the {} parameter(s) of function {name:?}; the closure could never be called",
+            captured_values.len(),
+            function.param_count
+        )));
+    }
     Ok(Value::Heap(context.heap().alloc_closure(function_id as u32, captured_values)?))
 }
 

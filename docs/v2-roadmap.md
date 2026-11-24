@@ -30,8 +30,13 @@ value/handle rather than deep-cloning the referenced object.
 Runtime errors in source closure bodies retain their source locations
 across VM and JIT execution.
 
-V2 follow-up work includes richer closure diagnostics. The runtime
-representation and indirect-call ABI remain unchanged.
+Closure diagnostics are also covered: `closure_new` rejects capture counts
+that could never be satisfied at construction time, and capture-aware
+indirect-call arity errors carry identical text across the VM and JIT. The
+runtime representation and indirect-call ABI remain unchanged.
+
+V2 follow-up work includes static capture validation for source-level
+closure literals.
 
 ## Generic functions
 

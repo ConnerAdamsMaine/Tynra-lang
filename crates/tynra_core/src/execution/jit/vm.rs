@@ -948,6 +948,14 @@ impl<'a> JitVm<'a> {
                     .get(function_index)
                     .ok_or_else(|| TynraError::runtime(format!("Invalid function index {function_index}")))?;
                 if total_args != function.param_count {
+                    if capture_count > 0 {
+                        return Err(crate::execution::runtime::vm::closure_arity_error(
+                            &function.name,
+                            function.param_count,
+                            capture_count,
+                            args.len(),
+                        ));
+                    }
                     return Err(TynraError::runtime(format!(
                         "Function {:?} expects {} argument(s), got {}",
                         function.name, function.param_count, total_args,

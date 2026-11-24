@@ -149,6 +149,11 @@ print counters[0]()   // 2
   closure functions and are rejected in declarations and `closure_new`.
 - Captured environments are opaque. `closure_captures` requires `unsafe`
   and returns a snapshot of the current captured values.
+- Capture counts are validated at construction: a `closure_new` whose
+  captures exceed the target function's parameter count fails immediately
+  instead of producing a closure that can never be called, and an indirect
+  call through a closure reports captured and explicit arguments separately
+  when the arity is wrong.
 
 Literals compile to a single `MakeClosure function_index, capture_count`
 instruction; shared bindings use `MakeCell`, `LoadCell` and `StoreCell`.

@@ -405,11 +405,12 @@ fn dynamic_call_errors_keep_validation_order_and_repeat_cleanly() {
         ),
         (
             r#"fn pair(a, b) { return a + b } let callback = closure_new("pair", [7]) print callback()"#,
-            "expects 2 argument(s), got 1",
+            "expects 2 argument(s) in total, got 1 (1 provided by closure captures, 0 by the call)",
         ),
+        // Captures beyond the declared parameter count fail at closure_new.
         (
             r#"fn pair(a, b) { return a + b } let callback = closure_new("pair", [7, 8, 9]) print callback()"#,
-            "expects 2 argument(s), got 3",
+            "closure_new: 3 capture(s) exceed the 2 parameter(s) of function \"pair\"",
         ),
         (
             r#"fn answer() { return 7 } let callback = closure_new("answer", [])

@@ -295,6 +295,59 @@ fn first_class_functions_closures_and_erased_generics_match() {
 }
 
 #[test]
+/// Closure diagnostics (v2 roadmap): capture-aware closure errors must be
+/// precise at construction time and carry identical text across VM and JIT.
+#[test]
+fn closure_capture_diagnostics_match_on_both_backends() {
+    // Construction-time diagnostic: captures beyond the declared parameter
+    // count can never be satisfied, so closure_new fails fail-closed.
+    for mode in ["vm", "jit"] {
+        let error = compile_then_run(
+            mode,
+            r#"
+            fn add(a, b) { return a + b }
+            print closure_new("add", [10, 20, 30])
+            "#,
+        );
+        assert_error_contains(error, "closure_new: 3 capture(s) exceed the 2 parameter(s) of function \"add\"");
+    }
+
+    // Call-time diagnostic: an indirect call through a closure reports the
+    // captures and explicit arguments separately, identically on VM and JIT.
+    for mode in ["vm", "jit"] {
+        let error = compile_then_run(
+            mode,
+            r#"
+            fn add(a, b) { return a + b }
+            let add_ten = closure_new("add", [10])
+            print add_ten(1, 2)
+            "#,
+        );
+        assert_error_contains(
+            error,
+            "Function \"add\" expects 2 argument(s) in total, got 3 (1 provided by closure captures, 2 by the call)",
+        );
+    }
+
+    // Direct function values keep the plain arity message (no captures).
+    for mode in ["vm", "jit"] {
+        let error = compile_then_run(
+            mode,
+            r#"
+            fn add(a, b) { return a + b }
+            let f = add
+            print f(1)
+            "#,
+        );
+        assert_error_contains(error, "Function \"add\" expects 2 argument(s), got 1");
+    }
+}
+
+fn compile_then_run(mode: &str, source: &str) -> Result<(String, Vec<RuntimeValue>), TynraError> {
+    let program = compile_source(source).expect("closure diagnostics source should compile");
+    run_compiled(&program, mode, Vec::new())
+}
+
 fn nested_control_flow_transfers_match() {
     let source = r#"
     let i = 0

@@ -80,6 +80,25 @@ fn lookup_field(fields: &[String], index: usize) -> Result<&str> {
         .ok_or_else(|| TynraError::runtime(format!("Invalid field index {index}")))
 }
 
+/// Capture-aware arity diagnostic shared by the VM and JIT `CallValue` paths.
+/// The text must stay identical across backends so parity tests can compare it
+/// byte for byte.
+pub(crate) fn closure_arity_error(
+    function_name: &str,
+    param_count: usize,
+    capture_count: usize,
+    explicit_count: usize,
+) -> TynraError {
+    TynraError::runtime(format!(
+        "Function {:?} expects {} argument(s) in total, got {} ({} provided by closure captures, {} by the call)",
+        function_name,
+        param_count,
+        capture_count + explicit_count,
+        capture_count,
+        explicit_count
+    ))
+}
+
 impl VM {
     /// Creates a new VM instance with the given program, memory, and inputs. The program is verified before execution.
     ///
@@ -424,7 +443,19 @@ impl VM {
                                     )
                                 };
                                 let (function_index, mut captures) = captures;
+                                let capture_count = captures.len();
+                                let explicit_count = args.len();
                                 captures.extend(args);
+                                if let Some(function) = self.program.functions.get(function_index) {
+                                    if capture_count > 0 && captures.len() != function.param_count {
+                                        return Err(closure_arity_error(
+                                            &function.name,
+                                            function.param_count,
+                                            capture_count,
+                                            explicit_count,
+                                        ));
+                                    }
+                                }
                                 (function_index, captures)
                             }
                             _ => {
