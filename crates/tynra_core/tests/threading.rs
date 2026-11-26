@@ -163,3 +163,37 @@ let result = thread_join(thread)
         assert_eq!(String::from_utf8(out).unwrap(), "1\nargument\npresent\n", "{mode}");
     }
 }
+
+#[test]
+fn spawned_function_output_matches_across_parent_backends() {
+    // The spawned worker reads a top-level global (LOAD_GLOBAL), runs a loop
+    // with a back edge, and mixes arithmetic with integer division. The
+    // joined output must be byte-identical whether the parent executes on the
+    // VM or the JIT backend, because the spawned function runs on the
+    // parent's backend over the same verified program.
+    let src = r#"
+let base = 7
+fn worker(n) {
+  let total = base
+  let i = 0
+  while i < n {
+    i = i + 1
+    total = total + i * 3 - i / 2
+  }
+  print total
+  return total
+}
+let t = thread_spawn("worker", 25)
+let r = thread_join(t)
+print r
+"#;
+    let program = compile_source(src).unwrap();
+    let mut outputs = Vec::new();
+    for mode in ["vm", "jit"] {
+        let mut out = Vec::new();
+        run_program_with_env(Arc::clone(&program), mode, &mut out, Vec::new(), Vec::new(), HashMap::new()).unwrap();
+        outputs.push(String::from_utf8(out).unwrap());
+    }
+    assert_eq!(outputs[0], outputs[1], "spawned output must match across parent backends");
+    assert_eq!(outputs[0], "826\n826\n");
+}

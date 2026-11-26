@@ -6,6 +6,7 @@ use super::feedback::ObservedTypes;
 use super::frame::{CallFrame, CallRequest, FrameCursor, FrameExit, FrameMemoryPool};
 use super::op::SlotIntMode;
 use super::origins::FailureStage;
+use crate::execution::runtime::context::ExecutionBackend;
 use crate::source::bytecode::BytecodeSite;
 use crate::{
     HeapData,
@@ -56,6 +57,15 @@ fn jit_pop_pair(stack: &mut Vec<Value>) -> Result<(Value, Value)> {
     let rhs = jit_pop(stack)?;
     let lhs = jit_pop(stack)?;
     Ok((lhs, rhs))
+}
+
+/// Identity of the root frame a dispatch loop drives. A main chunk owns the
+/// top-level slots as its own frame memory and exposes no globals to itself;
+/// a spawned function frame reads its parent's snapshot of the top-level
+/// slots through `LOAD_GLOBAL` while nested calls share that snapshot.
+enum RootFrame<'a> {
+    Main,
+    Function { globals: &'a TynraMemory },
 }
 
 fn run_direct_builtin(
@@ -156,13 +166,19 @@ pub(crate) struct JitVm<'a> {
 
 impl<'a> JitVm<'a> {
     pub(crate) fn new(program: &'a mut JitProgram, inputs: Vec<String>) -> Self {
-        // The JIT retains the verification token for its entire lifetime;
-        // obtain the execution metadata from that token rather than from an
-        // independently mutable program handle.
+        Self::new_with_context(program, TynraRuntimeContext::new(inputs))
+    }
+
+    /// Construct a JIT VM over an existing runtime context. Used by spawned
+    /// threads, whose context shares the parent heap and system arguments.
+    /// The JIT retains the verification token for its entire lifetime; obtain
+    /// the execution metadata from that token rather than from an
+    /// independently mutable program handle.
+    pub(crate) fn new_with_context(program: &'a mut JitProgram, mut context: TynraRuntimeContext) -> Self {
         let source_program = program.verified_program.program_arc();
-        let mut context = TynraRuntimeContext::new(inputs);
         context.program_arc = Some(source_program);
         context.verified_program = Some(program.verified_program.clone());
+        context.execution_backend = ExecutionBackend::Jit;
         let verified_program = program.verified_program.clone();
         Self {
             program,
@@ -219,27 +235,89 @@ impl<'a> JitVm<'a> {
         // A Vec keeps no-call runs allocation-free and owns only live frames;
         // a fixed boxed array would reserve the maximum and track empty slots.
         let mut calls = Vec::new();
-        let result = self.dispatch_frames(memory, stdout, &mut root, &mut calls);
+        let result = self.dispatch_frames(memory, RootFrame::Main, stdout, &mut root, &mut calls);
         self.program.recycle_operand_stack(root.stack);
         for call in calls {
             self.program.recycle_operand_stack(call.cursor.stack);
         }
         self.frame_memory.clear();
-        result
+        // Main chunks terminate with HALT; a root return value is discarded as
+        // before, while runtime errors propagate through `result`.
+        result.map(|_| ())
+    }
+
+    /// Run a single function by index. Used by spawned threads under a JIT
+    /// parent. Mirrors the VM's `run_function_by_index`: arguments occupy the
+    /// function's leading slots and `global_memory` is the parent's snapshot
+    /// of the top-level frame read through `LOAD_GLOBAL`.
+    ///
+    /// # Errors
+    ///
+    /// Returns a `TynraError` if the function index is invalid or if the
+    /// function encounters a runtime error during execution.
+    pub(crate) fn run_function_by_index(
+        &mut self,
+        fn_index: usize,
+        args: Vec<Value>,
+        global_memory: TynraMemory,
+        stdout: &mut dyn Write,
+    ) -> Result<Value> {
+        let slot_count = self
+            .verified_program
+            .program()
+            .functions
+            .get(fn_index)
+            .ok_or_else(|| TynraError::runtime(format!("thread_spawn: invalid function index {fn_index}")))?
+            .slot_count;
+        let mut memory = TynraMemory::try_new(slot_count)?;
+        for (slot, value) in args.into_iter().enumerate() {
+            memory.store(slot, value)?;
+        }
+        let mut root = self.new_cursor(fn_index + 1)?;
+        let mut calls = Vec::new();
+        let result = self.dispatch_frames(
+            &mut memory,
+            RootFrame::Function {
+                globals: &global_memory,
+            },
+            stdout,
+            &mut root,
+            &mut calls,
+        );
+        self.program.recycle_operand_stack(root.stack);
+        for call in calls {
+            self.program.recycle_operand_stack(call.cursor.stack);
+        }
+        self.frame_memory.clear();
+        result?.ok_or_else(|| TynraError::runtime("thread function returned no value"))
     }
 
     fn dispatch_frames(
         &mut self,
-        globals: &mut TynraMemory,
+        root_memory: &mut TynraMemory,
+        root_frame: RootFrame<'_>,
         stdout: &mut dyn Write,
         root: &mut FrameCursor,
         calls: &mut Vec<CallFrame>,
-    ) -> Result<()> {
+    ) -> Result<Option<Value>> {
         loop {
-            let exit = if let Some(call) = calls.last_mut() {
-                self.run_frame(&mut call.cursor, &mut call.memory, stdout, Some(globals))?
-            } else {
-                self.run_frame(root, globals, stdout, None)?
+            // The root kind is invariant across dispatched frames: choose the
+            // frame/globals pairing once, outside the loop.
+            let exit = match root_frame {
+                RootFrame::Main => {
+                    if let Some(call) = calls.last_mut() {
+                        self.run_frame(&mut call.cursor, &mut call.memory, stdout, Some(&*root_memory))?
+                    } else {
+                        self.run_frame(root, root_memory, stdout, None)?
+                    }
+                }
+                RootFrame::Function { globals } => {
+                    if let Some(call) = calls.last_mut() {
+                        self.run_frame(&mut call.cursor, &mut call.memory, stdout, Some(globals))?
+                    } else {
+                        self.run_frame(root, root_memory, stdout, Some(globals))?
+                    }
+                }
             };
             match exit {
                 FrameExit::Call(request) => {
@@ -258,7 +336,7 @@ impl<'a> JitVm<'a> {
                 }
                 FrameExit::Return(value) => {
                     let Some(call) = calls.pop() else {
-                        return Ok(());
+                        return Ok(value);
                     };
                     let value = value.ok_or_else(|| {
                         let caller = calls.last().map_or(&*root, |call| &call.cursor);
@@ -1012,17 +1090,56 @@ impl<'a> JitVm<'a> {
 #[cfg(test)]
 mod tests {
     use super::{CallRequest, FrameCursor, JitVm, jit_pop_pair};
+    use crate::execution::runtime::context::ExecutionBackend;
     use crate::execution::runtime::value::{CastKind, PointerKind};
     use crate::{
         JitOptions,
         JitProgram,
         RawPointer,
+        TynraMemory,
         Value,
         VerifiedProgram,
         VmSettings,
         compile_source_verified,
         run_verified_program,
     };
+
+    #[test]
+    fn run_function_by_index_executes_a_spawned_worker_on_the_jit_backend() {
+        // Mirrors the thread_spawn worker path for a JIT parent: the worker
+        // reads a top-level global through LOAD_GLOBAL, runs a loop, and
+        // returns its total to the joining parent.
+        let source = r#"
+let base = 7
+fn worker(n) {
+  let total = base
+  let i = 0
+  while i < n {
+    i = i + 1
+    total = total + i
+  }
+  return total
+}
+"#;
+        let verified = compile_source_verified(source).expect("compiles");
+        let fn_index = verified
+            .program()
+            .functions
+            .iter()
+            .position(|function| function.name == "worker")
+            .expect("worker function");
+        let mut compiled = JitProgram::compile_verified(&verified).expect("lowers");
+        let mut vm = JitVm::new(&mut compiled, Vec::new());
+        assert_eq!(vm.context.execution_backend, ExecutionBackend::Jit);
+        let mut globals = TynraMemory::try_new(verified.program().slot_count).expect("globals");
+        globals.store(0, Value::I64(7)).expect("base slot");
+        let mut stdout: Vec<u8> = Vec::new();
+        let result = vm
+            .run_function_by_index(fn_index, vec![Value::I64(25)], globals, &mut stdout)
+            .expect("worker runs");
+        assert_eq!(result, Value::I64(332));
+        assert!(stdout.is_empty());
+    }
 
     #[test]
     fn operand_pair_moves_owned_values_in_order_without_changing_the_prefix_or_capacity() {

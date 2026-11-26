@@ -7,6 +7,7 @@ mod interchange;
 use budget::{Fuel, InstructionBudget, Unlimited};
 pub use interchange::VmHeapValue;
 
+use super::context::ExecutionBackend;
 use crate::source::bytecode::BytecodeSite;
 use crate::{
     HeapData,
@@ -147,14 +148,7 @@ impl VM {
         let mut context = TynraRuntimeContext::new(inputs);
         context.program_arc = Some(verified.program_arc());
         context.verified_program = Some(verified.clone());
-        Self {
-            program: verified.program_arc(),
-            memory,
-            context,
-            call_depth: 0,
-            call_depth_limit: verified.program().max_call_depth(),
-            failure_site: None,
-        }
+        Self::from_context(verified, memory, context)
     }
 
     pub(crate) fn new_unchecked_with_context(
@@ -162,9 +156,15 @@ impl VM {
         memory: TynraMemory,
         context: TynraRuntimeContext,
     ) -> Self {
-        let mut context = context;
+        Self::from_context(verified, memory, context)
+    }
+
+    /// Stamp the owning engine's backend on the context so spawned threads can
+    /// select the same execution backend as this VM.
+    fn from_context(verified: &VerifiedProgram, memory: TynraMemory, mut context: TynraRuntimeContext) -> Self {
         context.program_arc = Some(verified.program_arc());
         context.verified_program = Some(verified.clone());
+        context.execution_backend = ExecutionBackend::Vm;
         Self {
             program: verified.program_arc(),
             memory,

@@ -10,11 +10,15 @@ use std::io::Read;
 use std::sync::Arc;
 use std::sync::atomic::Ordering;
 
+use crate::execution::runtime::context::ExecutionBackend;
 use crate::execution::runtime::heap::{MapData, MapKey};
 use crate::execution::runtime::sync::{TynraMutex, TynraThreadHandle};
 use crate::execution::runtime::typing::{TypeKind, integer_range, promote_integer, smallest_fit_literal};
 use crate::{
     HeapData,
+    JitOptions,
+    JitProgram,
+    JitVm,
     Result,
     TynraError,
     TynraHeap,
@@ -710,6 +714,7 @@ pub fn b_thread_spawn(
         )));
     }
 
+    let execution_backend = context.execution_backend;
     let heap_arc = Arc::clone(&context.heap_arc);
     let thread_globals = global_memory.try_clone()?;
     let sys_args = context.sys_args.clone();
@@ -722,8 +727,25 @@ pub fn b_thread_spawn(
         thread_ctx.set_sys_args(sys_args);
         thread_ctx.set_sys_env(sys_env);
         let mut thread_stdout: Vec<u8> = Vec::new();
-        let vm = VM::new_unchecked_with_context(&verified, thread_globals, thread_ctx);
-        let result = vm.run_function_by_index(fn_index, fn_args, &mut thread_stdout);
+        // The worker executes on its parent's backend. Both backends run the
+        // same verified program, so output parity is preserved; limits are
+        // unchanged (the VM worker keeps Unlimited fuel and the program
+        // call-depth policy, as before, and the JIT worker has no fuel
+        // register, matching parent JIT execution).
+        let result = match execution_backend {
+            ExecutionBackend::Vm => {
+                let vm = VM::new_unchecked_with_context(&verified, thread_globals, thread_ctx);
+                vm.run_function_by_index(fn_index, fn_args, &mut thread_stdout)
+            }
+            ExecutionBackend::Jit => {
+                JitProgram::compile_verified_with_options(&verified, JitOptions::default()).and_then(
+                    |mut jit_program| {
+                        let mut jit_vm = JitVm::new_with_context(&mut jit_program, thread_ctx);
+                        jit_vm.run_function_by_index(fn_index, fn_args, thread_globals, &mut thread_stdout)
+                    },
+                )
+            }
+        };
         (result, thread_stdout)
     });
 

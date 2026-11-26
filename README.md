@@ -572,9 +572,11 @@ revision or release they need.
   adds a separate checked-i64 ASM path and optional Cranelift backend.
   See [implementation status](docs/v2/reports/V2_IMPLEMENTATION_STATUS.md) for capability
   limits and executed evidence.
-- Spawned functions use the portable VM backend even when the parent
-  program uses JIT mode. Both parent modes provide the verified program
-  reference and are covered by threading parity tests.
+- Spawned functions run on their parent program's backend: a JIT-mode parent
+  compiles the verified program's JIT image and executes the worker on the
+  JIT, while a VM-mode parent keeps the portable VM worker. Both backends
+  execute the same verified program, and threading parity tests assert
+  byte-identical worker output across parent backends.
 
 ### Experimental v2 function execution
 

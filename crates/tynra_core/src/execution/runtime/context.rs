@@ -3,17 +3,26 @@ use std::sync::{Arc, Mutex, MutexGuard};
 
 use crate::{Program, Result, TynraHeap, TynraHeapStats, VerifiedProgram};
 
+/// Execution backend that constructed a runtime context. Spawned threads read
+/// it to select the same backend as their parent program.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum ExecutionBackend {
+    Vm,
+    Jit,
+}
+
 pub(crate) struct TynraRuntimeContext {
-    pub(crate) heap_arc:         Arc<Mutex<TynraHeap>>,
-    pub(crate) program_arc:      Option<Arc<Program>>,
-    pub(crate) verified_program: Option<VerifiedProgram>,
-    pub(crate) queued_stdout:    Vec<u8>,
-    pub(crate) inputs:           Vec<String>,
-    pub(crate) input_index:      usize,
-    pub(crate) io_stdout:        String,
-    pub(crate) io_stderr:        String,
-    pub(crate) sys_args:         Vec<String>,
-    pub(crate) sys_env:          HashMap<String, String>,
+    pub(crate) heap_arc:          Arc<Mutex<TynraHeap>>,
+    pub(crate) program_arc:       Option<Arc<Program>>,
+    pub(crate) verified_program:  Option<VerifiedProgram>,
+    pub(crate) execution_backend: ExecutionBackend,
+    pub(crate) queued_stdout:     Vec<u8>,
+    pub(crate) inputs:            Vec<String>,
+    pub(crate) input_index:       usize,
+    pub(crate) io_stdout:         String,
+    pub(crate) io_stderr:         String,
+    pub(crate) sys_args:          Vec<String>,
+    pub(crate) sys_env:           HashMap<String, String>,
 }
 
 impl TynraRuntimeContext {
@@ -27,16 +36,17 @@ impl TynraRuntimeContext {
         // TynraAllocator users retain its full default diagnostics.
         let heap = TynraHeap::new();
         Self {
-            heap_arc:         Arc::new(Mutex::new(heap)),
-            program_arc:      None,
-            verified_program: None,
-            queued_stdout:    Vec::new(),
-            inputs:           inputs.into_iter().collect(),
-            input_index:      0,
-            io_stdout:        String::new(),
-            io_stderr:        String::new(),
-            sys_args:         Vec::new(),
-            sys_env:          HashMap::new(),
+            heap_arc:          Arc::new(Mutex::new(heap)),
+            program_arc:       None,
+            verified_program:  None,
+            execution_backend: ExecutionBackend::Vm,
+            queued_stdout:     Vec::new(),
+            inputs:            inputs.into_iter().collect(),
+            input_index:       0,
+            io_stdout:         String::new(),
+            io_stderr:         String::new(),
+            sys_args:          Vec::new(),
+            sys_env:           HashMap::new(),
         }
     }
 
@@ -48,6 +58,7 @@ impl TynraRuntimeContext {
             heap_arc,
             program_arc: None,
             verified_program: None,
+            execution_backend: ExecutionBackend::Vm,
             queued_stdout: Vec::new(),
             inputs: Vec::new(),
             input_index: 0,
