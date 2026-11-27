@@ -9,7 +9,7 @@ from enum import IntEnum
 from pathlib import Path
 from typing import NamedTuple
 
-ABI_VERSION = 0x0002_0000
+ABI_VERSION = 0x0002_0001
 HEADER_BYTES = 32
 MAX_FRAME_BYTES = 64 * 1024 * 1024
 FLAG_RESPONSE = 1

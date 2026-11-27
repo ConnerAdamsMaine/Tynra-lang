@@ -32,6 +32,7 @@ pub use wire::{
     SCHEMA_MAJOR,
     SCHEMA_MINOR,
     VALUE_HEADER_BYTES,
+    VALUE_UNIT,
     VALUE_UTF8,
     ValueCursor,
     ValueRef,

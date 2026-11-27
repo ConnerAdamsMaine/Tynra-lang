@@ -18,13 +18,13 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         [function] if function.name() == "add" && function.param_count() == 2 => {}
         _ => return Err("SDK fixture must export only add(a, b) at function-table index 0".into()),
     }
-    if binary.get(..10) != Some(b"TYNRA\0\0\0\x05\x00".as_slice()) {
-        return Err("SDK fixture requires compiler binary version 5".into());
+    if binary.get(..10) != Some(b"TYNRA\0\0\0\x06\x00".as_slice()) {
+        return Err("SDK fixture requires compiler binary version 6".into());
     }
     std::fs::write(&path, &binary)?;
     println!(
         "SDK compiler artifact: compile_source_unoptimized_verified -> to_binary_artifact -> \
-         untrusted verification=OK version=5 bytes={} export_id=0 name=add path={}",
+         untrusted verification=OK version=6 bytes={} export_id=0 name=add path={}",
         binary.len(),
         path.display()
     );

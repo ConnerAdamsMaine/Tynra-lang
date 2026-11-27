@@ -19,6 +19,7 @@ use super::wire::{
     VALUE_U16,
     VALUE_U32,
     VALUE_U64,
+    VALUE_UNIT,
     ValueCursor,
     ValueRef,
 };
@@ -43,6 +44,7 @@ pub(super) fn decode_arguments(bytes: &[u8], argument_count: u64) -> Result<Vec<
 pub(super) fn encode_result(value: &RuntimeValue) -> Result<Vec<u8>, TynraStatus> {
     let (tag, payload) = match value {
         RuntimeValue::Null => (VALUE_NULL, [0; 8]),
+        RuntimeValue::Unit => (VALUE_UNIT, [0; 8]),
         RuntimeValue::Bool(value) => (VALUE_BOOL, [u8::from(*value), 0, 0, 0, 0, 0, 0, 0]),
         RuntimeValue::I8(value) => (VALUE_I8, widen(value.to_le_bytes())),
         RuntimeValue::I16(value) => (VALUE_I16, widen(value.to_le_bytes())),
@@ -63,7 +65,7 @@ pub(super) fn encode_result(value: &RuntimeValue) -> Result<Vec<u8>, TynraStatus
         _ => return Err(TYNRA_STATUS_INVALID_ARGUMENT),
     };
     let payload_length = match tag {
-        VALUE_NULL => 0,
+        VALUE_NULL | VALUE_UNIT => 0,
         VALUE_BOOL | VALUE_I8 | VALUE_U8 => 1,
         VALUE_I16 | VALUE_U16 => 2,
         VALUE_I32 | VALUE_U32 | VALUE_F32 => 4,
@@ -86,6 +88,7 @@ fn decode_scalar(value: ValueRef<'_>) -> Result<RuntimeValue, TynraStatus> {
     let payload = value.payload();
     Ok(match value.tag() {
         VALUE_NULL => RuntimeValue::Null,
+        VALUE_UNIT => RuntimeValue::Unit,
         VALUE_BOOL => RuntimeValue::Bool(payload[0] != 0),
         VALUE_I8 => RuntimeValue::I8(i8::from_le_bytes(read_array(payload)?)),
         VALUE_I16 => RuntimeValue::I16(i16::from_le_bytes(read_array(payload)?)),

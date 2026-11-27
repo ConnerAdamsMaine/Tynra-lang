@@ -1,6 +1,6 @@
 {
   "schema": "tynra-v2-golden-vectors/1",
-  "wire_version": "2.0",
+  "wire_version": "2.1",
   "byte_order": "little-endian",
   "generator": "cargo run -p tynra-v2 --example generate_vectors",
   "vectors": [
@@ -103,9 +103,9 @@
       "response_status": null
     },
     {
-      "file": "invalid_schema_minor_1.bin",
+      "file": "invalid_schema_minor_2.bin",
       "bytes": 32,
-      "sha256": "a780f6be81f794f1fd84cb309ef442d755b1bb4c60ee97af360e98e0793ecf61",
+      "sha256": "7c7c1d1e21e617ed56eb32fef450407dc00e2273b0b73284424a260ead094d34",
       "call_status": "UNSUPPORTED_VERSION",
       "response_status": null
     },

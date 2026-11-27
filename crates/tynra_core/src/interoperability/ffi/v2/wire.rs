@@ -8,7 +8,9 @@ use super::status::{
 
 pub const MAGIC: [u8; 4] = *b"TLV2";
 pub const SCHEMA_MAJOR: u16 = 2;
-pub const SCHEMA_MINOR: u16 = 0;
+/// Minor 1 adds the Unit value record (tag 18); decoders accept every minor
+/// up to their own, so 2.0 senders remain valid.
+pub const SCHEMA_MINOR: u16 = 1;
 pub const HEADER_BYTES: usize = 32;
 pub const VALUE_HEADER_BYTES: usize = 16;
 pub const MAX_FRAME_BYTES: usize = 64 * 1024 * 1024;
@@ -41,6 +43,7 @@ pub const VALUE_HANDLE: u16 = 14;
 pub const VALUE_ENUM: u16 = 15;
 pub const VALUE_SLICE: u16 = 16;
 pub const VALUE_SEQUENCE: u16 = 17;
+pub const VALUE_UNIT: u16 = 18;
 
 const MAX_NESTING: usize = 32;
 
@@ -271,7 +274,7 @@ fn validate_value(bytes: &[u8], start: usize, depth: usize) -> Result<usize, Tyn
     }
     let payload = &bytes[payload_start..payload_end];
     match tag {
-        VALUE_NULL => require_scalar(payload, auxiliary, 0)?,
+        VALUE_NULL | VALUE_UNIT => require_scalar(payload, auxiliary, 0)?,
         VALUE_BOOL => {
             require_scalar(payload, auxiliary, 1)?;
             if payload[0] > 1 {

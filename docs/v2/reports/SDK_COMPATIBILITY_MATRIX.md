@@ -16,10 +16,10 @@ retain their separate `tynra_v2_*` namespace. Compiler format and
 invocation protocol versions are separate contracts; selecting compiler
 artifact format 2 does not change the wire protocol version.
 
-VM values currently support null, bool, integer, f32 and f64 scalar wire
-records. Heap, aggregate, unit and opaque language-handle marshalling remain
-incomplete. The scalar native profile uses only i64 and is not automatically
-installed behind the C ABI's existing JIT-permission flag.
+VM values currently support null, unit, bool, integer, f32 and f64 scalar wire
+records on wire protocol 2.1. Heap, aggregate and opaque language-handle
+marshalling remain incomplete. The scalar native profile uses only i64 and is
+not automatically installed behind the C ABI's existing JIT-permission flag.
 
 The integration example generates a genuine compiler `TYNRA\0\0\0` version-5
 artifact (230 bytes), then verifies it through the untrusted decoder.

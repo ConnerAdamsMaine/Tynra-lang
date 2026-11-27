@@ -93,8 +93,8 @@ const CASES: &[Case] = &[
         response_status: None,
     },
     Case {
-        name:            "invalid_schema_minor_1",
-        bytes:           include_bytes!("vectors/invalid_schema_minor_1.bin"),
+        name:            "invalid_schema_minor_2",
+        bytes:           include_bytes!("vectors/invalid_schema_minor_2.bin"),
         call_status:     TYNRA_STATUS_UNSUPPORTED_VERSION,
         response_status: None,
     },

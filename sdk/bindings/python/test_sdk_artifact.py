@@ -23,8 +23,8 @@ class CompilerArtifactIntegrationTests(unittest.TestCase):
             raise ValueError("both explicit DLL and compiler artifact paths are required")
         cls.library_path = Path(library)
         cls.artifact = Path(artifact_path).read_bytes()
-        if cls.artifact[:10] != b"TYNRA\0\0\0\x05\x00":
-            raise ValueError("expected the compiler-produced version-5 sdk_artifact output")
+        if cls.artifact[:10] != b"TYNRA\0\0\0\x06\x00":
+            raise ValueError("expected the compiler-produced version-6 sdk_artifact output")
 
     def checked_call(
         self, runtime: sdk.Runtime, request: bytes, capacity: int, expected_status: int = 0
@@ -84,7 +84,7 @@ class CompilerArtifactIntegrationTests(unittest.TestCase):
         with self.assertRaisesRegex(RuntimeError, "closed"):
             runtime.call(request, 56)
         print(
-            f"PY compiler artifact: version=5 bytes={len(self.artifact)} "
+            f"PY compiler artifact: version=6 bytes={len(self.artifact)} "
             "format=2 DLL=OK add(19,23)=42 program_release=OK vm_release=OK "
             "runtime_destroy=OK buffers=host-owned"
         )

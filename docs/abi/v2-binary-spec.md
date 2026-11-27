@@ -104,7 +104,7 @@ an eight-byte boundary relative to the containing payload.
 ```text
 offset  size  field
 0x00      2   value_tag
-0x02      2   value_flags       (zero in v2.0)
+0x02      2   value_flags       (always zero)
 0x04      4   value_length      (value bytes only)
 0x08      8   auxiliary         (tag-specific)
 0x10      N   value bytes
@@ -127,6 +127,7 @@ must be zero. Unknown tags or flags are rejected rather than ignored.
 | 15 | Enum | u32 discriminant, zero u32 reserved, then zero or one value record | schema/type ID |
 | 16 | Slice | u64 element count followed by packed elements | fixed-width element tag |
 | 17 | Sequence | concatenated value records | record count |
+| 18 | Unit | none | zero |
 
 Floating-point values preserve their exact IEEE bit patterns. Protocol
 serialization itself performs no textual conversion. Language bindings that
@@ -136,6 +137,10 @@ and `0x7ff8000000000000` when encoding newly created NaNs.
 Slice elements may be Bool, integer, float, or Handle. Their element width is
 implied by the auxiliary tag; no per-element padding is present. A sequence is
 used for variable-width or heterogeneous values. Nesting is bounded to 32.
+
+Schema minor 1 adds the Unit record (tag 18), the wire image of the language's
+`unit` value; it is distinct from Null (tag 0), which models explicit absence.
+A decoder that does not implement minor 1 rejects it as an unknown tag.
 
 ### Binding requirements
 

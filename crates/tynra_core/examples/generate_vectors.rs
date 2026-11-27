@@ -69,9 +69,9 @@ fn main() -> std::io::Result<()> {
     request_status_nonzero[16..20].copy_from_slice(&1u32.to_le_bytes());
     write(&output, "invalid_request_status_nonzero.bin", &request_status_nonzero)?;
 
-    let mut schema_minor_1 = request(0x0000, 0x9192_9394_9596_9798, &[]);
-    schema_minor_1[6..8].copy_from_slice(&1u16.to_le_bytes());
-    write(&output, "invalid_schema_minor_1.bin", &schema_minor_1)?;
+    let mut schema_minor_2 = request(0x0000, 0x9192_9394_9596_9798, &[]);
+    schema_minor_2[6..8].copy_from_slice(&2u16.to_le_bytes());
+    write(&output, "invalid_schema_minor_2.bin", &schema_minor_2)?;
 
     let mut payload_length_off_by_one = request(0x0000, 0xa1a2_a3a4_a5a6_a7a8, &[0u8; 8]);
     payload_length_off_by_one[20..24].copy_from_slice(&9u32.to_le_bytes());

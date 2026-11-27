@@ -24,6 +24,6 @@ int tynra_v2_header_smoke(void) {
     (void)owned;
     (void)runtime;
     (void)written;
-    return TYNRA_V2_ABI_VERSION == UINT32_C(0x00020000) ? 0 : 1;
+    return TYNRA_V2_ABI_VERSION == UINT32_C(0x00020001) ? 0 : 1;
 }
 

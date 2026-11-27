@@ -136,9 +136,9 @@ execution evidence.
 This slice adds artifact loading, not a high-level invocation/value API. The
 Python integration constructs canonical I64 argument records inside its test.
 The current runtime invocation adapter supports null, bool, signed/unsigned
-integers, f32, and f64 scalars only. Strings, bytes, heap objects, handles,
-enums, slices, nested sequences/aggregates as arguments, and unit results are
-not marshalled. A Sequence is the invocation argument envelope, not general
+integers, f32, and f64 scalars, and unit values. Strings, bytes, heap
+objects, handles, enums, slices, and nested sequences/aggregates as arguments
+are not marshalled. A Sequence is the invocation argument envelope, not general
 aggregate support. The legacy TLBC profile-0 fixtures have main code only,
 not exported functions.
 
