@@ -171,6 +171,16 @@ fn spawned_function_output_matches_across_parent_backends() {
     // joined output must be byte-identical whether the parent executes on the
     // VM or the JIT backend, because the spawned function runs on the
     // parent's backend over the same verified program.
+    //
+    // Guardrail note (2026-12-04 confirmation review): because both backends
+    // are output-equivalent by design (same verified program, same limits,
+    // no backend marker in stdout), the cross-mode equality assertion cannot
+    // by itself detect a regression to VM-only spawning. The load-bearing
+    // guards for backend selection are the exact-output assertion below plus
+    // the `run_function_by_index_executes_a_spawned_worker_on_the_jit_backend`
+    // unit test in `execution/jit/vm.rs`, which asserts the JIT worker path
+    // itself (ExecutionBackend::Jit stamp, LOAD_GLOBAL of the parent
+    // snapshot, loop execution, and return value).
     let src = r#"
 let base = 7
 fn worker(n) {
