@@ -576,7 +576,10 @@ revision or release they need.
   compiles the verified program's JIT image and executes the worker on the
   JIT, while a VM-mode parent keeps the portable VM worker. Both backends
   execute the same verified program, and threading parity tests assert
-  byte-identical worker output across parent backends.
+  byte-identical worker output across parent backends. Current JIT parents
+  lower the image per spawn; lazy per-function chunk lowering is the
+  identified follow-up if spawn-heavy JIT workloads show that cost in
+  profiles.
 
 ### Experimental v2 function execution
 
