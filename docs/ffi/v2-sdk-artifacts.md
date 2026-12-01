@@ -9,7 +9,7 @@ magic-based format detection or decoder fallback.
 | 1, TLBC v2 profile 0 | `ArtifactFormat.TLBC` | `ARTIFACT_FORMAT_TLBC` | 1 to 16 MiB |
 | 2, compiler binary | `ArtifactFormat.COMPILER_BINARY` | `ARTIFACT_FORMAT_COMPILER_BINARY` | 1 to 8 MiB |
 
-Format2 currently accepts the compiler's `TYNRA\0\0\0` version-5 binary. This
+Format2 currently accepts the compiler's `TYNRA\0\0\0` version-6 binary. This
 compiler version is independent of the TLV2 wire version. It is experimental
 interoperability, not a portable or frozen compiler-artifact schema.
 
@@ -99,7 +99,7 @@ instructions or compiler containers are hand-assembled.
 
 Observed SDK verification: Python 3.12.14, Node 26.8.2, Windows x64;
 10 Python tests and 15 Node tests passed with no skips. The example generated
-a 230-byte version-5 compiler binary. Integration output:
+a 230-byte version-6 compiler binary. Integration output:
 
 ```text
 PY compiler artifact: version=5 bytes=230 format=2 DLL=OK add(19,23)=42 program_release=OK vm_release=OK runtime_destroy=OK buffers=host-owned

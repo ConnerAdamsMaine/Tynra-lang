@@ -10,6 +10,9 @@ from pathlib import Path
 from typing import NamedTuple
 
 ABI_VERSION = 0x0002_0001
+# Highest schema minor this binding decodes; the library rejects senders
+# above its own minor, so responses carry minor <= this value.
+SCHEMA_MINOR_SUPPORTED = 1
 HEADER_BYTES = 32
 MAX_FRAME_BYTES = 64 * 1024 * 1024
 FLAG_RESPONSE = 1
@@ -239,7 +242,7 @@ def parse_response(frame: bytes) -> ResponseHeader:
     magic, major, minor, header_bytes, opcode, flags, status, length, correlation = (
         struct.unpack_from("<4sHHHHIIIQ", frame)
     )
-    if magic != b"TLV2" or (major, minor, header_bytes) != (2, 0, HEADER_BYTES):
+    if magic != b"TLV2" or major != 2 or minor > SCHEMA_MINOR_SUPPORTED or header_bytes != HEADER_BYTES:
         raise ValueError("response has an incompatible v2 header")
     if flags != FLAG_RESPONSE or HEADER_BYTES + length != len(frame):
         raise ValueError("response flags or payload length are not canonical")

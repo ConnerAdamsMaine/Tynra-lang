@@ -21,7 +21,7 @@ records on wire protocol 2.1. Heap, aggregate and opaque language-handle
 marshalling remain incomplete. The scalar native profile uses only i64 and is
 not automatically installed behind the C ABI's existing JIT-permission flag.
 
-The integration example generates a genuine compiler `TYNRA\0\0\0` version-5
+The integration example generates a genuine compiler `TYNRA\0\0\0` version-6
 artifact (230 bytes), then verifies it through the untrusted decoder.
 Python invokes export 0 through the DLL, releases program and VM handles,
 destroys the runtime and uses host-owned response buffers. Invalid selectors,

@@ -1,5 +1,9 @@
 /** Dependency-free Tynra v2 wire codec for Node.js ArrayBuffer callers. */
 
+export const SCHEMA_MAJOR = 2;
+// Highest schema minor this codec decodes; the library rejects senders above
+// its own minor, so responses carry minor <= this value.
+export const SCHEMA_MINOR_SUPPORTED = 1;
 export const HEADER_BYTES = 32;
 export const VALUE_HEADER_BYTES = 16;
 export const MAX_FRAME_BYTES = 64 * 1024 * 1024;
@@ -257,7 +261,10 @@ export function parseFrame(frame) {
     throw new TypeError("frame magic is not TLV2");
   }
   const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
-  if (view.getUint16(4, true) !== 2 || view.getUint16(6, true) !== 0) {
+  if (
+    view.getUint16(4, true) !== SCHEMA_MAJOR ||
+    view.getUint16(6, true) > SCHEMA_MINOR_SUPPORTED
+  ) {
     throw new RangeError("unsupported Tynra wire version");
   }
   if (view.getUint16(8, true) !== HEADER_BYTES) {
