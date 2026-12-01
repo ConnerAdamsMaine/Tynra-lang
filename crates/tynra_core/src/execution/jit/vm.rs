@@ -179,6 +179,9 @@ impl<'a> JitVm<'a> {
         context.program_arc = Some(source_program);
         context.verified_program = Some(program.verified_program.clone());
         context.execution_backend = ExecutionBackend::Jit;
+        // Stamp this program's JIT configuration so threads spawned by this
+        // VM compile their workers with the same options as their parent.
+        context.jit_options = program.options;
         let verified_program = program.verified_program.clone();
         Self {
             program,
@@ -1097,6 +1100,7 @@ mod tests {
         JitProgram,
         RawPointer,
         TynraMemory,
+        TynraRuntimeContext,
         Value,
         VerifiedProgram,
         VmSettings,
@@ -1139,6 +1143,59 @@ fn worker(n) {
             .expect("worker runs");
         assert_eq!(result, Value::I64(332));
         assert!(stdout.is_empty());
+    }
+
+    #[test]
+    fn spawned_jit_worker_compiles_with_the_parent_context_jit_options() {
+        // Mirrors the thread_spawn JIT branch end to end: the parent's JitVm
+        // stamps its JitOptions on the context (new_with_context), the spawn
+        // branch compiles the worker with them, and the worker's own
+        // new_with_context carries them onto the worker context for any
+        // nested spawn. The hot-back-edge threshold observably changes
+        // compiled op selection (quickening activates on the worker's loop)
+        // without changing the worker's output.
+        let source = r#"
+let base = 7
+fn worker(n) {
+  let total = base
+  let i = 0
+  while i < n {
+    i = i + 1
+    total = total + i
+  }
+  return total
+}
+"#;
+        let verified = compile_source_verified(source).expect("compiles");
+        let fn_index = verified
+            .program()
+            .functions
+            .iter()
+            .position(|function| function.name == "worker")
+            .expect("worker function");
+        let parent_options = JitOptions::new().with_hot_back_edge_threshold(1);
+        let mut context = TynraRuntimeContext::new(Vec::new());
+        context.jit_options = parent_options;
+
+        // Spawn branch: the worker compiles with the context's options...
+        let mut compiled = JitProgram::compile_verified_with_options(&verified, context.jit_options).expect("lowers");
+        assert_eq!(compiled.options, parent_options);
+        // ...and the worker VM re-stamps them for nested spawns.
+        let mut vm = JitVm::new_with_context(&mut compiled, context);
+        assert_eq!(vm.context.jit_options, parent_options);
+
+        let mut globals = TynraMemory::try_new(verified.program().slot_count).expect("globals");
+        globals.store(0, Value::I64(7)).expect("base slot");
+        let mut stdout: Vec<u8> = Vec::new();
+        let result = vm
+            .run_function_by_index(fn_index, vec![Value::I64(25)], globals, &mut stdout)
+            .expect("worker runs");
+        assert_eq!(result, Value::I64(332));
+        assert!(stdout.is_empty());
+        // The inherited threshold quickened the worker's back edge, so the
+        // parent's options observably selected the compiled ops.
+        assert!(vm.program.stats.hot_back_edges >= 1, "worker loop must record a hot back edge");
+        assert!(vm.program.stats.quickened_ops >= 1, "parent's threshold must quicken the worker's loop");
     }
 
     #[test]

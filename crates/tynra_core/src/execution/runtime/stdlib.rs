@@ -16,7 +16,6 @@ use crate::execution::runtime::sync::{TynraMutex, TynraThreadHandle};
 use crate::execution::runtime::typing::{TypeKind, integer_range, promote_integer, smallest_fit_literal};
 use crate::{
     HeapData,
-    JitOptions,
     JitProgram,
     JitVm,
     Result,
@@ -715,6 +714,7 @@ pub fn b_thread_spawn(
     }
 
     let execution_backend = context.execution_backend;
+    let jit_options = context.jit_options;
     let heap_arc = Arc::clone(&context.heap_arc);
     let thread_globals = global_memory.try_clone()?;
     let sys_args = context.sys_args.clone();
@@ -731,19 +731,20 @@ pub fn b_thread_spawn(
         // same verified program, so output parity is preserved; limits are
         // unchanged (the VM worker keeps Unlimited fuel and the program
         // call-depth policy, as before, and the JIT worker has no fuel
-        // register, matching parent JIT execution).
+        // register, matching parent JIT execution). The JIT worker also
+        // compiles with the parent's JitOptions (stamped on the context by
+        // JitVm::new_with_context), so quickening and feedback tuning select
+        // ops the same way as the parent.
         let result = match execution_backend {
             ExecutionBackend::Vm => {
                 let vm = VM::new_unchecked_with_context(&verified, thread_globals, thread_ctx);
                 vm.run_function_by_index(fn_index, fn_args, &mut thread_stdout)
             }
             ExecutionBackend::Jit => {
-                JitProgram::compile_verified_with_options(&verified, JitOptions::default()).and_then(
-                    |mut jit_program| {
-                        let mut jit_vm = JitVm::new_with_context(&mut jit_program, thread_ctx);
-                        jit_vm.run_function_by_index(fn_index, fn_args, thread_globals, &mut thread_stdout)
-                    },
-                )
+                JitProgram::compile_verified_with_options(&verified, jit_options).and_then(|mut jit_program| {
+                    let mut jit_vm = JitVm::new_with_context(&mut jit_program, thread_ctx);
+                    jit_vm.run_function_by_index(fn_index, fn_args, thread_globals, &mut thread_stdout)
+                })
             }
         };
         (result, thread_stdout)

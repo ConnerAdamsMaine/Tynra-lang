@@ -1,7 +1,7 @@
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex, MutexGuard};
 
-use crate::{Program, Result, TynraHeap, TynraHeapStats, VerifiedProgram};
+use crate::{JitOptions, Program, Result, TynraHeap, TynraHeapStats, VerifiedProgram};
 
 /// Execution backend that constructed a runtime context. Spawned threads read
 /// it to select the same backend as their parent program.
@@ -16,6 +16,11 @@ pub(crate) struct TynraRuntimeContext {
     pub(crate) program_arc:       Option<Arc<Program>>,
     pub(crate) verified_program:  Option<VerifiedProgram>,
     pub(crate) execution_backend: ExecutionBackend,
+    /// JIT configuration of the engine that constructed this context. JIT
+    /// parents stamp it in `JitVm::new_with_context`; spawned JIT workers
+    /// compile with it so workers tune op selection like their parent. VM
+    /// parents never read it.
+    pub(crate) jit_options:       JitOptions,
     pub(crate) queued_stdout:     Vec<u8>,
     pub(crate) inputs:            Vec<String>,
     pub(crate) input_index:       usize,
@@ -40,6 +45,7 @@ impl TynraRuntimeContext {
             program_arc:       None,
             verified_program:  None,
             execution_backend: ExecutionBackend::Vm,
+            jit_options:       JitOptions::default(),
             queued_stdout:     Vec::new(),
             inputs:            inputs.into_iter().collect(),
             input_index:       0,
@@ -59,6 +65,7 @@ impl TynraRuntimeContext {
             program_arc: None,
             verified_program: None,
             execution_backend: ExecutionBackend::Vm,
+            jit_options: JitOptions::default(),
             queued_stdout: Vec::new(),
             inputs: Vec::new(),
             input_index: 0,
