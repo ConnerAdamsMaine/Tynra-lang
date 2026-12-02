@@ -593,7 +593,11 @@ cargo run -p tynra-v2 --features cranelift --bin tynra-v2 -- --backend cranelift
 `--backend interpreter` selects the checked scalar reference path.
 `--backend llvm` emits LLVM IR rather than executing it. `--fuel N` bounds
 executed instructions (default 1,000,000). Unsupported values and operations
-are errors, not implicit conversions or hidden interpreter fallbacks.
+are errors, not implicit conversions or hidden interpreter fallbacks. The
+scalar engine lowers statically known i64 call graphs only: closure literals
+(`MakeClosure`) and dynamic closure calls (`CallValue`) are rejected with an
+`unsupported opcode` error naming the function and instruction, on both the
+single-function and whole-call-closure paths.
 This experiment does not replace the main compiler CLI, decoded-opcode JIT,
 or JSON C API.
 

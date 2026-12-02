@@ -2,7 +2,7 @@ use std::io::Write;
 
 use super::{EngineError, ExecutionBackend, ScalarFunction, ScalarProgram};
 
-const USAGE: &str = "Usage: tynra-v2 [--backend interpreter|asm|cranelift|llvm] [--fuel N] FILE FUNCTION [I64 ...]\nLLVM emits IR only; execution backends invoke one isolated checked-i64 function or, when the function calls other program functions, the whole call closure.\n";
+const USAGE: &str = "Usage: tynra-v2 [--backend interpreter|asm|cranelift|llvm] [--fuel N] FILE FUNCTION [I64 ...]\nLLVM emits IR only; execution backends invoke one isolated checked-i64 function or, when the function calls other program functions, the whole call closure. Closures (MakeClosure/CallValue) are unsupported by the scalar engine.\n";
 
 #[derive(Debug, thiserror::Error)]
 pub enum CliError {
