@@ -1188,14 +1188,59 @@ fn worker(n) {
         globals.store(0, Value::I64(7)).expect("base slot");
         let mut stdout: Vec<u8> = Vec::new();
         let result = vm
-            .run_function_by_index(fn_index, vec![Value::I64(25)], globals, &mut stdout)
+            .run_function_by_index(fn_index, vec![Value::I64(5)], globals, &mut stdout)
             .expect("worker runs");
-        assert_eq!(result, Value::I64(332));
+        assert_eq!(result, Value::I64(22));
         assert!(stdout.is_empty());
         // The inherited threshold quickened the worker's back edge, so the
-        // parent's options observably selected the compiled ops.
+        // parent's options observably selected the compiled ops. n = 5 keeps
+        // the edge count below DEFAULT_HOT_BACK_EDGE_THRESHOLD (8), so a
+        // parent running with default options would leave quickened_ops at 0
+        // (negative control below); only the inherited threshold 1 quickens.
         assert!(vm.program.stats.hot_back_edges >= 1, "worker loop must record a hot back edge");
         assert!(vm.program.stats.quickened_ops >= 1, "parent's threshold must quicken the worker's loop");
+    }
+
+    #[test]
+    fn spawned_jit_worker_with_default_options_does_not_quicken_short_loops() {
+        // Negative control for the inheritance test above: with the default
+        // hot-back-edge threshold and a loop whose edge count stays below it,
+        // no quickening occurs — proving the other test's quickened_ops
+        // assertion is caused by the inherited threshold, not the loop shape.
+        let source = r#"
+let base = 7
+fn worker(n) {
+  let total = base
+  let i = 0
+  while i < n {
+    i = i + 1
+    total = total + i
+  }
+  return total
+}
+"#;
+        let verified = compile_source_verified(source).expect("compiles");
+        let fn_index = verified
+            .program()
+            .functions
+            .iter()
+            .position(|function| function.name == "worker")
+            .expect("worker function");
+        let mut context = TynraRuntimeContext::new(Vec::new());
+        assert_eq!(context.jit_options, JitOptions::default());
+
+        let mut compiled = JitProgram::compile_verified_with_options(&verified, context.jit_options).expect("lowers");
+        let mut vm = JitVm::new_with_context(&mut compiled, context);
+        let mut globals = TynraMemory::try_new(verified.program().slot_count).expect("globals");
+        globals.store(0, Value::I64(7)).expect("base slot");
+        let mut stdout: Vec<u8> = Vec::new();
+        let result = vm
+            .run_function_by_index(fn_index, vec![Value::I64(5)], globals, &mut stdout)
+            .expect("worker runs");
+        assert_eq!(result, Value::I64(22));
+        assert!(stdout.is_empty());
+        assert!(vm.program.stats.hot_back_edges >= 1, "worker loop must record back edges");
+        assert_eq!(vm.program.stats.quickened_ops, 0, "default threshold must not quicken a 4-edge loop");
     }
 
     #[test]
