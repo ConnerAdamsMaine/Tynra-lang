@@ -10,9 +10,12 @@ qualified module functions require an explicit module export. Function arity,
 wire shape, handle ownership, fuel, and result capacity are checked at the
 appropriate boundary.
 
-The reference implementation remains partial: heap values, handles,
-aggregates, and unit results are not marshalled. Unsupported input/result
-values return `INVALID_ARGUMENT`; when an unsupported result is discovered,
+The reference implementation remains partial: strings, buffers, handles,
+non-uniform aggregates, and nested sequences are not marshalled. Uniform
+scalar arrays marshal as Slice records in both directions (arguments import
+as VM-local heap arrays), and unit values marshal as the minor-1 Unit
+record. Unsupported input/result values return `INVALID_ARGUMENT`; when an
+unsupported result is discovered,
 the function has already executed and its language side effects remain.
 Capacity preflight and low-fuel recovery are covered by
 `crates/tynra_core/tests/opcode_contract.rs`. This integration does not make

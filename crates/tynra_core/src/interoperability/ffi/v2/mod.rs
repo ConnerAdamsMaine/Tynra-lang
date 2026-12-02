@@ -32,11 +32,14 @@ pub use wire::{
     SCHEMA_MAJOR,
     SCHEMA_MINOR,
     VALUE_HEADER_BYTES,
+    VALUE_SLICE,
     VALUE_UNIT,
     VALUE_UTF8,
     ValueCursor,
     ValueRef,
 };
+
+use crate::{RuntimeValue, VmHeapValue};
 
 const ABI_INFO_PAYLOAD_BYTES: usize = 24;
 const STATUS_DETAIL_BYTES: usize = 16;
@@ -281,23 +284,29 @@ pub unsafe extern "C" fn tynra_v2_call(
                 }
             }
             Operation::VmInvoke(request) => {
-                let result =
-                    values::decode_arguments(request.arguments, request.argument_count).and_then(|arguments| {
-                        handles::with_vm(runtime, request.vm, |session| {
-                            let Some(export) = session.exported_function(request.export_id) else {
-                                return Err(TYNRA_STATUS_INVALID_ARGUMENT);
-                            };
-                            if arguments.len() != export.parameter_count {
-                                return Err(TYNRA_STATUS_INVALID_ARGUMENT);
-                            }
-                            let mut stdout = std::io::sink();
-                            let value = session
-                                .execution
-                                .invoke_function_with_fuel(export.function_index, arguments, &mut stdout, request.fuel)
-                                .map_err(|_| TYNRA_STATUS_VM_TRAP)?;
-                            values::encode_result(&value)
-                        })
-                    });
+                let result = handles::with_vm(runtime, request.vm, |session| {
+                    // Slice arguments become VM-local heap arrays, so argument
+                    // materialization needs the session's heap and happens here
+                    // rather than before the session lease is taken.
+                    let arguments = values::decode_arguments(request.arguments, request.argument_count, |elements| {
+                        session
+                            .execution
+                            .import_heap_value(VmHeapValue::Array(elements))
+                            .map_err(|_| TYNRA_STATUS_OUT_OF_MEMORY)
+                    })?;
+                    let Some(export) = session.exported_function(request.export_id) else {
+                        return Err(TYNRA_STATUS_INVALID_ARGUMENT);
+                    };
+                    if arguments.len() != export.parameter_count {
+                        return Err(TYNRA_STATUS_INVALID_ARGUMENT);
+                    }
+                    let mut stdout = std::io::sink();
+                    let value = session
+                        .execution
+                        .invoke_function_with_fuel(export.function_index, arguments, &mut stdout, request.fuel)
+                        .map_err(|_| TYNRA_STATUS_VM_TRAP)?;
+                    encode_invocation_result(session, &value)
+                });
                 match result {
                     Ok(result) if result.len() <= request.max_result_bytes as usize => {
                         let length = result.len();
@@ -375,6 +384,25 @@ fn checked_length(length: u64) -> Result<usize, TynraStatus> {
         Err(TYNRA_STATUS_INVALID_ARGUMENT)
     } else {
         Ok(length)
+    }
+}
+
+/// Encodes one VM_INVOKE result. Heap values are copied out of the owning VM:
+/// uniform scalar arrays marshal as Slice records, while strings, buffers and
+/// other aggregates stay unmarshalled and report `INVALID_ARGUMENT`.
+fn encode_invocation_result(session: &mut session::VmSession, value: &RuntimeValue) -> Result<Vec<u8>, TynraStatus> {
+    match value {
+        RuntimeValue::Heap(_) => {
+            let heap_value = session
+                .execution
+                .copy_heap_value(value)
+                .map_err(|_| TYNRA_STATUS_INVALID_ARGUMENT)?;
+            match heap_value {
+                VmHeapValue::Array(elements) => values::encode_slice_result(&elements),
+                VmHeapValue::String(_) | VmHeapValue::Bytes(_) => Err(TYNRA_STATUS_INVALID_ARGUMENT),
+            }
+        }
+        _ => values::encode_result(value),
     }
 }
 

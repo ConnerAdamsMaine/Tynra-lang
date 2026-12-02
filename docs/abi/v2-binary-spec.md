@@ -138,6 +138,15 @@ Slice elements may be Bool, integer, float, or Handle. Their element width is
 implied by the auxiliary tag; no per-element padding is present. A sequence is
 used for variable-width or heterogeneous values. Nesting is bounded to 32.
 
+A `VM_INVOKE` heap array marshals as one Slice record when its elements are
+all scalar values of a single wire type; arrays mixing scalar types, or
+carrying strings, buffers, handles or nested aggregates, are not marshalled
+and report `INVALID_ARGUMENT`. Handle elements likewise stay unmarshalled:
+they are VM-local references (section 6), never wire values. The runtime
+carries no element type for an empty array, so empty arrays marshal with the
+canonical U8 element tag; decoders must accept any valid element tag when the
+count is zero.
+
 Schema minor 1 adds the Unit record (tag 18), the wire image of the language's
 `unit` value; it is distinct from Null (tag 0), which models explicit absence.
 A decoder that does not implement minor 1 rejects it as an unknown tag.

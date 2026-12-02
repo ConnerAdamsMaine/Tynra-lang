@@ -7,8 +7,9 @@ This document defines the experimental v2 VM opcodes and their request,
 response, ownership, capacity, and side-effect rules. `PROGRAM_LOAD`,
 `VM_CREATE`, `VM_INVOKE`, and `HANDLE_RELEASE` have reference-runtime
 implementations. `VM_INVOKE` currently supports canonical scalar arguments
-and results; heap values, handles, aggregates, and unit results remain
-unsupported.
+and results, unit values, and uniform scalar arrays (marshalled as Slice
+records, including as VM-local heap array arguments); strings, buffers,
+handles, and other aggregates remain unsupported.
 
 ## Common rules
 
@@ -119,9 +120,11 @@ the artifact's function table.
 
 The current value adapter supports `NULL`, `BOOL`, signed and unsigned integer
 records, and `F32`/`F64` records. It preserves each input tag without numeric
-coercion. Heap values, handles, enums, slices, sequences, and other non-scalar
-arguments return `INVALID_ARGUMENT`; unsupported result values return the same
-status after language execution. Function arity is checked before execution.
+coercion. Heap values marshal only as uniform scalar arrays (Slice records,
+imported as VM-local heap arrays); strings, buffers, handles, enums,
+sequences, and other non-scalar arguments return `INVALID_ARGUMENT`;
+unsupported result values return the same status after language execution.
+Function arity is checked before execution.
 The VM's dynamic runtime semantics determine whether the accepted values are
 valid for the function body. Interpreter output is currently discarded by the
 reference dispatcher; it is not returned in the ABI response.

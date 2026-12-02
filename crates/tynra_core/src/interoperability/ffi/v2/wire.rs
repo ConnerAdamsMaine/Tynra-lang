@@ -111,6 +111,18 @@ impl<'a> ValueRef<'a> {
         }
     }
 
+    /// Slice records carry the fixed-width element tag in the auxiliary field
+    /// and a `u64` element count followed by packed elements in the payload.
+    /// `validate_value` has already rejected element tags above `u16::MAX`.
+    pub fn as_slice(self) -> Result<(u16, &'a [u8]), TynraStatus> {
+        if self.tag == VALUE_SLICE {
+            let element_tag = u16::try_from(self.auxiliary).map_err(|_| TYNRA_STATUS_INVALID_FRAME)?;
+            Ok((element_tag, self.payload))
+        } else {
+            Err(TYNRA_STATUS_INVALID_FRAME)
+        }
+    }
+
     pub(crate) fn tag(self) -> u16 {
         self.tag
     }

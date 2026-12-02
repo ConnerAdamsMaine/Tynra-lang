@@ -4,7 +4,7 @@
 | --- | --- | --- |
 | Rust core | Existing compiler/VM implemented | Compile and verify source, binary artifacts, persistent function invocation |
 | Experimental Rust scalar engine | Partial | Checked-i64 functions only; explicit backend preparation and fuel |
-| C v2 ABI | Partial, existing tests pass | Versioned wire protocol and runtime/program/VM handles; scalar invocation only |
+| C v2 ABI | Partial, existing tests pass | Versioned wire protocol and runtime/program/VM handles; scalar and uniform-scalar-array invocation |
 | Python ctypes | Compiler-artifact integration tested | 10 tests, including real DLL add(19,23)=42 and lifecycle; format-1 default preserved |
 | Node wire codec | Compiler-artifact codec tested | 15 tests; format 2 supported; no native Node FFI execution SDK installed |
 | Optional Python LLVM validation | Tested tooling, not an SDK dependency | LLVM 20.1.8 verifies/compiles/loads objects from the Rust emitter; 4 tests passed |
@@ -17,9 +17,12 @@ invocation protocol versions are separate contracts; selecting compiler
 artifact format 2 does not change the wire protocol version.
 
 VM values currently support null, unit, bool, integer, f32 and f64 scalar wire
-records on wire protocol 2.1. Heap, aggregate and opaque language-handle
-marshalling remain incomplete. The scalar native profile uses only i64 and is
-not automatically installed behind the C ABI's existing JIT-permission flag.
+records on wire protocol 2.1, plus VM heap arrays of one uniform scalar
+element type, which marshal as the existing Slice record (tag 16) in both
+invocation directions; empty arrays use the canonical U8 element tag. Other
+heap, aggregate and opaque language-handle marshalling remains incomplete.
+The scalar native profile uses only i64 and
+is not automatically installed behind the C ABI's existing JIT-permission flag.
 
 The integration example generates a genuine compiler `TYNRA\0\0\0` version-6
 artifact (230 bytes), then verifies it through the untrusted decoder.

@@ -1,5 +1,4 @@
 use super::status::{
-    TYNRA_STATUS_INTERNAL,
     TYNRA_STATUS_INVALID_ARGUMENT,
     TYNRA_STATUS_INVALID_FRAME,
     TYNRA_STATUS_OUT_OF_MEMORY,
@@ -9,12 +8,14 @@ use super::wire::{
     VALUE_BOOL,
     VALUE_F32,
     VALUE_F64,
+    VALUE_HANDLE,
     VALUE_HEADER_BYTES,
     VALUE_I8,
     VALUE_I16,
     VALUE_I32,
     VALUE_I64,
     VALUE_NULL,
+    VALUE_SLICE,
     VALUE_U8,
     VALUE_U16,
     VALUE_U32,
@@ -25,7 +26,20 @@ use super::wire::{
 };
 use crate::{RuntimeValue, TypeKind};
 
-pub(super) fn decode_arguments(bytes: &[u8], argument_count: u64) -> Result<Vec<RuntimeValue>, TynraStatus> {
+/// Element tag recorded for empty marshalled arrays. The runtime carries no
+/// element type for an empty array, but the wire slice format requires a
+/// fixed-width element tag; U8 is the canonical choice so equivalent VM
+/// results produce identical bytes.
+pub(super) const EMPTY_SLICE_ELEMENT_TAG: u16 = VALUE_U8;
+
+/// `import_array` materializes a decoded slice as a VM-local heap array. It
+/// must be called with the owning VM because heap references never cross the
+/// boundary as values (see docs/abi/v2-binary-spec.md section 6).
+pub(super) fn decode_arguments(
+    bytes: &[u8],
+    argument_count: u64,
+    mut import_array: impl FnMut(Vec<RuntimeValue>) -> Result<RuntimeValue, TynraStatus>,
+) -> Result<Vec<RuntimeValue>, TynraStatus> {
     let expected_count = usize::try_from(argument_count).map_err(|_| TYNRA_STATUS_INVALID_FRAME)?;
     let mut values = Vec::new();
     values
@@ -33,7 +47,7 @@ pub(super) fn decode_arguments(bytes: &[u8], argument_count: u64) -> Result<Vec<
         .map_err(|_| TYNRA_STATUS_OUT_OF_MEMORY)?;
     let mut cursor = ValueCursor::new(bytes);
     while let Some(value) = cursor.next_value()? {
-        values.push(decode_scalar(value)?);
+        values.push(decode_value(value, &mut import_array)?);
     }
     if values.len() != expected_count {
         return Err(TYNRA_STATUS_INVALID_FRAME);
@@ -42,36 +56,67 @@ pub(super) fn decode_arguments(bytes: &[u8], argument_count: u64) -> Result<Vec<
 }
 
 pub(super) fn encode_result(value: &RuntimeValue) -> Result<Vec<u8>, TynraStatus> {
-    let (tag, payload) = match value {
-        RuntimeValue::Null => (VALUE_NULL, [0; 8]),
-        RuntimeValue::Unit => (VALUE_UNIT, [0; 8]),
-        RuntimeValue::Bool(value) => (VALUE_BOOL, [u8::from(*value), 0, 0, 0, 0, 0, 0, 0]),
-        RuntimeValue::I8(value) => (VALUE_I8, widen(value.to_le_bytes())),
-        RuntimeValue::I16(value) => (VALUE_I16, widen(value.to_le_bytes())),
-        RuntimeValue::I32(value) => (VALUE_I32, widen(value.to_le_bytes())),
-        RuntimeValue::I64(value) => (VALUE_I64, value.to_le_bytes()),
-        RuntimeValue::U8(value) => (VALUE_U8, widen(value.to_le_bytes())),
-        RuntimeValue::U16(value) => (VALUE_U16, widen(value.to_le_bytes())),
-        RuntimeValue::U32(value) => (VALUE_U32, widen(value.to_le_bytes())),
-        RuntimeValue::U64(value) => (VALUE_U64, value.to_le_bytes()),
+    let (tag, payload, payload_length) = scalar_record(value).ok_or(TYNRA_STATUS_INVALID_ARGUMENT)?;
+    encode_record(tag, 0, &payload[..payload_length])
+}
+
+/// Encodes a uniform scalar array as one canonical Slice record (tag 16).
+/// The spec's slice carries a single fixed-width element tag, so arrays with
+/// mixed scalar types or any non-scalar element are rejected explicitly.
+pub(super) fn encode_slice_result(elements: &[RuntimeValue]) -> Result<Vec<u8>, TynraStatus> {
+    let first_tag = match elements.first() {
+        Some(element) => scalar_record(element).ok_or(TYNRA_STATUS_INVALID_ARGUMENT)?.0,
+        None => EMPTY_SLICE_ELEMENT_TAG,
+    };
+    let element_width = slice_element_width(first_tag).ok_or(TYNRA_STATUS_INVALID_ARGUMENT)?;
+    let element_count = elements.len();
+    let data_length = element_count
+        .checked_mul(element_width)
+        .ok_or(TYNRA_STATUS_INVALID_FRAME)?;
+    let mut payload = Vec::new();
+    payload
+        .try_reserve_exact(8 + data_length)
+        .map_err(|_| TYNRA_STATUS_OUT_OF_MEMORY)?;
+    payload.extend_from_slice(&(element_count as u64).to_le_bytes());
+    for element in elements {
+        let (tag, bytes, width) = scalar_record(element).ok_or(TYNRA_STATUS_INVALID_ARGUMENT)?;
+        if tag != first_tag || width != element_width {
+            return Err(TYNRA_STATUS_INVALID_ARGUMENT);
+        }
+        payload.extend_from_slice(&bytes[..width]);
+    }
+    encode_record(VALUE_SLICE, u64::from(first_tag), &payload)
+}
+
+/// The wire tag, zero-padded LE payload, and payload width of one scalar
+/// value, or `None` for values that do not marshal as scalars.
+fn scalar_record(value: &RuntimeValue) -> Option<(u16, [u8; 8], usize)> {
+    Some(match value {
+        RuntimeValue::Null => (VALUE_NULL, [0; 8], 0),
+        RuntimeValue::Unit => (VALUE_UNIT, [0; 8], 0),
+        RuntimeValue::Bool(value) => (VALUE_BOOL, [u8::from(*value), 0, 0, 0, 0, 0, 0, 0], 1),
+        RuntimeValue::I8(value) => (VALUE_I8, widen(value.to_le_bytes()), 1),
+        RuntimeValue::I16(value) => (VALUE_I16, widen(value.to_le_bytes()), 2),
+        RuntimeValue::I32(value) => (VALUE_I32, widen(value.to_le_bytes()), 4),
+        RuntimeValue::I64(value) => (VALUE_I64, value.to_le_bytes(), 8),
+        RuntimeValue::U8(value) => (VALUE_U8, widen(value.to_le_bytes()), 1),
+        RuntimeValue::U16(value) => (VALUE_U16, widen(value.to_le_bytes()), 2),
+        RuntimeValue::U32(value) => (VALUE_U32, widen(value.to_le_bytes()), 4),
+        RuntimeValue::U64(value) => (VALUE_U64, value.to_le_bytes(), 8),
         RuntimeValue::Float {
             kind: TypeKind::Fp32,
             bits,
-        } => (VALUE_F32, widen((*bits as f32).to_bits().to_le_bytes())),
+        } => (VALUE_F32, widen((*bits as f32).to_bits().to_le_bytes()), 4),
         RuntimeValue::Float {
             kind: TypeKind::Fp64,
             bits,
-        } => (VALUE_F64, bits.to_bits().to_le_bytes()),
-        _ => return Err(TYNRA_STATUS_INVALID_ARGUMENT),
-    };
-    let payload_length = match tag {
-        VALUE_NULL | VALUE_UNIT => 0,
-        VALUE_BOOL | VALUE_I8 | VALUE_U8 => 1,
-        VALUE_I16 | VALUE_U16 => 2,
-        VALUE_I32 | VALUE_U32 | VALUE_F32 => 4,
-        VALUE_I64 | VALUE_U64 | VALUE_F64 => 8,
-        _ => return Err(TYNRA_STATUS_INTERNAL),
-    };
+        } => (VALUE_F64, bits.to_bits().to_le_bytes(), 8),
+        _ => return None,
+    })
+}
+
+fn encode_record(tag: u16, auxiliary: u64, payload: &[u8]) -> Result<Vec<u8>, TynraStatus> {
+    let payload_length = payload.len();
     let record_length = align_to_8(VALUE_HEADER_BYTES + payload_length).ok_or(TYNRA_STATUS_INVALID_FRAME)?;
     let mut output = Vec::new();
     output
@@ -80,8 +125,94 @@ pub(super) fn encode_result(value: &RuntimeValue) -> Result<Vec<u8>, TynraStatus
     output.resize(record_length, 0);
     output[0..2].copy_from_slice(&tag.to_le_bytes());
     output[4..8].copy_from_slice(&(payload_length as u32).to_le_bytes());
-    output[VALUE_HEADER_BYTES..VALUE_HEADER_BYTES + payload_length].copy_from_slice(&payload[..payload_length]);
+    output[8..16].copy_from_slice(&auxiliary.to_le_bytes());
+    output[VALUE_HEADER_BYTES..VALUE_HEADER_BYTES + payload_length].copy_from_slice(payload);
     Ok(output)
+}
+
+fn decode_value(
+    value: ValueRef<'_>,
+    import_array: &mut impl FnMut(Vec<RuntimeValue>) -> Result<RuntimeValue, TynraStatus>,
+) -> Result<RuntimeValue, TynraStatus> {
+    if value.tag() == VALUE_SLICE {
+        let (element_tag, payload) = value.as_slice()?;
+        let elements = decode_slice_elements(element_tag, payload)?;
+        return import_array(elements);
+    }
+    decode_scalar(value)
+}
+
+/// Builds one host-side snapshot of a validated slice record. Handle elements
+/// stay rejected here: they are VM-local references, not marshalled values.
+fn decode_slice_elements(element_tag: u16, payload: &[u8]) -> Result<Vec<RuntimeValue>, TynraStatus> {
+    let width = slice_element_width(element_tag).ok_or(TYNRA_STATUS_INVALID_ARGUMENT)?;
+    if payload.len() < 8 {
+        return Err(TYNRA_STATUS_INVALID_FRAME);
+    }
+    let count = usize::try_from(read_u64(payload, 0)).map_err(|_| TYNRA_STATUS_INVALID_FRAME)?;
+    if count.checked_mul(width) != Some(payload.len() - 8) {
+        return Err(TYNRA_STATUS_INVALID_FRAME);
+    }
+    let mut elements = Vec::new();
+    elements
+        .try_reserve_exact(count)
+        .map_err(|_| TYNRA_STATUS_OUT_OF_MEMORY)?;
+    for index in 0..count {
+        let start = 8 + index * width;
+        elements.push(slice_element(element_tag, &payload[start..start + width])?);
+    }
+    Ok(elements)
+}
+
+fn slice_element_width(tag: u16) -> Option<usize> {
+    match tag {
+        VALUE_BOOL | VALUE_U8 | VALUE_I8 => Some(1),
+        VALUE_U16 | VALUE_I16 => Some(2),
+        VALUE_U32 | VALUE_I32 | VALUE_F32 => Some(4),
+        VALUE_U64 | VALUE_I64 | VALUE_F64 | VALUE_HANDLE => Some(8),
+        _ => None,
+    }
+}
+
+fn slice_element(tag: u16, bytes: &[u8]) -> Result<RuntimeValue, TynraStatus> {
+    Ok(match tag {
+        VALUE_BOOL => RuntimeValue::Bool(bytes[0] != 0),
+        VALUE_I8 => RuntimeValue::I8(i8::from_le_bytes(read_array(bytes)?)),
+        VALUE_I16 => RuntimeValue::I16(i16::from_le_bytes(read_array(bytes)?)),
+        VALUE_I32 => RuntimeValue::I32(i32::from_le_bytes(read_array(bytes)?)),
+        VALUE_I64 => RuntimeValue::I64(i64::from_le_bytes(read_array(bytes)?)),
+        VALUE_U8 => RuntimeValue::U8(u8::from_le_bytes(read_array(bytes)?)),
+        VALUE_U16 => RuntimeValue::U16(u16::from_le_bytes(read_array(bytes)?)),
+        VALUE_U32 => RuntimeValue::U32(u32::from_le_bytes(read_array(bytes)?)),
+        VALUE_U64 => RuntimeValue::U64(u64::from_le_bytes(read_array(bytes)?)),
+        VALUE_F32 => {
+            RuntimeValue::Float {
+                kind: TypeKind::Fp32,
+                bits: f64::from(f32::from_bits(u32::from_le_bytes(read_array(bytes)?))),
+            }
+        }
+        VALUE_F64 => {
+            RuntimeValue::Float {
+                kind: TypeKind::Fp64,
+                bits: f64::from_bits(u64::from_le_bytes(read_array(bytes)?)),
+            }
+        }
+        VALUE_HANDLE => return Err(TYNRA_STATUS_INVALID_ARGUMENT),
+        _ => return Err(TYNRA_STATUS_INVALID_FRAME),
+    })
+}
+
+fn read_u64(bytes: &[u8], offset: usize) -> u64 {
+    u64::from_le_bytes([
+        bytes[offset],
+        bytes[offset + 1],
+        bytes[offset + 2],
+        bytes[offset + 3],
+        bytes[offset + 4],
+        bytes[offset + 5],
+        bytes[offset + 6],
+        bytes[offset + 7],
+    ])
 }
 
 fn decode_scalar(value: ValueRef<'_>) -> Result<RuntimeValue, TynraStatus> {
