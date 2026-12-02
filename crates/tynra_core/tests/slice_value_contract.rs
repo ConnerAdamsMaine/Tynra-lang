@@ -14,6 +14,7 @@ const VALUE_BOOL_TAG: u16 = 1;
 const VALUE_F64_TAG: u16 = 11;
 const VALUE_U8_TAG: u16 = 2;
 const VALUE_HANDLE_TAG: u16 = 14;
+const VALUE_F32_TAG: u16 = 10;
 const VALUE_I64_TAG: u16 = 9;
 
 #[test]
@@ -232,6 +233,62 @@ fn handle_elements_and_non_scalar_arrays_report_invalid_argument() {
     assert_eq!(tynra_v2_runtime_destroy(runtime), TYNRA_STATUS_OK);
 }
 
+#[test]
+fn fp32_arrays_round_trip_with_exact_element_bits() {
+    let runtime = create_runtime();
+    let program =
+        load_program(runtime, "fn make() { return [fp32(1.5), fp32(2.5)] } fn widen(items) { return items[0] }");
+    let vm = create_vm(runtime, program);
+
+    // Result direction: one F32-tagged slice record with packed 4-byte f32
+    // elements. The emitted bits are the exact f32 encodings, so the encode
+    // side's f64 -> f32 narrowing loses no precision for f32-representable
+    // values, and the record is byte-deterministic.
+    let (status, written, response) =
+        call(runtime, OPCODE_VM_INVOKE, &vm_invoke_payload(vm, 0, 1000, 256, 0, &[]), 32 + 256);
+    assert_eq!(status, TYNRA_STATUS_OK);
+    assert_eq!(read_u32(&response, 16), TYNRA_STATUS_OK);
+    let record = HEADER_BYTES;
+    assert_eq!(read_u16(&response, record), VALUE_SLICE);
+    assert_eq!(read_u64(&response, record + 8), u64::from(VALUE_F32_TAG));
+    assert_eq!(read_u64(&response, record + 16), 2);
+    let first = f32::from_bits(read_u32(&response, record + VALUE_HEADER_BYTES + 8));
+    let second = f32::from_bits(read_u32(&response, record + VALUE_HEADER_BYTES + 12));
+    assert_eq!(first, 1.5f32);
+    assert_eq!(second, 2.5f32);
+    // 16-byte record header + 8-byte count + 2 * 4 bytes = 32, 8-aligned.
+    assert_eq!(written as usize, record + VALUE_HEADER_BYTES + 8 + 8);
+
+    // Argument direction: an F32 slice decodes into a VM-local heap array and
+    // the selected element returns as one F32 scalar record with its exact
+    // bits, closing the decode roundtrip.
+    let (status, written, response) = call(
+        runtime,
+        OPCODE_VM_INVOKE,
+        &vm_invoke_payload(
+            vm,
+            1,
+            1000,
+            256,
+            1,
+            &[slice_record_with_count(VALUE_F32_TAG, 1, &f32_elements(&[3.25f32]))],
+        ),
+        32 + 256,
+    );
+    assert_eq!(status, TYNRA_STATUS_OK);
+    assert_eq!(read_u32(&response, 16), TYNRA_STATUS_OK);
+    let scalar = HEADER_BYTES;
+    assert_eq!(read_u16(&response, scalar), VALUE_F32_TAG);
+    assert_eq!(read_u32(&response, scalar + 4), 4);
+    assert_eq!(f32::from_bits(read_u32(&response, scalar + VALUE_HEADER_BYTES)), 3.25f32);
+    // 16-byte scalar record with a 4-byte payload pads to 24 bytes.
+    assert_eq!(written as usize, scalar + 24);
+
+    release(runtime, vm);
+    release(runtime, program);
+    assert_eq!(tynra_v2_runtime_destroy(runtime), TYNRA_STATUS_OK);
+}
+
 fn load_program(runtime: TynraRuntimeHandle, source: &str) -> TynraHandle {
     let compiled = tynra::compile_source(source).unwrap();
     let artifact = compiled.to_binary_artifact().unwrap();
@@ -340,6 +397,10 @@ fn i64_elements(values: &[i64]) -> Vec<u8> {
 }
 
 fn f64_elements(values: &[f64]) -> Vec<u8> {
+    values.iter().flat_map(|value| value.to_bits().to_le_bytes()).collect()
+}
+
+fn f32_elements(values: &[f32]) -> Vec<u8> {
     values.iter().flat_map(|value| value.to_bits().to_le_bytes()).collect()
 }
 

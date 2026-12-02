@@ -7,8 +7,9 @@ This document defines the experimental v2 VM opcodes and their request,
 response, ownership, capacity, and side-effect rules. `PROGRAM_LOAD`,
 `VM_CREATE`, `VM_INVOKE`, and `HANDLE_RELEASE` have reference-runtime
 implementations. `VM_INVOKE` currently supports canonical scalar arguments
-and results, unit values, and uniform scalar arrays (marshalled as Slice
-records, including as VM-local heap array arguments); strings, buffers,
+and results, unit values, uniform scalar arrays (marshalled as Slice records,
+including as VM-local heap array arguments), and heap strings (marshalled as
+UTF-8 records, including as VM-local heap string arguments); buffers,
 handles, and other aggregates remain unsupported.
 
 ## Common rules
@@ -119,11 +120,16 @@ explicitly exports the local function name. This ID mapping is specific to
 the artifact's function table.
 
 The current value adapter supports `NULL`, `BOOL`, signed and unsigned integer
-records, and `F32`/`F64` records. It preserves each input tag without numeric
-coercion. Heap values marshal only as uniform scalar arrays (Slice records,
-imported as VM-local heap arrays); strings, buffers, handles, enums,
-sequences, and other non-scalar arguments return `INVALID_ARGUMENT`;
-unsupported result values return the same status after language execution.
+records, `F32`/`F64` records, `UTF-8` records, Slice records, and `UNIT`. It
+preserves each input tag without numeric coercion. Heap values marshal only
+as uniform scalar arrays (Slice records, imported as VM-local heap arrays)
+and as strings (UTF-8 records, imported as VM-local heap strings); buffers,
+handles, enums, sequences, and other non-scalar arguments return
+`INVALID_ARGUMENT`; unsupported result values return the same status after
+language execution. Heap byte buffers are not marshalled in either
+direction: the runtime stores them as mutable, address-backed memory that
+raw pointer stores mutate in place, so a `Bytes` record could only carry an
+unsynchronized snapshot rather than a value.
 Function arity is checked before execution.
 The VM's dynamic runtime semantics determine whether the accepted values are
 valid for the function body. Interpreter output is currently discarded by the
@@ -139,9 +145,9 @@ Request records:
 | 3 | U32 | `max_result_bytes` | 0–16,777,216; includes result records and padding. |
 | 4 | Sequence | `arguments` | Auxiliary count and exactly that many canonical records. |
 
-Success response payload contains zero or one top-level scalar result value
-record. Argument count and supported scalar tags are validated before
-entering the VM. Since v2 does not yet carry static parameter/result type
+Success response payload contains zero or one top-level result value record
+(scalar, Slice, or UTF-8). Argument count and supported tags are validated
+before entering the VM. Since v2 does not yet carry static parameter/result type
 signatures for these exports, runtime type failures are reported as
 `VM_TRAP`.
 

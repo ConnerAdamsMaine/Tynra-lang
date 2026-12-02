@@ -3,19 +3,23 @@
 ## Reference runtime integration status
 
 The v2 dispatcher now implements `VM_INVOKE` for null, boolean, signed and
-unsigned integer, and f32/f64 scalar records. Values retain their wire tags;
+unsigned integer, and f32/f64 scalar records, plus heap strings and uniform
+scalar arrays. Values retain their wire tags;
 there is no numeric coercion. Export IDs are function-table indices in the
 loaded artifact. Unqualified root functions are host-callable, while
 qualified module functions require an explicit module export. Function arity,
 wire shape, handle ownership, fuel, and result capacity are checked at the
 appropriate boundary.
 
-The reference implementation remains partial: strings, buffers, handles,
+The reference implementation remains partial: byte buffers, handles,
 non-uniform aggregates, and nested sequences are not marshalled. Uniform
 scalar arrays marshal as Slice records in both directions (arguments import
-as VM-local heap arrays), and unit values marshal as the minor-1 Unit
-record. Unsupported input/result values return `INVALID_ARGUMENT`; when an
-unsupported result is discovered,
+as VM-local heap arrays), heap strings marshal as UTF-8 records in both
+directions (arguments import as VM-local heap strings), and unit values
+marshal as the minor-1 Unit record. Heap byte buffers are mutable,
+pointer-addressed VM memory that raw pointer stores mutate in place, so no
+`Bytes` record is produced. Unsupported input/result values return
+`INVALID_ARGUMENT`; when an unsupported result is discovered,
 the function has already executed and its language side effects remain.
 Capacity preflight and low-fuel recovery are covered by
 `crates/tynra_core/tests/opcode_contract.rs`. This integration does not make
@@ -58,8 +62,8 @@ existing consuming argument interface rather than retained for reuse.
 
 The production integration subsequently selected the existing canonical tagged
 records for supported scalar values, including floating point and result
-encoding. This experiment did not compare general value marshalling: strings,
-bytes, aggregates, opaque handles, nested ownership and allocation limits
+encoding. This experiment did not compare general value marshalling: heap byte
+buffers, aggregates, opaque handles, nested ownership and allocation limits
 remain outside the production invocation boundary.
 
 ## Measurements

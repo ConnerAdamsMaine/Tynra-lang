@@ -150,8 +150,13 @@ fn vm_invoke_bounds_results_and_reports_unsupported_heap_results() {
     let no_arguments = Vec::new();
     let (status, written, response) = invoke(runtime, vm, 1, 100, 24, &no_arguments, 56);
     assert_eq!(status, TYNRA_STATUS_OK);
-    assert_eq!(written, 48);
-    assert_eq!(read_u32(&response, 16), TYNRA_STATUS_INVALID_ARGUMENT);
+    // Heap text marshals as one UTF-8 record: 16-byte header + 4-byte payload
+    // padded to 24; 56 written bytes total.
+    assert_eq!(written, 56);
+    assert_eq!(read_u32(&response, 16), TYNRA_STATUS_OK);
+    assert_eq!(read_u16(&response, HEADER_BYTES), 13);
+    assert_eq!(read_u32(&response, HEADER_BYTES + 4), 4);
+    assert_eq!(&response[HEADER_BYTES + 16..HEADER_BYTES + 20], b"text");
 
     let (status, written, response) = invoke(runtime, vm, 0, 100, 24, &arguments, 56);
     assert_eq!(status, TYNRA_STATUS_OK);

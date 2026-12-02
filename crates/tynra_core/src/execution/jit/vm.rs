@@ -1226,7 +1226,7 @@ fn worker(n) {
             .iter()
             .position(|function| function.name == "worker")
             .expect("worker function");
-        let mut context = TynraRuntimeContext::new(Vec::new());
+        let context = TynraRuntimeContext::new(Vec::new());
         assert_eq!(context.jit_options, JitOptions::default());
 
         let mut compiled = JitProgram::compile_verified_with_options(&verified, context.jit_options).expect("lowers");

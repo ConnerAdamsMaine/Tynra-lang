@@ -21,10 +21,11 @@ use super::wire::{
     VALUE_U32,
     VALUE_U64,
     VALUE_UNIT,
+    VALUE_UTF8,
     ValueCursor,
     ValueRef,
 };
-use crate::{RuntimeValue, TypeKind};
+use crate::{RuntimeValue, TypeKind, VmHeapValue};
 
 /// Element tag recorded for empty marshalled arrays. The runtime carries no
 /// element type for an empty array, but the wire slice format requires a
@@ -32,13 +33,14 @@ use crate::{RuntimeValue, TypeKind};
 /// results produce identical bytes.
 pub(super) const EMPTY_SLICE_ELEMENT_TAG: u16 = VALUE_U8;
 
-/// `import_array` materializes a decoded slice as a VM-local heap array. It
-/// must be called with the owning VM because heap references never cross the
-/// boundary as values (see docs/abi/v2-binary-spec.md section 6).
+/// `import_heap_value` materializes a decoded slice or string as a VM-local
+/// heap array or heap string. It must be called with the owning VM because
+/// heap references never cross the boundary as values (see
+/// docs/abi/v2-binary-spec.md section 6).
 pub(super) fn decode_arguments(
     bytes: &[u8],
     argument_count: u64,
-    mut import_array: impl FnMut(Vec<RuntimeValue>) -> Result<RuntimeValue, TynraStatus>,
+    mut import_heap_value: impl FnMut(VmHeapValue) -> Result<RuntimeValue, TynraStatus>,
 ) -> Result<Vec<RuntimeValue>, TynraStatus> {
     let expected_count = usize::try_from(argument_count).map_err(|_| TYNRA_STATUS_INVALID_FRAME)?;
     let mut values = Vec::new();
@@ -47,7 +49,7 @@ pub(super) fn decode_arguments(
         .map_err(|_| TYNRA_STATUS_OUT_OF_MEMORY)?;
     let mut cursor = ValueCursor::new(bytes);
     while let Some(value) = cursor.next_value()? {
-        values.push(decode_value(value, &mut import_array)?);
+        values.push(decode_value(value, &mut import_heap_value)?);
     }
     if values.len() != expected_count {
         return Err(TYNRA_STATUS_INVALID_FRAME);
@@ -86,6 +88,13 @@ pub(super) fn encode_slice_result(elements: &[RuntimeValue]) -> Result<Vec<u8>, 
         payload.extend_from_slice(&bytes[..width]);
     }
     encode_record(VALUE_SLICE, u64::from(first_tag), &payload)
+}
+
+/// Encodes heap text as one canonical UTF-8 record (tag 13): shortest-form
+/// valid UTF-8 with no terminator. The empty string is the zero-length
+/// payload form, so identical VM results produce identical bytes.
+pub(super) fn encode_utf8_result(text: &str) -> Result<Vec<u8>, TynraStatus> {
+    encode_record(VALUE_UTF8, 0, text.as_bytes())
 }
 
 /// The wire tag, zero-padded LE payload, and payload width of one scalar
@@ -132,14 +141,31 @@ fn encode_record(tag: u16, auxiliary: u64, payload: &[u8]) -> Result<Vec<u8>, Ty
 
 fn decode_value(
     value: ValueRef<'_>,
-    import_array: &mut impl FnMut(Vec<RuntimeValue>) -> Result<RuntimeValue, TynraStatus>,
+    import_heap_value: &mut impl FnMut(VmHeapValue) -> Result<RuntimeValue, TynraStatus>,
 ) -> Result<RuntimeValue, TynraStatus> {
-    if value.tag() == VALUE_SLICE {
-        let (element_tag, payload) = value.as_slice()?;
-        let elements = decode_slice_elements(element_tag, payload)?;
-        return import_array(elements);
+    match value.tag() {
+        VALUE_SLICE => {
+            let (element_tag, payload) = value.as_slice()?;
+            let elements = decode_slice_elements(element_tag, payload)?;
+            import_heap_value(VmHeapValue::Array(elements))
+        }
+        VALUE_UTF8 => {
+            let text = owned_utf8(value.as_utf8()?)?;
+            import_heap_value(VmHeapValue::String(text))
+        }
+        _ => decode_scalar(value),
     }
-    decode_scalar(value)
+}
+
+/// Copies boundary-validated text into an owned allocation, reporting
+/// capacity exhaustion as a status instead of panicking.
+fn owned_utf8(text: &str) -> Result<String, TynraStatus> {
+    let mut owned = String::new();
+    owned
+        .try_reserve_exact(text.len())
+        .map_err(|_| TYNRA_STATUS_OUT_OF_MEMORY)?;
+    owned.push_str(text);
+    Ok(owned)
 }
 
 /// Builds one host-side snapshot of a validated slice record. Handle elements

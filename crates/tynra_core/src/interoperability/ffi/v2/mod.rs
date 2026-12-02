@@ -285,15 +285,17 @@ pub unsafe extern "C" fn tynra_v2_call(
             }
             Operation::VmInvoke(request) => {
                 let result = handles::with_vm(runtime, request.vm, |session| {
-                    // Slice arguments become VM-local heap arrays, so argument
-                    // materialization needs the session's heap and happens here
-                    // rather than before the session lease is taken.
-                    let arguments = values::decode_arguments(request.arguments, request.argument_count, |elements| {
-                        session
-                            .execution
-                            .import_heap_value(VmHeapValue::Array(elements))
-                            .map_err(|_| TYNRA_STATUS_OUT_OF_MEMORY)
-                    })?;
+                    // Slice and string arguments become VM-local heap arrays
+                    // and heap strings, so argument materialization needs the
+                    // session's heap and happens here rather than before the
+                    // session lease is taken.
+                    let arguments =
+                        values::decode_arguments(request.arguments, request.argument_count, |heap_value| {
+                            session
+                                .execution
+                                .import_heap_value(heap_value)
+                                .map_err(|_| TYNRA_STATUS_OUT_OF_MEMORY)
+                        })?;
                     let Some(export) = session.exported_function(request.export_id) else {
                         return Err(TYNRA_STATUS_INVALID_ARGUMENT);
                     };
@@ -388,8 +390,11 @@ fn checked_length(length: u64) -> Result<usize, TynraStatus> {
 }
 
 /// Encodes one VM_INVOKE result. Heap values are copied out of the owning VM:
-/// uniform scalar arrays marshal as Slice records, while strings, buffers and
-/// other aggregates stay unmarshalled and report `INVALID_ARGUMENT`.
+/// uniform scalar arrays marshal as Slice records and heap strings as UTF-8
+/// records. Heap byte buffers stay unmarshalled (`INVALID_ARGUMENT`): a
+/// buffer is mutable, address-backed VM memory that raw pointer stores mutate
+/// in place, so a `Bytes` record could only carry an unsynchronized snapshot
+/// rather than a value (see docs/abi/v2-opcodes.md, `VM_INVOKE`).
 fn encode_invocation_result(session: &mut session::VmSession, value: &RuntimeValue) -> Result<Vec<u8>, TynraStatus> {
     match value {
         RuntimeValue::Heap(_) => {
@@ -399,7 +404,8 @@ fn encode_invocation_result(session: &mut session::VmSession, value: &RuntimeVal
                 .map_err(|_| TYNRA_STATUS_INVALID_ARGUMENT)?;
             match heap_value {
                 VmHeapValue::Array(elements) => values::encode_slice_result(&elements),
-                VmHeapValue::String(_) | VmHeapValue::Bytes(_) => Err(TYNRA_STATUS_INVALID_ARGUMENT),
+                VmHeapValue::String(text) => values::encode_utf8_result(&text),
+                VmHeapValue::Bytes(_) => Err(TYNRA_STATUS_INVALID_ARGUMENT),
             }
         }
         _ => values::encode_result(value),
