@@ -2,8 +2,9 @@
 
 export const SCHEMA_MAJOR = 2;
 // Highest schema minor this codec decodes; the library rejects senders above
-// its own minor, so responses carry minor <= this value.
-export const SCHEMA_MINOR_SUPPORTED = 1;
+// its own minor, so responses carry minor <= this value. Minor 2 makes the
+// VM_INVOKE success payload one Sequence stdout envelope.
+export const SCHEMA_MINOR_SUPPORTED = 2;
 export const HEADER_BYTES = 32;
 export const VALUE_HEADER_BYTES = 16;
 export const MAX_FRAME_BYTES = 64 * 1024 * 1024;
@@ -314,4 +315,66 @@ export function parseHandleResponse(frame) {
     throw new TypeError("response payload is not a canonical Handle value");
   }
   return handle;
+}
+
+/**
+ * Decode a successful minor-2 VM_INVOKE Sequence stdout envelope.
+ *
+ * Returns a frozen `{ result, stdout }`: `result` is the canonical encoded
+ * value record of the invocation result (undefined when the envelope carries
+ * no result record), and `stdout` is the invoked function's captured stdout
+ * as text. Error responses are rejected.
+ */
+export function parseVmInvokeResponse(frame) {
+  const bytes = bytesOf(frame);
+  const parsed = parseFrame(bytes);
+  if (parsed.flags !== FLAG_RESPONSE || parsed.status !== 0) {
+    throw new TypeError("response is not a successful VM_INVOKE response");
+  }
+  const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+  const start = HEADER_BYTES;
+  if (
+    view.getUint16(start, true) !== VALUE_SEQUENCE ||
+    view.getUint16(start + 2, true) !== 0
+  ) {
+    throw new TypeError("VM_INVOKE success payload is not a Sequence envelope");
+  }
+  const innerLength = view.getUint32(start + 4, true);
+  const count = view.getBigUint64(start + 8, true);
+  const innerStart = start + VALUE_HEADER_BYTES;
+  const innerEnd = innerStart + innerLength;
+  const paddedEnd = Math.ceil(innerEnd / 8) * 8;
+  if (paddedEnd !== bytes.byteLength) {
+    throw new TypeError("trailing data after the VM_INVOKE stdout envelope");
+  }
+  for (let offset = innerEnd; offset < paddedEnd; offset += 1) {
+    if (bytes[offset] !== 0) {
+      throw new TypeError("VM_INVOKE envelope padding must be zero");
+    }
+  }
+  const records = [];
+  let offset = innerStart;
+  while (offset < innerEnd) {
+    if (innerEnd - offset < VALUE_HEADER_BYTES) {
+      throw new TypeError("sequence record is shorter than its fixed header");
+    }
+    const length = view.getUint32(offset + 4, true);
+    const end = offset + VALUE_HEADER_BYTES + length;
+    const padded = Math.ceil(end / 8) * 8;
+    if (padded > innerEnd) {
+      throw new TypeError("sequence record payload overruns the sequence");
+    }
+    for (let padding = end; padding < padded; padding += 1) {
+      if (bytes[padding] !== 0) {
+        throw new TypeError("sequence record padding must be zero");
+      }
+    }
+    records.push(bytes.slice(offset, padded));
+    offset = padded;
+  }
+  if ((count !== 1n && count !== 2n) || records.length !== Number(count)) {
+    throw new TypeError("VM_INVOKE stdout envelope record count is not canonical");
+  }
+  const result = count === 2n ? records[0] : undefined;
+  return Object.freeze({ result, stdout: parseUtf8Value(records[records.length - 1]) });
 }

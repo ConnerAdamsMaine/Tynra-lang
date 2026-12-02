@@ -151,6 +151,16 @@ Schema minor 1 adds the Unit record (tag 18), the wire image of the language's
 `unit` value; it is distinct from Null (tag 0), which models explicit absence.
 A decoder that does not implement minor 1 rejects it as an unknown tag.
 
+Schema minor 2 gives `VM_INVOKE` a canonical success envelope: its response
+payload is exactly one Sequence record (tag 17) whose auxiliary field is the
+record count — zero or one invocation result record followed by one UTF-8
+record of the invoked function's stdout. Nothing printed is the zero-length
+UTF-8 payload form. The encoded envelope is the response payload measured
+against the opcode's result-size budget ([v2-opcodes.md](v2-opcodes.md),
+`VM_INVOKE`); stdout printed before a trap is not returned. A decoder that
+does not implement minor 2 still sees an ordinary Sequence record; bindings
+read the envelope with an opcode-specific success reader.
+
 ### Binding requirements
 
 - C and C++ use the fixed-width declarations in `tynra_v2.h`; C++ callers

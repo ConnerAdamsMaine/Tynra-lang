@@ -20,6 +20,10 @@ import {
   parseFrame,
   parseHandleResponse,
   parseUtf8Value,
+  parseVmInvokeResponse,
+  VALUE_HEADER_BYTES,
+  sequenceValue,
+  u64Value,
   valueRecord,
   utf8Value,
 } from "./tynra_v2_wire.mjs";
@@ -173,4 +177,71 @@ test("VM_INVOKE builder rejects invalid limits and arguments", () => {
     /maxResultBytes/,
   );
   assert.throws(() => makeVmInvokeRequest(1n, 0, 1, 24, {}), /array/);
+});
+
+/** Builds one successful minor-2 VM_INVOKE response around the given records. */
+function vmInvokeResponse(records) {
+  const encoded = new Uint8Array(makeRequest(OPCODE_VM_INVOKE, sequenceValue(records)));
+  new DataView(encoded.buffer).setUint32(12, FLAG_RESPONSE, true);
+  return encoded;
+}
+
+test("VM_INVOKE success reader decodes the Sequence stdout envelope", () => {
+  const result = valueRecord(9, Uint8Array.of(7, 0, 0, 0, 0, 0, 0, 0));
+  const encoded = vmInvokeResponse([result, utf8Value("hello\n")]);
+  const { result: decoded, stdout } = parseVmInvokeResponse(encoded);
+  assert.deepEqual(Buffer.from(decoded), Buffer.from(result));
+  assert.equal(stdout, "hello\n");
+
+  // A silent invocation is the canonical zero-length stdout record with no
+  // result record absent.
+  const silent = vmInvokeResponse([valueRecord(9, new Uint8Array(8)), utf8Value("")]);
+  assert.equal(parseVmInvokeResponse(silent).stdout, "");
+  const stdoutOnly = vmInvokeResponse([utf8Value("only\n")]);
+  const envelope = parseVmInvokeResponse(stdoutOnly);
+  assert.equal(envelope.result, undefined);
+  assert.equal(envelope.stdout, "only\n");
+});
+
+test("VM_INVOKE success reader rejects mistagged and malformed envelopes", () => {
+  const result = valueRecord(9, Uint8Array.of(7, 0, 0, 0, 0, 0, 0, 0));
+  const encoded = vmInvokeResponse([result, utf8Value("hi")]);
+
+  // Outer record is not a Sequence.
+  const mistagged = new Uint8Array(encoded);
+  mistagged[HEADER_BYTES] = VALUE_UTF8;
+  assert.throws(() => parseVmInvokeResponse(mistagged), /Sequence/);
+
+  // Data trails the envelope: the sequence payload no longer ends the frame.
+  const trailing = new Uint8Array(encoded.byteLength + 8);
+  trailing.set(encoded);
+  const trailingView = new DataView(trailing.buffer);
+  trailingView.setUint32(20, encoded.byteLength - HEADER_BYTES + 8, true);
+  assert.throws(() => parseVmInvokeResponse(trailing), /trailing/);
+
+  // Declared count disagrees with the records present.
+  const wrongCount = new Uint8Array(encoded);
+  new DataView(wrongCount.buffer).setBigUint64(HEADER_BYTES + 8, 3n, true);
+  assert.throws(() => parseVmInvokeResponse(wrongCount), /count/);
+
+  // The stdout record carries invalid UTF-8.
+  const invalidText = vmInvokeResponse([
+    result,
+    (() => {
+      const record = new Uint8Array(utf8Value("hi"));
+      record[VALUE_HEADER_BYTES] = 0xff;
+      return record;
+    })(),
+  ]);
+  assert.throws(() => parseVmInvokeResponse(invalidText), /UTF-8/);
+
+  // Nonzero padding inside the stdout record.
+  const badPadding = new Uint8Array(vmInvokeResponse([result, utf8Value("hi")]));
+  badPadding[badPadding.length - 1] = 1;
+  assert.throws(() => parseVmInvokeResponse(badPadding), /padding/);
+
+  // Error responses are not successful envelopes.
+  const failed = new Uint8Array(encoded);
+  new DataView(failed.buffer).setUint32(16, 9, true);
+  assert.throws(() => parseVmInvokeResponse(failed), /successful/);
 });

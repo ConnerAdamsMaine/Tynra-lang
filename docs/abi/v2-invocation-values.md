@@ -16,7 +16,11 @@ non-uniform aggregates, and nested sequences are not marshalled. Uniform
 scalar arrays marshal as Slice records in both directions (arguments import
 as VM-local heap arrays), heap strings marshal as UTF-8 records in both
 directions (arguments import as VM-local heap strings), and unit values
-marshal as the minor-1 Unit record. Heap byte buffers are mutable,
+marshal as the minor-1 Unit record. Since schema minor 2 the dispatcher also
+returns the interpreter's stdout: a successful `VM_INVOKE` payload is one
+Sequence record carrying the result record (if any) and one UTF-8 record of
+the captured stdout, sharing the declared result-size budget. Heap byte
+buffers are mutable,
 pointer-addressed VM memory that raw pointer stores mutate in place, so no
 `Bytes` record is produced. Unsupported input/result values return
 `INVALID_ARGUMENT`; when an unsupported result is discovered,

@@ -63,13 +63,18 @@ fn vm_invoke_executes_a_compiler_produced_function_and_returns_canonical_i64() {
     let runtime = create_runtime();
     let (program, vm) = create_vm(runtime, "fn difference(a, b) { return a - b }");
     let arguments = vec![i64_value(50), i64_value(8)];
-    let (status, written, response) = invoke(runtime, vm, 0, 100, 24, &arguments, 56);
+    let (status, written, response) = invoke(runtime, vm, 0, 100, 56, &arguments, 88);
 
     assert_eq!(status, TYNRA_STATUS_OK);
-    assert_eq!(written, 56);
+    // The minor-2 envelope: Sequence record (16) + I64 result (24) + empty
+    // UTF-8 stdout (16) = 56 payload bytes; 32-byte frame makes 88. With no
+    // result record it would be one record fewer (count 1).
+    assert_eq!(written, 88);
     assert_eq!(read_u32(&response, 16), TYNRA_STATUS_OK);
-    assert_eq!(read_u16(&response, 32), 9);
-    assert_eq!(read_i64(&response, 48), 42);
+    assert_eq!(read_u16(&response, 32), 17);
+    assert_eq!(read_u64(&response, 40), 2);
+    assert_eq!(read_u16(&response, 48), 9);
+    assert_eq!(read_i64(&response, 64), 42);
     release_handle(runtime, vm);
     release_handle(runtime, program);
     assert_eq!(tynra_v2_runtime_destroy(runtime), TYNRA_STATUS_OK);
@@ -95,10 +100,10 @@ fn vm_invoke_rejects_unknown_exports_and_invalid_arguments() {
     assert_eq!(status, TYNRA_STATUS_OK);
     assert_eq!(read_u32(&response, 16), TYNRA_STATUS_INVALID_ARGUMENT);
 
-    let (status, written, response) = invoke(runtime, vm, 0, 100, 24, &arguments, 56);
+    let (status, written, response) = invoke(runtime, vm, 0, 100, 56, &arguments, 88);
     assert_eq!(status, TYNRA_STATUS_OK);
-    assert_eq!(written, 56);
-    assert_eq!(read_i64(&response, 48), 42);
+    assert_eq!(written, 88);
+    assert_eq!(read_i64(&response, 64), 42);
     release_handle(runtime, vm);
     release_handle(runtime, program);
     assert_eq!(tynra_v2_runtime_destroy(runtime), TYNRA_STATUS_OK);
@@ -124,11 +129,16 @@ fn vm_invoke_round_trips_supported_scalar_value_records_without_coercion() {
     ];
 
     for value in values {
-        let (status, written, response) = invoke(runtime, vm, 0, 100, 24, std::slice::from_ref(&value), 56);
+        let (status, written, response) = invoke(runtime, vm, 0, 100, 56, std::slice::from_ref(&value), 88);
         assert_eq!(status, TYNRA_STATUS_OK);
         assert_eq!(read_u32(&response, 16), TYNRA_STATUS_OK);
-        assert_eq!(written as usize, HEADER_BYTES + value.len());
-        assert_eq!(&response[HEADER_BYTES..written as usize], value);
+        // The envelope wraps the scalar record: Sequence header plus the
+        // canonical empty stdout record surround it unchanged.
+        assert_eq!(written as usize, HEADER_BYTES + 2 * VALUE_HEADER_BYTES + value.len());
+        assert_eq!(
+            &response[HEADER_BYTES + VALUE_HEADER_BYTES..HEADER_BYTES + VALUE_HEADER_BYTES + value.len()],
+            value
+        );
     }
 
     release_handle(runtime, vm);
@@ -148,20 +158,23 @@ fn vm_invoke_bounds_results_and_reports_unsupported_heap_results() {
     assert_eq!(read_u32(&response, 16), TYNRA_STATUS_VM_TRAP);
 
     let no_arguments = Vec::new();
-    let (status, written, response) = invoke(runtime, vm, 1, 100, 24, &no_arguments, 56);
+    let (status, written, response) = invoke(runtime, vm, 1, 100, 56, &no_arguments, 88);
     assert_eq!(status, TYNRA_STATUS_OK);
-    // Heap text marshals as one UTF-8 record: 16-byte header + 4-byte payload
-    // padded to 24; 56 written bytes total.
-    assert_eq!(written, 56);
+    // Heap text marshals as one UTF-8 record (16-byte header + 4-byte payload
+    // padded to 24) inside the envelope: Sequence header (16) + UTF-8 result
+    // (24) + empty stdout (16) = 56 payload bytes; 88 written total.
+    assert_eq!(written, 88);
     assert_eq!(read_u32(&response, 16), TYNRA_STATUS_OK);
-    assert_eq!(read_u16(&response, HEADER_BYTES), 13);
-    assert_eq!(read_u32(&response, HEADER_BYTES + 4), 4);
-    assert_eq!(&response[HEADER_BYTES + 16..HEADER_BYTES + 20], b"text");
+    assert_eq!(read_u16(&response, HEADER_BYTES), 17);
+    let text_record = HEADER_BYTES + VALUE_HEADER_BYTES;
+    assert_eq!(read_u16(&response, text_record), 13);
+    assert_eq!(read_u32(&response, text_record + 4), 4);
+    assert_eq!(&response[text_record + VALUE_HEADER_BYTES..text_record + VALUE_HEADER_BYTES + 4], b"text");
 
-    let (status, written, response) = invoke(runtime, vm, 0, 100, 24, &arguments, 56);
+    let (status, written, response) = invoke(runtime, vm, 0, 100, 56, &arguments, 88);
     assert_eq!(status, TYNRA_STATUS_OK);
-    assert_eq!(written, 56);
-    assert_eq!(read_i64(&response, 48), 42);
+    assert_eq!(written, 88);
+    assert_eq!(read_i64(&response, 64), 42);
     release_handle(runtime, vm);
     release_handle(runtime, program);
     assert_eq!(tynra_v2_runtime_destroy(runtime), TYNRA_STATUS_OK);
@@ -201,10 +214,10 @@ fn vm_invoke_preflights_response_capacity_before_execution() {
     assert_eq!(status, TYNRA_STATUS_BUFFER_TOO_SMALL);
     assert_eq!(written, 56);
 
-    let (status, written, response) = invoke(runtime, vm, 0, 100, 24, &arguments, 56);
+    let (status, written, response) = invoke(runtime, vm, 0, 100, 56, &arguments, 88);
     assert_eq!(status, TYNRA_STATUS_OK);
-    assert_eq!(written, 56);
-    assert_eq!(read_i64(&response, 48), 42);
+    assert_eq!(written, 88);
+    assert_eq!(read_i64(&response, 64), 42);
     release_handle(runtime, vm);
     release_handle(runtime, program);
     assert_eq!(tynra_v2_runtime_destroy(runtime), TYNRA_STATUS_OK);
@@ -219,10 +232,10 @@ fn vm_invoke_fuel_trap_does_not_poison_the_persistent_vm() {
     assert_eq!(status, TYNRA_STATUS_OK);
     assert_eq!(read_u32(&response, 16), TYNRA_STATUS_VM_TRAP);
 
-    let (status, _, response) = invoke(runtime, vm, 0, 100, 24, &arguments, 56);
+    let (status, _, response) = invoke(runtime, vm, 0, 100, 56, &arguments, 88);
     assert_eq!(status, TYNRA_STATUS_OK);
     assert_eq!(read_u32(&response, 16), TYNRA_STATUS_OK);
-    assert_eq!(read_i64(&response, 48), 42);
+    assert_eq!(read_i64(&response, 64), 42);
     release_handle(runtime, vm);
     release_handle(runtime, program);
     assert_eq!(tynra_v2_runtime_destroy(runtime), TYNRA_STATUS_OK);

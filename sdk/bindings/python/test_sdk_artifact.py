@@ -75,17 +75,41 @@ class CompilerArtifactIntegrationTests(unittest.TestCase):
                 runtime.call(request, 55),
                 (sdk.STATUS_BUFFER_TOO_SMALL, 56, b""),
             )
-            response = self.checked_call(runtime, request, 56)
+            # Schema minor 2: the success payload is one Sequence envelope
+            # (result record + UTF-8 stdout record). An envelope needs at least
+            # 48 payload bytes, so the 24-byte bound above now takes the
+            # bounded VM_TRAP arm instead of returning a raw scalar record.
+            status, written, response = runtime.call(request, 56)
+            self.assertEqual(status, sdk.STATUS_OK)
+            self.assertEqual(struct.unpack_from("<I", response, 16)[0], sdk.STATUS_VM_TRAP)
+            payload = b"".join((
+                sdk.handle_value(vm),
+                sdk.u32_value(0),
+                sdk.u64_value(1000),
+                sdk.u32_value(64),
+                sdk.value_record(17, arguments, auxiliary=2),
+            ))
+            request = sdk.make_request(0x1002, payload, 104)
+            response = self.checked_call(runtime, request, 96)
             self.assertEqual(
                 response[32:],
-                bytes.fromhex("0900 0000 08000000 0000000000000000 2a00000000000000"),
+                bytes.fromhex(
+                    "11000000 28000000 0200000000000000"
+                    "09000000 08000000 0000000000000000"
+                    "2a00000000000000"
+                    "0d000000 00000000 0000000000000000"
+                ),
             )
-            self.assertEqual(struct.unpack_from("<q", response, 48)[0], 42)
+            header, result, stdout = sdk.parse_vm_invoke_response(response)
+            self.assertEqual(header.status, sdk.STATUS_OK)
+            self.assertEqual(struct.unpack_from("<q", result, 16)[0], 42)
+            self.assertEqual(stdout, "")
         with self.assertRaisesRegex(RuntimeError, "closed"):
-            runtime.call(request, 56)
+            runtime.call(request, 96)
         print(
             f"PY compiler artifact: version=6 bytes={len(self.artifact)} "
-            "format=2 DLL=OK add(19,23)=42 program_release=OK vm_release=OK "
+            "format=2 DLL=OK add(19,23)=42 envelope=minor2 stdout='' "
+            "program_release=OK vm_release=OK "
             "runtime_destroy=OK buffers=host-owned"
         )
 

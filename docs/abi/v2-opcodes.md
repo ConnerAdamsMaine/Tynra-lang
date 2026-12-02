@@ -10,7 +10,9 @@ implementations. `VM_INVOKE` currently supports canonical scalar arguments
 and results, unit values, uniform scalar arrays (marshalled as Slice records,
 including as VM-local heap array arguments), and heap strings (marshalled as
 UTF-8 records, including as VM-local heap string arguments); buffers,
-handles, and other aggregates remain unsupported.
+handles, and other aggregates remain unsupported. Since schema minor 2, a
+successful `VM_INVOKE` returns the result value inside one Sequence stdout
+envelope.
 
 ## Common rules
 
@@ -132,8 +134,9 @@ raw pointer stores mutate in place, so a `Bytes` record could only carry an
 unsynchronized snapshot rather than a value.
 Function arity is checked before execution.
 The VM's dynamic runtime semantics determine whether the accepted values are
-valid for the function body. Interpreter output is currently discarded by the
-reference dispatcher; it is not returned in the ABI response.
+valid for the function body. The interpreter's stdout is captured by the
+reference dispatcher and returned inside the success envelope below; it is
+no longer discarded.
 
 Request records:
 
@@ -142,24 +145,38 @@ Request records:
 | 0 | Handle | `vm` | Live VM handle belonging to this runtime. |
 | 1 | U32 | `export_id` | Stable numeric export identifier from the artifact. |
 | 2 | U64 | `fuel` | Nonzero instruction budget for this invocation. |
-| 3 | U32 | `max_result_bytes` | 0–16,777,216; includes result records and padding. |
+| 3 | U32 | `max_result_bytes` | 0–16,777,216; includes the entire success envelope: result records, the stdout record, and padding. |
 | 4 | Sequence | `arguments` | Auxiliary count and exactly that many canonical records. |
 
-Success response payload contains zero or one top-level result value record
-(scalar, Slice, or UTF-8). Argument count and supported tags are validated
-before entering the VM. Since v2 does not yet carry static parameter/result type
-signatures for these exports, runtime type failures are reported as
-`VM_TRAP`.
+A successful response (schema minor 2) contains exactly one Sequence record
+(tag 17) whose auxiliary field is the record count:
+
+| Index | Tag | Name | Meaning |
+| ---: | ---: | --- | --- |
+| 0 | result record | `result` | The invoked function's return value, encoded exactly as in minor 1 (scalar, Slice, or UTF-8); absent when the envelope carries no result record. |
+| last | UTF-8 | `stdout` | The bytes the invoked function printed, including trailing newlines. Nothing printed is the zero-length payload form. |
+
+Decoders key on the Sequence count: a count of 1 carries only the stdout
+record, a count of 2 carries a result record first. The current reference
+compiler materializes a missing return as the scalar default, so successful
+invocations today always carry one result record (count 2); the count field
+stays authoritative for decoders. Argument count and supported tags are
+validated before entering the VM. Since v2 does not yet carry static
+parameter/result type signatures for these exports, runtime type failures are
+reported as `VM_TRAP`.
 
 Before execution, the raw call verifies that response capacity is at least
 `32 + max_result_bytes`. The serializer writes at most `max_result_bytes` and
-sets the response header to the actual encoded length. A larger host buffer is
-permitted. A result that cannot fit the declared bound returns a bounded
-domain-2 `VM_TRAP` response. The invocation is not retried. Error responses
-include the 16-byte status detail when `max_result_bytes` is at least 16
-bytes; with a smaller bound they contain only the 32-byte response header.
-`BUFFER_TOO_SMALL` is returned only during preflight and never after execution
-starts.
+sets the response header to the actual encoded length: the encoded envelope
+(result record, stdout record, and padding) is the response payload, so
+stdout shares the declared result budget and a larger host buffer is
+permitted. An envelope that cannot fit the declared bound returns a bounded
+domain-2 `VM_TRAP` response. The invocation is not retried. Stdout printed
+before a `VM_TRAP` is not returned: error responses keep the 16-byte status
+detail only. Error responses include that status detail when
+`max_result_bytes` is at least 16 bytes; with a smaller bound they contain
+only the 32-byte response header. `BUFFER_TOO_SMALL` is returned only during
+preflight and never after execution starts.
 
 VM language side effects commit according to Tynra execution semantics even
 when execution traps. Boundary failures discovered before execution have no VM

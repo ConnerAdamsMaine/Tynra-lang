@@ -44,7 +44,7 @@ fn create_runtime() -> TynraRuntimeHandle {
 
 #[test]
 fn reports_version_and_round_trips_canonical_values() {
-    assert_eq!(tynra_v2_abi_version(), 0x0002_0001);
+    assert_eq!(tynra_v2_abi_version(), 0x0002_0002);
     let runtime = create_runtime();
     let payload = u32_value(0x1234_5678);
     let input = request(OPCODE_ECHO, 99, &payload);

@@ -8,9 +8,11 @@ use super::status::{
 
 pub const MAGIC: [u8; 4] = *b"TLV2";
 pub const SCHEMA_MAJOR: u16 = 2;
-/// Minor 1 adds the Unit value record (tag 18); decoders accept every minor
-/// up to their own, so 2.0 senders remain valid.
-pub const SCHEMA_MINOR: u16 = 1;
+/// Minor 1 adds the Unit value record (tag 18). Minor 2 makes the VM_INVOKE
+/// success payload one Sequence envelope carrying the result record and the
+/// invoked function's stdout. Decoders accept every minor up to their own,
+/// so earlier senders remain valid.
+pub const SCHEMA_MINOR: u16 = 2;
 pub const HEADER_BYTES: usize = 32;
 pub const VALUE_HEADER_BYTES: usize = 16;
 pub const MAX_FRAME_BYTES: usize = 64 * 1024 * 1024;

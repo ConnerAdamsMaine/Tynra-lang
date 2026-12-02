@@ -27,21 +27,26 @@ fn scalar_array_result_round_trips_through_the_c_abi() {
         call(runtime, OPCODE_VM_INVOKE, &vm_invoke_payload(vm, 0, 1000, 256, 0, &[]), 32 + 256);
     assert_eq!(status, TYNRA_STATUS_OK);
     assert_eq!(read_u32(&response, 16), TYNRA_STATUS_OK);
-    // One slice record: 16-byte header + 8-byte count + 3 * 8-byte i64 = 48
-    // (already 8-aligned); 32-byte frame header makes 80 written bytes.
-    assert_eq!(written, 80);
+    // The minor-2 envelope wraps the slice record: Sequence record (16-byte
+    // header, inner payload 48 + 16 = 64) + empty stdout record (16)
+    // = 80 response payload bytes; 32-byte frame header makes 112 written.
+    assert_eq!(written, 112);
     let record = HEADER_BYTES;
-    assert_eq!(read_u16(&response, record), VALUE_SLICE);
-    assert_eq!(read_u16(&response, record + 2), 0);
-    assert_eq!(read_u32(&response, record + 4), 32);
-    assert_eq!(read_u64(&response, record + 8), u64::from(VALUE_I64_TAG));
-    assert_eq!(read_u64(&response, record + 16), 3);
+    assert_eq!(read_u16(&response, record), 17);
+    assert_eq!(read_u32(&response, record + 4), 64);
+    assert_eq!(read_u64(&response, record + 8), 2);
+    let slice = record + VALUE_HEADER_BYTES;
+    assert_eq!(read_u16(&response, slice), VALUE_SLICE);
+    assert_eq!(read_u16(&response, slice + 2), 0);
+    assert_eq!(read_u32(&response, slice + 4), 32);
+    assert_eq!(read_u64(&response, slice + 8), u64::from(VALUE_I64_TAG));
+    assert_eq!(read_u64(&response, slice + 16), 3);
     for (index, expected) in [1i64, 2, 3].iter().enumerate() {
-        let offset = record + VALUE_HEADER_BYTES + 8 + index * 8;
+        let offset = slice + VALUE_HEADER_BYTES + 8 + index * 8;
         assert_eq!(read_u64(&response, offset), *expected as u64);
     }
-    // The 48-byte record is already 8-aligned: no padding bytes follow.
-    assert_eq!(written as usize, record + VALUE_HEADER_BYTES + 8 + 24);
+    // The 48-byte slice record is already 8-aligned: no padding bytes follow.
+    assert_eq!(written as usize, record + VALUE_HEADER_BYTES + 48 + VALUE_HEADER_BYTES);
 
     release(runtime, vm);
     release(runtime, program);
@@ -63,10 +68,12 @@ fn scalar_array_argument_round_trips_through_the_c_abi() {
     );
     assert_eq!(status, TYNRA_STATUS_OK);
     assert_eq!(read_u32(&response, 16), TYNRA_STATUS_OK);
-    // An I64 result is one 24-byte record; 32-byte frame header makes 56.
-    assert_eq!(written, 56);
-    assert_eq!(read_u16(&response, HEADER_BYTES), VALUE_I64_TAG);
-    assert_eq!(read_u64(&response, HEADER_BYTES + 16), 20);
+    // An I64 result sits inside the envelope: Sequence header (16) + I64
+    // record (24) + empty stdout (16); 32-byte frame header makes 88.
+    assert_eq!(written, 88);
+    assert_eq!(read_u16(&response, HEADER_BYTES), 17);
+    assert_eq!(read_u16(&response, HEADER_BYTES + VALUE_HEADER_BYTES), VALUE_I64_TAG);
+    assert_eq!(read_u64(&response, HEADER_BYTES + VALUE_HEADER_BYTES + 16), 20);
 
     // An empty slice argument marshals into an empty VM heap array.
     let (status, written, response) = call(
@@ -77,9 +84,9 @@ fn scalar_array_argument_round_trips_through_the_c_abi() {
     );
     assert_eq!(status, TYNRA_STATUS_OK);
     assert_eq!(read_u32(&response, 16), TYNRA_STATUS_OK);
-    assert_eq!(written, 56);
-    assert_eq!(read_u16(&response, HEADER_BYTES), VALUE_I64_TAG);
-    assert_eq!(read_u64(&response, HEADER_BYTES + 16), 0);
+    assert_eq!(written, 88);
+    assert_eq!(read_u16(&response, HEADER_BYTES + VALUE_HEADER_BYTES), VALUE_I64_TAG);
+    assert_eq!(read_u64(&response, HEADER_BYTES + VALUE_HEADER_BYTES + 16), 0);
 
     release(runtime, vm);
     release(runtime, program);
@@ -96,12 +103,14 @@ fn empty_array_result_uses_the_canonical_element_tag() {
         call(runtime, OPCODE_VM_INVOKE, &vm_invoke_payload(vm, 0, 1000, 256, 0, &[]), 32 + 256);
     assert_eq!(status, TYNRA_STATUS_OK);
     assert_eq!(read_u32(&response, 16), TYNRA_STATUS_OK);
-    // 16-byte header + 8-byte count = 24 (already 8-aligned); 56 written.
-    assert_eq!(written, 56);
-    assert_eq!(read_u16(&response, HEADER_BYTES), VALUE_SLICE);
-    assert_eq!(read_u64(&response, HEADER_BYTES + 8), u64::from(VALUE_U8_TAG));
-    assert_eq!(read_u32(&response, HEADER_BYTES + 4), 8);
-    assert_eq!(read_u64(&response, HEADER_BYTES + 16), 0);
+    // Envelope: Sequence header (16) + 24-byte empty-slice record + empty
+    // stdout (16) = 56 payload bytes; 88 written.
+    assert_eq!(written, 88);
+    let slice = HEADER_BYTES + VALUE_HEADER_BYTES;
+    assert_eq!(read_u16(&response, slice), VALUE_SLICE);
+    assert_eq!(read_u64(&response, slice + 8), u64::from(VALUE_U8_TAG));
+    assert_eq!(read_u32(&response, slice + 4), 8);
+    assert_eq!(read_u64(&response, slice + 16), 0);
 
     release(runtime, vm);
     release(runtime, program);
@@ -240,15 +249,15 @@ fn fp32_arrays_round_trip_with_exact_element_bits() {
         load_program(runtime, "fn make() { return [fp32(1.5), fp32(2.5)] } fn widen(items) { return items[0] }");
     let vm = create_vm(runtime, program);
 
-    // Result direction: one F32-tagged slice record with packed 4-byte f32
-    // elements. The emitted bits are the exact f32 encodings, so the encode
-    // side's f64 -> f32 narrowing loses no precision for f32-representable
-    // values, and the record is byte-deterministic.
+    // Result direction: one F32-tagged slice record inside the envelope. The
+    // emitted bits are the exact f32 encodings, so the encode side's f64 ->
+    // f32 narrowing loses no precision for f32-representable values, and the
+    // record is byte-deterministic.
     let (status, written, response) =
         call(runtime, OPCODE_VM_INVOKE, &vm_invoke_payload(vm, 0, 1000, 256, 0, &[]), 32 + 256);
     assert_eq!(status, TYNRA_STATUS_OK);
     assert_eq!(read_u32(&response, 16), TYNRA_STATUS_OK);
-    let record = HEADER_BYTES;
+    let record = HEADER_BYTES + VALUE_HEADER_BYTES;
     assert_eq!(read_u16(&response, record), VALUE_SLICE);
     assert_eq!(read_u64(&response, record + 8), u64::from(VALUE_F32_TAG));
     assert_eq!(read_u64(&response, record + 16), 2);
@@ -256,12 +265,13 @@ fn fp32_arrays_round_trip_with_exact_element_bits() {
     let second = f32::from_bits(read_u32(&response, record + VALUE_HEADER_BYTES + 12));
     assert_eq!(first, 1.5f32);
     assert_eq!(second, 2.5f32);
-    // 16-byte record header + 8-byte count + 2 * 4 bytes = 32, 8-aligned.
-    assert_eq!(written as usize, record + VALUE_HEADER_BYTES + 8 + 8);
+    // Envelope: Sequence header (16) + slice record (16 + 8 + 2 * 4 = 32)
+    // + empty stdout (16) = 64 payload bytes; 96 written.
+    assert_eq!(written as usize, record + VALUE_HEADER_BYTES + 8 + 8 + VALUE_HEADER_BYTES);
 
     // Argument direction: an F32 slice decodes into a VM-local heap array and
     // the selected element returns as one F32 scalar record with its exact
-    // bits, closing the decode roundtrip.
+    // bits inside the envelope, closing the decode roundtrip.
     let (status, written, response) = call(
         runtime,
         OPCODE_VM_INVOKE,
@@ -277,12 +287,13 @@ fn fp32_arrays_round_trip_with_exact_element_bits() {
     );
     assert_eq!(status, TYNRA_STATUS_OK);
     assert_eq!(read_u32(&response, 16), TYNRA_STATUS_OK);
-    let scalar = HEADER_BYTES;
+    let scalar = HEADER_BYTES + VALUE_HEADER_BYTES;
     assert_eq!(read_u16(&response, scalar), VALUE_F32_TAG);
     assert_eq!(read_u32(&response, scalar + 4), 4);
     assert_eq!(f32::from_bits(read_u32(&response, scalar + VALUE_HEADER_BYTES)), 3.25f32);
-    // 16-byte scalar record with a 4-byte payload pads to 24 bytes.
-    assert_eq!(written as usize, scalar + 24);
+    // Envelope: Sequence header (16) + 24-byte scalar record + empty stdout
+    // (16); 88 written bytes total.
+    assert_eq!(written as usize, scalar + 24 + VALUE_HEADER_BYTES);
 
     release(runtime, vm);
     release(runtime, program);

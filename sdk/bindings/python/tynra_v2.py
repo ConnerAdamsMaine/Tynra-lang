@@ -9,16 +9,19 @@ from enum import IntEnum
 from pathlib import Path
 from typing import NamedTuple
 
-ABI_VERSION = 0x0002_0001
+ABI_VERSION = 0x0002_0002
 # Highest schema minor this binding decodes; the library rejects senders
-# above its own minor, so responses carry minor <= this value.
-SCHEMA_MINOR_SUPPORTED = 1
+# above its own minor, so responses carry minor <= this value. Minor 2 makes
+# the VM_INVOKE success payload one Sequence stdout envelope.
+SCHEMA_MINOR_SUPPORTED = 2
 HEADER_BYTES = 32
 MAX_FRAME_BYTES = 64 * 1024 * 1024
 FLAG_RESPONSE = 1
 
 STATUS_OK = 0
+STATUS_INVALID_ARGUMENT = 1
 STATUS_BUFFER_TOO_SMALL = 5
+STATUS_VM_TRAP = 9
 STATUS_INVALID_HANDLE = 6
 
 OPCODE_NOP = 0x0000
@@ -141,6 +144,58 @@ def parse_utf8_value(record: bytes | bytearray | memoryview) -> str:
     if any(record[end:]):
         raise ValueError("UTF-8 value record padding must be zero")
     return record[16:end].decode("utf-8")
+
+
+def _split_sequence_records(payload: bytes) -> list[bytes]:
+    """Split one Sequence payload into its canonical padded records."""
+    records = []
+    offset = 0
+    while offset < len(payload):
+        if len(payload) - offset < 16:
+            raise ValueError("sequence record is shorter than its fixed header")
+        length = struct.unpack_from("<I", payload, offset + 4)[0]
+        end = offset + 16 + length
+        padded = end + (-end & 7)
+        if padded > len(payload):
+            raise ValueError("sequence record payload overruns the sequence")
+        if any(payload[end:padded]):
+            raise ValueError("sequence record padding must be zero")
+        records.append(payload[offset:padded])
+        offset = padded
+    return records
+
+
+def parse_vm_invoke_response(frame: bytes) -> tuple[ResponseHeader, bytes | None, str]:
+    """Decode a successful minor-2 VM_INVOKE Sequence stdout envelope.
+
+    Returns ``(header, result, stdout)``: ``result`` is the canonical encoded
+    value record of the invocation result (``None`` when the envelope carries
+    no result record), and ``stdout`` is the invoked function's captured
+    stdout as text. Error responses are rejected: raise ``ValueError``.
+    """
+    header = parse_response(frame)
+    if header.status != STATUS_OK:
+        raise ValueError("response is not a successful VM_INVOKE response")
+    payload = frame[HEADER_BYTES:]
+    if len(payload) < 16:
+        raise ValueError("VM_INVOKE success payload is shorter than one record")
+    tag, flags, length, count = struct.unpack_from("<HHIQ", payload)
+    if (tag, flags) != (VALUE_SEQUENCE, 0):
+        raise ValueError("VM_INVOKE success payload is not a Sequence envelope")
+    end = 16 + length
+    padded = end + (-end & 7)
+    if padded != len(payload):
+        raise ValueError("trailing data after the VM_INVOKE stdout envelope")
+    if any(payload[end:padded]):
+        raise ValueError("VM_INVOKE envelope padding must be zero")
+    records = _split_sequence_records(payload[16:end])
+    if count not in (1, 2) or len(records) != count:
+        raise ValueError("VM_INVOKE stdout envelope record count is not canonical")
+    if count == 2:
+        result = records[0]
+    else:
+        result = None
+    return header, result, parse_utf8_value(records[-1])
 
 
 def sequence_value(values: Iterable[bytes]) -> bytes:

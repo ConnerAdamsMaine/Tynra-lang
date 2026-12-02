@@ -32,6 +32,7 @@ pub use wire::{
     SCHEMA_MAJOR,
     SCHEMA_MINOR,
     VALUE_HEADER_BYTES,
+    VALUE_SEQUENCE,
     VALUE_SLICE,
     VALUE_UNIT,
     VALUE_UTF8,
@@ -302,12 +303,15 @@ pub unsafe extern "C" fn tynra_v2_call(
                     if arguments.len() != export.parameter_count {
                         return Err(TYNRA_STATUS_INVALID_ARGUMENT);
                     }
-                    let mut stdout = std::io::sink();
+                    // Stdout is captured rather than discarded so the
+                    // success envelope can return it (schema minor 2).
+                    let mut stdout = Vec::new();
                     let value = session
                         .execution
                         .invoke_function_with_fuel(export.function_index, arguments, &mut stdout, request.fuel)
                         .map_err(|_| TYNRA_STATUS_VM_TRAP)?;
-                    encode_invocation_result(session, &value)
+                    let result = encode_invocation_result(session, &value)?;
+                    values::encode_invocation_envelope(result, &stdout)
                 });
                 match result {
                     Ok(result) if result.len() <= request.max_result_bytes as usize => {
@@ -359,10 +363,10 @@ pub unsafe extern "C" fn tynra_v2_call(
                 wire::write_handle_value(payload, response_handle.unwrap_or_default());
             }
             Operation::VmInvoke(_) if response_status == TYNRA_STATUS_OK => {
-                let Some(result) = invoke_result else {
+                let Some(envelope) = invoke_result else {
                     return TYNRA_STATUS_INTERNAL;
                 };
-                payload.copy_from_slice(&result);
+                payload.copy_from_slice(&envelope);
             }
             Operation::ProgramLoad(_)
             | Operation::VmCreate(_)

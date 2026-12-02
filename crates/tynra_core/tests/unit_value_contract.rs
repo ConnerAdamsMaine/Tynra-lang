@@ -26,13 +26,21 @@ fn unit_argument_and_result_round_trip_through_the_c_abi() {
         );
         assert_eq!(status, TYNRA_STATUS_OK, "invoke with argument tag {argument_tag}");
         assert_eq!(read_u32(&response, 16), TYNRA_STATUS_OK);
-        assert_eq!(written, (HEADER_BYTES + VALUE_HEADER_BYTES) as u64);
-        assert_eq!(read_u16(&response, HEADER_BYTES), expected_result_tag);
+        // The minor-2 envelope: Sequence record (count 2) + bare result
+        // record + empty UTF-8 stdout record = 48 payload bytes; 80 written.
+        assert_eq!(written, (HEADER_BYTES + 3 * VALUE_HEADER_BYTES) as u64);
+        assert_eq!(read_u16(&response, HEADER_BYTES), VALUE_SEQUENCE);
+        assert_eq!(read_u64(&response, HEADER_BYTES + 8), 2);
+        let result_record = HEADER_BYTES + VALUE_HEADER_BYTES;
+        assert_eq!(read_u16(&response, result_record), expected_result_tag);
         // A unit result is a bare 16-byte record: no payload, no auxiliary.
-        assert_eq!(read_u32(&response, HEADER_BYTES + 4), 0);
-        assert_eq!(read_u64(&response, HEADER_BYTES + 8), 0);
+        // It is followed by the empty stdout record: tag 13, then nothing
+        // but zero bytes to the end of the frame.
+        assert_eq!(read_u32(&response, result_record + 4), 0);
+        assert_eq!(read_u64(&response, result_record + 8), 0);
+        assert_eq!(read_u16(&response, result_record + VALUE_HEADER_BYTES), VALUE_UTF8);
         assert!(
-            response[HEADER_BYTES + VALUE_HEADER_BYTES..written as usize]
+            response[result_record + VALUE_HEADER_BYTES + 2..written as usize]
                 .iter()
                 .all(|byte| *byte == 0)
         );

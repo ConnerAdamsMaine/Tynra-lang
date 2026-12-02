@@ -1,4 +1,4 @@
-"""VM_INVOKE wire request tests."""
+"""VM_INVOKE wire request and success-envelope tests."""
 
 from __future__ import annotations
 
@@ -6,6 +6,13 @@ import struct
 import unittest
 
 import tynra_v2 as sdk
+
+
+def successful_invoke_response(records: list[bytes]) -> bytearray:
+    """Build one successful minor-2 VM_INVOKE response around the records."""
+    frame = bytearray(sdk.make_request(sdk.OPCODE_VM_INVOKE, sdk.sequence_value(records), 9))
+    frame[12:16] = struct.pack("<I", sdk.FLAG_RESPONSE)
+    return frame
 
 
 class VmInvokeRequestTests(unittest.TestCase):
@@ -36,6 +43,70 @@ class VmInvokeRequestTests(unittest.TestCase):
                     sdk.make_vm_invoke_request(
                         vm, export_id, fuel, max_result_bytes, arguments
                     )
+
+
+class VmInvokeSuccessEnvelopeTests(unittest.TestCase):
+    def test_success_reader_decodes_the_sequence_stdout_envelope(self) -> None:
+        result = sdk.value_record(9, struct.pack("<q", 7))
+        frame = successful_invoke_response([result, sdk.utf8_value("hello\\n")])
+        header, decoded, stdout = sdk.parse_vm_invoke_response(frame)
+        self.assertEqual(header.status, sdk.STATUS_OK)
+        self.assertEqual(decoded, result)
+        self.assertEqual(stdout, "hello\\n")
+
+        # No output is the canonical zero-length stdout record; a count-1
+        # envelope carries no result record.
+        silent = successful_invoke_response([sdk.value_record(9, struct.pack("<q", 0)), sdk.utf8_value("")])
+        _, decoded, stdout = sdk.parse_vm_invoke_response(silent)
+        self.assertEqual(decoded, sdk.value_record(9, struct.pack("<q", 0)))
+        self.assertEqual(stdout, "")
+        stdout_only = successful_invoke_response([sdk.utf8_value("only\\n")])
+        _, result_record, stdout = sdk.parse_vm_invoke_response(stdout_only)
+        self.assertIsNone(result_record)
+        self.assertEqual(stdout, "only\\n")
+
+    def test_success_reader_rejects_mistagged_and_malformed_envelopes(self) -> None:
+        result = sdk.value_record(9, struct.pack("<q", 7))
+        frame = successful_invoke_response([result, sdk.utf8_value("hi")])
+
+        # Outer record is not a Sequence.
+        mistagged = bytearray(frame)
+        mistagged[sdk.HEADER_BYTES:sdk.HEADER_BYTES + 2] = struct.pack("<H", sdk.VALUE_UTF8)
+        with self.assertRaisesRegex(ValueError, "Sequence"):
+            sdk.parse_vm_invoke_response(bytes(mistagged))
+
+        # Data trails the envelope: the sequence payload no longer ends the
+        # frame.
+        trailing = bytearray(frame)
+        trailing.extend(b"\\x00" * 8)
+        trailing[20:24] = struct.pack("<I", len(trailing) - sdk.HEADER_BYTES)
+        with self.assertRaisesRegex(ValueError, "trailing"):
+            sdk.parse_vm_invoke_response(bytes(trailing))
+
+        # Declared count disagrees with the records present.
+        wrong_count = bytearray(frame)
+        struct.pack_into("<Q", wrong_count, sdk.HEADER_BYTES + 8, 3)
+        with self.assertRaisesRegex(ValueError, "count"):
+            sdk.parse_vm_invoke_response(bytes(wrong_count))
+
+        # The stdout record carries invalid UTF-8.
+        invalid_text = bytearray(sdk.utf8_value("hi"))
+        invalid_text[16] = 0xFF
+        invalid = successful_invoke_response([result, bytes(invalid_text)])
+        with self.assertRaisesRegex(ValueError, "invalid start byte"):
+            sdk.parse_vm_invoke_response(bytes(invalid))
+
+        # Nonzero padding inside the stdout record.
+        bad_padding = bytearray(successful_invoke_response([result, sdk.utf8_value("hi")]))
+        bad_padding[-1] = 1
+        with self.assertRaisesRegex(ValueError, "padding"):
+            sdk.parse_vm_invoke_response(bytes(bad_padding))
+
+        # Error responses are not successful envelopes.
+        failed = bytearray(frame)
+        failed[16:20] = struct.pack("<I", 9)
+        with self.assertRaisesRegex(ValueError, "successful"):
+            sdk.parse_vm_invoke_response(bytes(failed))
 
 
 if __name__ == "__main__":

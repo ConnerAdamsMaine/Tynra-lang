@@ -142,7 +142,12 @@ records; array arguments import as VM-local heap arrays), and heap strings
 buffers are mutable, pointer-addressed VM memory, so no Bytes record is
 produced; byte buffers, handles, enums, and nested sequences/aggregates as
 arguments are not marshalled. A Sequence is the invocation argument envelope,
-not general aggregate support. The legacy TLBC profile-0 fixtures have main
+not general aggregate support. Since wire minor 2 (ABI version 0x00020002),
+a successful VM_INVOKE response payload is one Sequence stdout envelope: the
+result record if any, followed by one UTF-8 record of the captured
+interpreter stdout, sharing the declared `max_result_bytes` budget; the
+bindings read it with `parse_vm_invoke_response` (Python) and
+`parseVmInvokeResponse` (Node). The legacy TLBC profile-0 fixtures have main
 code only, not exported functions.
 
 Normative read-only contracts:

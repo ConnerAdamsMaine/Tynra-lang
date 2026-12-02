@@ -4,7 +4,8 @@
 //! as the spec's existing UTF-8 record in both directions; string arguments
 //! import as VM-local heap strings through the session heap. Mutable,
 //! pointer-addressed heap buffers stay unmarshalled: they report
-//! `INVALID_ARGUMENT` rather than a `Bytes` snapshot.
+//! `INVALID_ARGUMENT` rather than a `Bytes` snapshot. Successful results
+//! travel inside the minor-2 Sequence stdout envelope.
 
 use tynra::v2::*;
 
@@ -21,32 +22,41 @@ fn string_results_round_trip_through_the_c_abi() {
     let program = load_program(runtime, "fn greet() { return \"héllo\" } fn nothing() { return \"\" }");
     let vm = create_vm(runtime, program);
 
-    // One UTF-8 record: 16-byte header + 6 payload bytes padded to 24;
-    // 32-byte frame header makes 56 written bytes.
+    // The result travels inside the envelope: Sequence record (16-byte
+    // header, inner payload 24 + 16 = 40) + empty stdout record (16)
+    // = 56 response payload bytes; 32-byte frame header makes 88 written.
     let (status, written, response) =
         call(runtime, OPCODE_VM_INVOKE, &vm_invoke_payload(vm, 0, 1000, 256, 0, &[]), 32 + 256);
     assert_eq!(status, TYNRA_STATUS_OK);
     assert_eq!(read_u32(&response, 16), TYNRA_STATUS_OK);
-    assert_eq!(written, 56);
+    assert_eq!(written, 88);
     let record = HEADER_BYTES;
-    assert_eq!(read_u16(&response, record), VALUE_UTF8);
-    assert_eq!(read_u16(&response, record + 2), 0);
-    assert_eq!(read_u32(&response, record + 4), 6);
-    assert_eq!(read_u64(&response, record + 8), 0);
-    assert_eq!(&response[record + VALUE_HEADER_BYTES..record + VALUE_HEADER_BYTES + 6], "héllo".as_bytes());
+    assert_eq!(read_u16(&response, record), 17);
+    assert_eq!(read_u32(&response, record + 4), 40);
+    assert_eq!(read_u64(&response, record + 8), 2);
+    let text = record + VALUE_HEADER_BYTES;
+    assert_eq!(read_u16(&response, text), VALUE_UTF8);
+    assert_eq!(read_u16(&response, text + 2), 0);
+    assert_eq!(read_u32(&response, text + 4), 6);
+    assert_eq!(read_u64(&response, text + 8), 0);
+    assert_eq!(&response[text + VALUE_HEADER_BYTES..text + VALUE_HEADER_BYTES + 6], "héllo".as_bytes());
     // Padding after the six payload bytes is zero.
-    assert_eq!(&response[record + VALUE_HEADER_BYTES + 6..record + 24], &[0u8; 2]);
+    assert_eq!(&response[text + VALUE_HEADER_BYTES + 6..text + VALUE_HEADER_BYTES + 8], &[0u8; 2]);
 
-    // The empty string is the canonical zero-length payload form: one
-    // 16-byte record, no payload bytes, 48 written bytes total.
+    // The empty string is the canonical zero-length payload form: the inner
+    // UTF-8 record is 16 bare bytes, Sequence inner payload 32, response
+    // payload 48, 80 written.
     let (status, written, response) =
         call(runtime, OPCODE_VM_INVOKE, &vm_invoke_payload(vm, 1, 1000, 256, 0, &[]), 32 + 256);
     assert_eq!(status, TYNRA_STATUS_OK);
     assert_eq!(read_u32(&response, 16), TYNRA_STATUS_OK);
-    assert_eq!(written, 48);
-    assert_eq!(read_u16(&response, record), VALUE_UTF8);
-    assert_eq!(read_u32(&response, record + 4), 0);
-    assert_eq!(read_u64(&response, record + 8), 0);
+    assert_eq!(written, 80);
+    assert_eq!(read_u16(&response, record), 17);
+    assert_eq!(read_u32(&response, record + 4), 32);
+    assert_eq!(read_u64(&response, record + 8), 2);
+    assert_eq!(read_u16(&response, text), VALUE_UTF8);
+    assert_eq!(read_u32(&response, text + 4), 0);
+    assert_eq!(read_u64(&response, text + 8), 0);
 
     release(runtime, vm);
     release(runtime, program);
@@ -60,7 +70,8 @@ fn string_arguments_round_trip_through_the_c_abi() {
     let vm = create_vm(runtime, program);
 
     // The argument is used by the function: len() counts characters, not
-    // bytes, so "héllo" reports 5. The I64 result is one 24-byte record.
+    // bytes, so "héllo" reports 5. The I64 result sits inside the envelope:
+    // Sequence header (16) + I64 record (24) + empty stdout (16); 88 total.
     let (status, written, response) = call(
         runtime,
         OPCODE_VM_INVOKE,
@@ -69,29 +80,30 @@ fn string_arguments_round_trip_through_the_c_abi() {
     );
     assert_eq!(status, TYNRA_STATUS_OK);
     assert_eq!(read_u32(&response, 16), TYNRA_STATUS_OK);
-    assert_eq!(written, 56);
-    assert_eq!(read_u16(&response, HEADER_BYTES), VALUE_I64_TAG);
-    assert_eq!(read_u64(&response, HEADER_BYTES + 16), 5);
+    assert_eq!(written, 88);
+    assert_eq!(read_u16(&response, HEADER_BYTES + VALUE_HEADER_BYTES), VALUE_I64_TAG);
+    assert_eq!(read_u64(&response, HEADER_BYTES + VALUE_HEADER_BYTES + 16), 5);
 
     // String argument in, string result out: s[0] of "abc" is the one-byte
-    // "a" string record.
+    // "a" string record inside the envelope.
     let (status, _written, response) =
         call(runtime, OPCODE_VM_INVOKE, &vm_invoke_payload(vm, 1, 1000, 256, 1, &[utf8_record("abc")]), 32 + 256);
     assert_eq!(status, TYNRA_STATUS_OK);
     assert_eq!(read_u32(&response, 16), TYNRA_STATUS_OK);
-    // 16-byte header + 1 payload byte padded to 24; 56 written bytes total.
-    assert_eq!(written, 56);
-    assert_eq!(read_u16(&response, HEADER_BYTES), VALUE_UTF8);
-    assert_eq!(read_u32(&response, HEADER_BYTES + 4), 1);
-    assert_eq!(response[HEADER_BYTES + VALUE_HEADER_BYTES], b'a');
+    // Sequence header (16) + UTF-8 record (1 payload byte padded to 24) +
+    // empty stdout (16); 88 written bytes total.
+    assert_eq!(written, 88);
+    assert_eq!(read_u16(&response, HEADER_BYTES + VALUE_HEADER_BYTES), VALUE_UTF8);
+    assert_eq!(read_u32(&response, HEADER_BYTES + VALUE_HEADER_BYTES + 4), 1);
+    assert_eq!(response[HEADER_BYTES + 2 * VALUE_HEADER_BYTES], b'a');
 
     // An empty string argument marshals into an empty VM heap string.
     let (status, _written, response) =
         call(runtime, OPCODE_VM_INVOKE, &vm_invoke_payload(vm, 0, 1000, 256, 1, &[utf8_record("")]), 32 + 256);
     assert_eq!(status, TYNRA_STATUS_OK);
     assert_eq!(read_u32(&response, 16), TYNRA_STATUS_OK);
-    assert_eq!(read_u16(&response, HEADER_BYTES), VALUE_I64_TAG);
-    assert_eq!(read_u64(&response, HEADER_BYTES + 16), 0);
+    assert_eq!(read_u16(&response, HEADER_BYTES + VALUE_HEADER_BYTES), VALUE_I64_TAG);
+    assert_eq!(read_u64(&response, HEADER_BYTES + VALUE_HEADER_BYTES + 16), 0);
 
     release(runtime, vm);
     release(runtime, program);
@@ -178,9 +190,9 @@ fn oversized_string_payloads_are_rejected() {
     assert_eq!(status, TYNRA_STATUS_INVALID_FRAME);
     assert_eq!(written, 0);
 
-    // The 24-byte "héllo" result cannot fit the 16-byte declared bound:
-    // bounded VM_TRAP response, not BUFFER_TOO_SMALL and not a partially
-    // encoded value.
+    // The 56-byte envelope cannot fit the 16-byte declared bound: bounded
+    // VM_TRAP response, not BUFFER_TOO_SMALL and not a partially encoded
+    // value.
     let (status, written, response) =
         call(runtime, OPCODE_VM_INVOKE, &vm_invoke_payload(vm, 1, 1000, 16, 0, &[]), 32 + 16);
     assert_eq!(status, TYNRA_STATUS_OK);

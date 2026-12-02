@@ -1,4 +1,5 @@
 use super::status::{
+    TYNRA_STATUS_INTERNAL,
     TYNRA_STATUS_INVALID_ARGUMENT,
     TYNRA_STATUS_INVALID_FRAME,
     TYNRA_STATUS_OUT_OF_MEMORY,
@@ -15,6 +16,7 @@ use super::wire::{
     VALUE_I32,
     VALUE_I64,
     VALUE_NULL,
+    VALUE_SEQUENCE,
     VALUE_SLICE,
     VALUE_U8,
     VALUE_U16,
@@ -95,6 +97,30 @@ pub(super) fn encode_slice_result(elements: &[RuntimeValue]) -> Result<Vec<u8>, 
 /// payload form, so identical VM results produce identical bytes.
 pub(super) fn encode_utf8_result(text: &str) -> Result<Vec<u8>, TynraStatus> {
     encode_record(VALUE_UTF8, 0, text.as_bytes())
+}
+
+/// Encodes the minor-2 `VM_INVOKE` success payload: exactly one Sequence
+/// record (tag 17) whose auxiliary field is the record count, containing the
+/// invocation result record if the function returned one, followed by one
+/// UTF-8 record of the function's stdout. Nothing printed is the canonical
+/// zero-length UTF-8 payload form, so equivalent invocations produce
+/// identical bytes. The encoded envelope is the response payload measured
+/// against `max_result_bytes`; a captured-trap stdout is never encoded here
+/// because trap responses carry only the status detail.
+///
+/// Stdout bytes come from the runtime's `String`-based printer, so non-UTF-8
+/// captures would violate a runtime invariant and report `INTERNAL` rather
+/// than emit a wire-invalid record.
+pub(super) fn encode_invocation_envelope(result: Vec<u8>, stdout: &[u8]) -> Result<Vec<u8>, TynraStatus> {
+    let stdout = core::str::from_utf8(stdout).map_err(|_| TYNRA_STATUS_INTERNAL)?;
+    let stdout_record = encode_utf8_result(stdout)?;
+    let count = u64::from(!result.is_empty()) + 1;
+    let mut payload = result;
+    payload
+        .try_reserve_exact(stdout_record.len())
+        .map_err(|_| TYNRA_STATUS_OUT_OF_MEMORY)?;
+    payload.extend_from_slice(&stdout_record);
+    encode_record(VALUE_SEQUENCE, count, &payload)
 }
 
 /// The wire tag, zero-padded LE payload, and payload width of one scalar
