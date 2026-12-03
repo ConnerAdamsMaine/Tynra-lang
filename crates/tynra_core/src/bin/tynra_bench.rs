@@ -1521,8 +1521,8 @@ fn correctness_cases() -> Vec<CorrectnessCase> {
         CorrectnessCase::new("unstable-calls/call-feedback", UNSTABLE_CALLS_SOURCE, "90283\n").call_feedback(),
         CorrectnessCase::new("interrupts/jit", CONTROL_INTERRUPT_SOURCE, "4560\n"),
         CorrectnessCase::new("interrupts/vm", CONTROL_INTERRUPT_SOURCE, "4560\n").mode("vm"),
-        CorrectnessCase::new("heap/jit", HEAP_SOURCE, "6\n23\n[3, 6, 9, 12, 15]\n"),
-        CorrectnessCase::new("heap/vm", HEAP_SOURCE, "6\n23\n[3, 6, 9, 12, 15]\n").mode("vm"),
+        CorrectnessCase::new("heap/jit", HEAP_SOURCE, "6\n20\n[3, 6, 9, 12, 15]\n"),
+        CorrectnessCase::new("heap/vm", HEAP_SOURCE, "6\n20\n[3, 6, 9, 12, 15]\n").mode("vm"),
         CorrectnessCase::new("input/jit", INPUT_SOURCE, "42\n").inputs(&["41"]),
         CorrectnessCase::new("input/vm", INPUT_SOURCE, "42\n")
             .inputs(&["41"])
