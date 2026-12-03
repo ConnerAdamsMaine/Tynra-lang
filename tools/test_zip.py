@@ -1,18 +1,30 @@
 #!/usr/bin/env python3
 from __future__ import annotations
 
+import io
 import sys
-import tarfile
 import tempfile
 import unittest
 import zipfile
+from contextlib import redirect_stdout
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import zip as zip_tool
 
 
-class ArchiveToolTests(unittest.TestCase):
+def run_tool(*args: str) -> int:
+    with io.StringIO() as captured:
+        with redirect_stdout(captured):
+            return zip_tool.main(list(args))
+
+
+def zip_file_names(archive_path: Path) -> list[str]:
+    with zipfile.ZipFile(archive_path) as archive:
+        return sorted(info.filename for info in archive.infolist() if not info.is_dir())
+
+
+class ZipToolTests(unittest.TestCase):
     def test_zip_respects_root_and_nested_gitignore_rules(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp) / "project"
@@ -31,13 +43,10 @@ class ArchiveToolTests(unittest.TestCase):
             (root / "src" / "important.log").write_text("keep\n", encoding="utf-8")
             out = Path(tmp) / "bundle.zip"
 
-            zip_tool.create_archive([root], out, "zip")
-
-            with zipfile.ZipFile(out) as archive:
-                names = sorted(archive.namelist())
+            self.assertEqual(run_tool(str(root), "-o", str(out)), 0)
 
             self.assertEqual(
-                names,
+                zip_file_names(out),
                 [
                     "project/.gitignore",
                     "project/app.py",
@@ -63,13 +72,10 @@ class ArchiveToolTests(unittest.TestCase):
             (root / "nested" / "view.generated").write_text("drop\n", encoding="utf-8")
             out = Path(tmp) / "bundle.zip"
 
-            zip_tool.create_archive([root], out, "zip")
-
-            with zipfile.ZipFile(out) as archive:
-                names = sorted(archive.namelist())
+            self.assertEqual(run_tool(str(root), "-o", str(out)), 0)
 
             self.assertEqual(
-                names,
+                zip_file_names(out),
                 [
                     "project/.gitignore",
                     "project/.zipignore",
@@ -79,47 +85,40 @@ class ArchiveToolTests(unittest.TestCase):
                 ],
             )
 
-    def test_tar_gz_supports_multiple_inputs_and_single_files(self) -> None:
+    def test_contents_only_omits_the_project_root_folder(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
-            base = Path(tmp)
-            first = base / "first.txt"
-            second_dir = base / "second"
-            first.write_text("one\n", encoding="utf-8")
-            second_dir.mkdir()
-            (second_dir / "two.txt").write_text("two\n", encoding="utf-8")
-            out = base / "bundle.tar.gz"
+            root = Path(tmp) / "source"
+            root.mkdir()
+            (root / "file.txt").write_text("data\n", encoding="utf-8")
+            out = Path(tmp) / "bundle.zip"
 
-            zip_tool.create_archive([first, second_dir], out, "tar.gz")
+            self.assertEqual(run_tool(str(root), "--contents-only", "-o", str(out)), 0)
 
-            with tarfile.open(out, "r:gz") as archive:
-                names = sorted(member.name for member in archive.getmembers() if member.isfile())
+            self.assertEqual(zip_file_names(out), ["file.txt"])
 
-            self.assertEqual(names, ["first.txt", "second/two.txt"])
-
-    def test_output_name_infers_tar_gz_format_without_format_flag(self) -> None:
-        with tempfile.TemporaryDirectory() as tmp:
-            base = Path(tmp)
-            source = base / "source"
-            source.mkdir()
-            (source / "file.txt").write_text("data\n", encoding="utf-8")
-            out = base / "named-output.tar.gz"
-
-            self.assertEqual(zip_tool.infer_format(out, None), "tar.gz")
-            zip_tool.create_archive([source], out)
-
-            with tarfile.open(out, "r:gz") as archive:
-                names = sorted(member.name for member in archive.getmembers() if member.isfile())
-
-            self.assertEqual(names, ["source/file.txt"])
-
-    def test_refuses_output_inside_scraped_directory_when_not_ignored(self) -> None:
+    def test_default_output_lands_alongside_the_project_root(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp) / "project"
             root.mkdir()
             (root / "file.txt").write_text("data\n", encoding="utf-8")
 
-            with self.assertRaisesRegex(ValueError, "output archive is inside input directory"):
-                zip_tool.create_archive([root], root / "bundle.zip", "zip")
+            self.assertEqual(run_tool(str(root)), 0)
+
+            default_output = Path(tmp) / "project.zip"
+            self.assertTrue(default_output.is_file())
+            self.assertEqual(zip_file_names(default_output), ["project/file.txt"])
+
+    def test_output_inside_project_directory_is_excluded_from_itself(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp) / "project"
+            root.mkdir()
+            (root / "file.txt").write_text("data\n", encoding="utf-8")
+            out = root / "bundle.zip"
+
+            self.assertEqual(run_tool(str(root), "-o", str(out)), 0)
+
+            self.assertTrue(out.is_file())
+            self.assertEqual(zip_file_names(out), ["project/file.txt"])
 
 
 if __name__ == "__main__":

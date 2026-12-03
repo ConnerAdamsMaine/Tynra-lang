@@ -1,16 +1,12 @@
+// Manual smoke check for the generated tynra_v2.h ABI header. This file is not
+// wired into any build system; compile and run it with a gcc-class compiler:
+//   zig cc -std=c11 -Wall -Wextra -Werror -Icrates/tynra_core/include crates/tynra_core/tests/header_smoke.c -o header_smoke && ./header_smoke
+// Runtime checks instead of _Static_assert so MSVC (cl.exe) can also compile it.
+
 #include "tynra_v2.h"
 
 #include <stddef.h>
 #include <stdint.h>
-
-_Static_assert(sizeof(TynraStatus) == 4, "TynraStatus must be 32 bits");
-_Static_assert(sizeof(TynraRuntimeHandle) == 8, "runtime handles must be 64 bits");
-_Static_assert(sizeof(TynraHandle) == 8, "VM handles must be 64 bits");
-_Static_assert(sizeof(((TynraBuffer *)0)->length) == 8, "buffer length must be 64 bits");
-_Static_assert(sizeof(((TynraMutableBuffer *)0)->capacity) == 8,
-               "buffer capacity must be 64 bits");
-_Static_assert(offsetof(TynraOwnedBuffer, owner_token) > offsetof(TynraOwnedBuffer, capacity),
-               "owned buffer field order changed");
 
 int tynra_v2_header_smoke(void) {
     TynraBuffer input = {NULL, 0};
@@ -24,6 +20,32 @@ int tynra_v2_header_smoke(void) {
     (void)owned;
     (void)runtime;
     (void)written;
-    return TYNRA_V2_ABI_VERSION == UINT32_C(0x00020002) ? 0 : 1;
+
+    int failures = 0;
+    if (sizeof(TynraStatus) != 4) {
+        failures |= 1;  // TynraStatus must be 32 bits.
+    }
+    if (sizeof(TynraRuntimeHandle) != 8) {
+        failures |= 2;  // Runtime handles must be 64 bits.
+    }
+    if (sizeof(TynraHandle) != 8) {
+        failures |= 4;  // VM handles must be 64 bits.
+    }
+    if (sizeof(((TynraBuffer *)0)->length) != 8) {
+        failures |= 8;  // Buffer length must be 64 bits.
+    }
+    if (sizeof(((TynraMutableBuffer *)0)->capacity) != 8) {
+        failures |= 16;  // Buffer capacity must be 64 bits.
+    }
+    if (offsetof(TynraOwnedBuffer, owner_token) <= offsetof(TynraOwnedBuffer, capacity)) {
+        failures |= 32;  // Owned buffer field order changed.
+    }
+    if (TYNRA_V2_ABI_VERSION != UINT32_C(0x00020002)) {
+        failures |= 64;
+    }
+    return failures;
 }
 
+int main(void) {
+    return tynra_v2_header_smoke();
+}
