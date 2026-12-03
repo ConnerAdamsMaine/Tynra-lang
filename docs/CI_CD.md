@@ -46,7 +46,7 @@ The matching standalone check is `rustup run nightly-2026-09-26 cargo fmt --all 
 ## Scripts
 
 - `scripts/consumer_compile.sh`, `consumer_smoke.sh`, `consumer_smoke_msvc.sh`, `check_abi_drift.sh` -- all `#!/usr/bin/env bash`, fail hard (no `||` fallback), use `CARGO_TARGET_DIR`.
-- `scripts/.archive/` holds legacy single-line wrappers (`ci_gate.sh`, `consumer-compile.ps1`) -- do not create new one-line `cargo make <x>` wrappers; call `cargo make` directly.
+- Do not create new one-line `cargo make <x>` wrappers; call `cargo make` directly. (The legacy single-line wrappers that used to live under `scripts/.archive/` were removed.)
 - Workflows use `shell: bash` on all runners (including `windows-latest`); no `pwsh` except mold setup needs.
 
 ## Workflows

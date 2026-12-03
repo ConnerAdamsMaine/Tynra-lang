@@ -122,9 +122,8 @@ C++, and Rust consumer fixtures:
 
 ```sh
 uv run --no-project python -m unittest discover -s Tools -p 'test_*.py'
-bash scripts/consumer-compile.sh                 # Unix
-powershell -File scripts/consumer-compile.ps1    # Windows
-bash scripts/consumer-smoke.sh                   # Unix native C smoke
+bash scripts/consumer_compile.sh                 # Unix (needs an MSVC dev prompt or a cc-class compiler on PATH)
+bash scripts/consumer_smoke_msvc.sh              # Windows MSVC native C smoke
 ```
 
 CI runs the C smoke executable with native compilers on Ubuntu, macOS, and
