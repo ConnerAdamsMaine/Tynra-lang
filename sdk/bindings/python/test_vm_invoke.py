@@ -48,11 +48,11 @@ class VmInvokeRequestTests(unittest.TestCase):
 class VmInvokeSuccessEnvelopeTests(unittest.TestCase):
     def test_success_reader_decodes_the_sequence_stdout_envelope(self) -> None:
         result = sdk.value_record(9, struct.pack("<q", 7))
-        frame = successful_invoke_response([result, sdk.utf8_value("hello\\n")])
+        frame = successful_invoke_response([result, sdk.utf8_value("hello\n")])
         header, decoded, stdout = sdk.parse_vm_invoke_response(frame)
         self.assertEqual(header.status, sdk.STATUS_OK)
         self.assertEqual(decoded, result)
-        self.assertEqual(stdout, "hello\\n")
+        self.assertEqual(stdout, "hello\n")
 
         # No output is the canonical zero-length stdout record; a count-1
         # envelope carries no result record.
@@ -78,7 +78,7 @@ class VmInvokeSuccessEnvelopeTests(unittest.TestCase):
         # Data trails the envelope: the sequence payload no longer ends the
         # frame.
         trailing = bytearray(frame)
-        trailing.extend(b"\\x00" * 8)
+        trailing.extend(b"\x00" * 8)
         trailing[20:24] = struct.pack("<I", len(trailing) - sdk.HEADER_BYTES)
         with self.assertRaisesRegex(ValueError, "trailing"):
             sdk.parse_vm_invoke_response(bytes(trailing))

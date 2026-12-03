@@ -11,6 +11,7 @@ mod values;
 mod wire;
 
 use core::ptr;
+use std::io::Write;
 use std::panic::{AssertUnwindSafe, catch_unwind};
 
 pub use artifact::{ArtifactError, decode as decode_binary_artifact};
@@ -304,14 +305,19 @@ pub unsafe extern "C" fn tynra_v2_call(
                         return Err(TYNRA_STATUS_INVALID_ARGUMENT);
                     }
                     // Stdout is captured rather than discarded so the
-                    // success envelope can return it (schema minor 2).
-                    let mut stdout = Vec::new();
+                    // success envelope can return it (schema minor 2). The
+                    // capture is bounded: the runtime's print path maps write
+                    // errors into invoke errors, so a program that prints past
+                    // the declared result budget takes the bounded VM_TRAP arm
+                    // instead of allocating unbounded host memory before the
+                    // post-dispatch bound check.
+                    let mut stdout = BoundedCapture::new(request.max_result_bytes as usize);
                     let value = session
                         .execution
                         .invoke_function_with_fuel(export.function_index, arguments, &mut stdout, request.fuel)
                         .map_err(|_| TYNRA_STATUS_VM_TRAP)?;
                     let result = encode_invocation_result(session, &value)?;
-                    values::encode_invocation_envelope(result, &stdout)
+                    values::encode_invocation_envelope(result, &stdout.sink)
                 });
                 match result {
                     Ok(result) if result.len() <= request.max_result_bytes as usize => {
@@ -382,6 +388,46 @@ pub unsafe extern "C" fn tynra_v2_call(
         }
         TYNRA_STATUS_OK
     })
+}
+
+/// Bounds the stdout capture for one `VM_INVOKE`. The runtime's print path
+/// (`Op::Print` -> `runtime_print`) propagates write errors as runtime
+/// errors, and the dispatcher maps those to the bounded `VM_TRAP` response,
+/// so a program printing past the declared result budget traps before it can
+/// spend more fuel (or host memory) printing. The limit is the declared
+/// `max_result_bytes`; the envelope is still post-checked against the same
+/// bound, since its record headers and padding can exceed a full capture.
+struct BoundedCapture {
+    sink:  Vec<u8>,
+    limit: usize,
+}
+
+impl BoundedCapture {
+    fn new(limit: usize) -> Self {
+        Self {
+            sink: Vec::new(),
+            limit,
+        }
+    }
+}
+
+impl Write for BoundedCapture {
+    fn write(&mut self, buf: &[u8]) -> std::io::Result<usize> {
+        if self
+            .sink
+            .len()
+            .checked_add(buf.len())
+            .is_none_or(|total| total > self.limit)
+        {
+            return Err(std::io::Error::new(std::io::ErrorKind::WriteZero, "stdout capture exceeds max_result_bytes"));
+        }
+        self.sink.extend_from_slice(buf);
+        Ok(buf.len())
+    }
+
+    fn flush(&mut self) -> std::io::Result<()> {
+        Ok(())
+    }
 }
 
 fn checked_length(length: u64) -> Result<usize, TynraStatus> {
