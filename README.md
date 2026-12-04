@@ -46,6 +46,10 @@ See the [publication checklist](docs/CI_CD.md#cratesio-publication).
 > **Repository history note:** Multiple recent failed rebases, and
 > subsequent rebase fixes, ruined the commit history. This repository has
 > nevertheless been in active development for almost eight months.
+> A z.ai model broke the Git DAG, and proper reconstruction could not be
+> achieved. Commit dates are not trustworthy; author dates are the source
+> of truth.
+>
 > **Tynra v2 Development Update**
 >
 > With the successful v1 release line locked in, active development has
