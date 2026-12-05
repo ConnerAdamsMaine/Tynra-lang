@@ -69,12 +69,11 @@ fn main() -> std::io::Result<()> {
     request_status_nonzero[16..20].copy_from_slice(&1u32.to_le_bytes());
     write(&output, "invalid_request_status_nonzero.bin", &request_status_nonzero)?;
 
-    // Minor 3 is above the library's own minor: schema_minor must stay
-    // pinned to one value above the supported minor so the vector keeps
-    // exercising UNSUPPORTED_VERSION rejection across minor bumps.
-    let mut schema_minor_3 = request(0x0000, 0x9192_9394_9596_9798, &[]);
-    schema_minor_3[6..8].copy_from_slice(&3u16.to_le_bytes());
-    write(&output, "invalid_schema_minor_3.bin", &schema_minor_3)?;
+    // Keep this vector pinned one minor above the library's support level so
+    // it continues to exercise UNSUPPORTED_VERSION rejection across bumps.
+    let mut schema_minor_5 = request(0x0000, 0x9192_9394_9596_9798, &[]);
+    schema_minor_5[6..8].copy_from_slice(&5u16.to_le_bytes());
+    write(&output, "invalid_schema_minor_5.bin", &schema_minor_5)?;
 
     let mut payload_length_off_by_one = request(0x0000, 0xa1a2_a3a4_a5a6_a7a8, &[0u8; 8]);
     payload_length_off_by_one[20..24].copy_from_slice(&9u32.to_le_bytes());

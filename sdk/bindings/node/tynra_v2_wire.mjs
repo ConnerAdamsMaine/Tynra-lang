@@ -2,9 +2,10 @@
 
 export const SCHEMA_MAJOR = 2;
 // Highest schema minor this codec decodes; the library rejects senders above
-// its own minor, so responses carry minor <= this value. Minor 2 makes the
-// VM_INVOKE success payload one Sequence stdout envelope.
-export const SCHEMA_MINOR_SUPPORTED = 2;
+// its own minor, so responses carry minor <= this value. Minor 2 adds the
+// VM_INVOKE stdout envelope; minor 3 adds fixed-width Unicode Char, and
+// minor 4 adds typed Struct and Map aggregate records.
+export const SCHEMA_MINOR_SUPPORTED = 4;
 export const HEADER_BYTES = 32;
 export const VALUE_HEADER_BYTES = 16;
 export const MAX_FRAME_BYTES = 64 * 1024 * 1024;
@@ -21,10 +22,13 @@ export const MAX_RESULT_BYTES = 16 * 1024 * 1024;
 
 export const VALUE_U32 = 4;
 export const VALUE_U64 = 5;
+export const VALUE_CHAR = 19;
 export const VALUE_BYTES = 12;
 export const VALUE_UTF8 = 13;
 export const VALUE_HANDLE = 14;
 export const VALUE_SEQUENCE = 17;
+export const VALUE_STRUCT = 20;
+export const VALUE_MAP = 21;
 
 export const ARTIFACT_FORMAT_TLBC = 1;
 export const ARTIFACT_FORMAT_COMPILER_BINARY = 2;
@@ -87,6 +91,41 @@ export function u32Value(value) {
   return valueRecord(VALUE_U32, payload);
 }
 
+export function charValue(value) {
+  if (typeof value !== "string" || [...value].length !== 1) {
+    throw new TypeError("char value must contain exactly one Unicode scalar");
+  }
+  const scalar = value.codePointAt(0);
+  if (scalar >= 0xd800 && scalar <= 0xdfff) {
+    throw new TypeError("char value must not be a surrogate");
+  }
+  const payload = new ArrayBuffer(4);
+  new DataView(payload).setUint32(0, scalar, true);
+  return valueRecord(VALUE_CHAR, payload);
+}
+
+export function parseCharValue(record) {
+  const bytes = bytesOf(record);
+  if (bytes.byteLength !== 24) {
+    throw new RangeError("Char record must have a 24-byte canonical length");
+  }
+  const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+  const scalar = view.getUint32(16, true);
+  if (
+    view.getUint16(0, true) !== VALUE_CHAR ||
+    view.getUint16(2, true) !== 0 ||
+    view.getUint32(4, true) !== 4 ||
+    view.getBigUint64(8, true) !== 0n ||
+    bytes.subarray(20).some((byte) => byte !== 0)
+  ) {
+    throw new TypeError("value record is not a canonical Char value");
+  }
+  if (scalar > 0x10ffff || (scalar >= 0xd800 && scalar <= 0xdfff)) {
+    throw new RangeError("Char value is not a Unicode scalar");
+  }
+  return String.fromCodePoint(scalar);
+}
+
 export function u64Value(value) {
   const payload = new ArrayBuffer(8);
   new DataView(payload).setBigUint64(0, checkedU64(value, "value"), true);
@@ -98,6 +137,52 @@ export function sequenceValue(values) {
     throw new TypeError("sequence values must be an array of encoded records");
   }
   return valueRecord(VALUE_SEQUENCE, concatenate(values), BigInt(values.length));
+}
+
+export function structValue(fields) {
+  if (!Array.isArray(fields)) {
+    throw new TypeError("struct fields must be an array of [name, encoded value] pairs");
+  }
+  const names = new Set();
+  const parts = [];
+  for (const field of fields) {
+    if (!Array.isArray(field) || field.length !== 2) {
+      throw new TypeError("each struct field must be a [name, encoded value] pair");
+    }
+    const [name, value] = field;
+    if (typeof name !== "string" || name.length === 0) {
+      throw new TypeError("struct field names must be nonempty strings");
+    }
+    for (const character of name) {
+      const scalar = character.codePointAt(0);
+      if (scalar >= 0xd800 && scalar <= 0xdfff) {
+        throw new TypeError("struct field names must contain valid Unicode scalars");
+      }
+    }
+    if (names.has(name)) throw new TypeError(`duplicate struct field ${JSON.stringify(name)}`);
+    names.add(name);
+    const encodedName = new TextEncoder().encode(name);
+    if (encodedName.byteLength > U16_MAX) throw new RangeError("struct field name exceeds 65535 UTF-8 bytes");
+    const header = new Uint8Array(8);
+    new DataView(header.buffer).setUint16(0, encodedName.byteLength, true);
+    const namePadding = (-(8 + encodedName.byteLength)) & 7;
+    parts.push(header, encodedName, new Uint8Array(namePadding), bytesOf(value));
+  }
+  return valueRecord(VALUE_STRUCT, concatenate(parts), BigInt(fields.length));
+}
+
+export function mapValue(entries) {
+  if (!Array.isArray(entries)) {
+    throw new TypeError("map entries must be an array of [encoded key, encoded value] pairs");
+  }
+  const records = [];
+  for (const entry of entries) {
+    if (!Array.isArray(entry) || entry.length !== 2) {
+      throw new TypeError("each map entry must be an [encoded key, encoded value] pair");
+    }
+    records.push(entry[0], entry[1]);
+  }
+  return valueRecord(VALUE_MAP, concatenate(records), BigInt(entries.length));
 }
 
 export function handleValue(handle) {

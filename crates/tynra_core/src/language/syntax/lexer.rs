@@ -195,6 +195,7 @@ fn two_char_token(text: &str) -> Option<TokenKind> {
         "<=" => TokenKind::Lte,
         ">=" => TokenKind::Gte,
         "->" => TokenKind::Arrow,
+        "::" => TokenKind::ColonColon,
         _ => return None,
     })
 }
@@ -219,6 +220,8 @@ fn single_char_token(ch: u8) -> Option<TokenKind> {
         b'.' => TokenKind::Dot,
         b',' => TokenKind::Comma,
         b':' => TokenKind::Colon,
+        b'&' => TokenKind::Amp,
+        b'|' => TokenKind::Pipe,
         _ => return None,
     })
 }

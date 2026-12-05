@@ -498,7 +498,16 @@ impl TynraHeap {
 
     pub(crate) fn alloc_map(&mut self, entries: Vec<(Value, Value)>) -> Result<HeapRef> {
         let vec = encode_into_ralloc_map_vec(&entries)?;
-        self.alloc_data(HeapData::Map(MapData::new(vec)))
+        let mut map = MapData::new(vec);
+        for (index, (key, _)) in entries.iter().enumerate() {
+            if let Some(key) = crate::execution::runtime::stdlib::canonical_map_key(self, key)? {
+                map.index.insert(key, index);
+            }
+            if matches!(key, Value::Pointer(_)) {
+                map.pointer_indices.push(index);
+            }
+        }
+        self.alloc_data(HeapData::Map(map))
     }
 
     pub(crate) fn alloc_struct(

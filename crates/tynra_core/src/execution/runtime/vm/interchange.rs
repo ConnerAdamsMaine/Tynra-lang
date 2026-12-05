@@ -1,22 +1,28 @@
 use super::VM;
-use crate::execution::runtime::heap::{heap_str, iter_array_values};
+use crate::execution::runtime::heap::{decode_map_entries, heap_str, iter_array_values};
 use crate::{HeapData, Result, RuntimeValue, TynraError};
 
-/// Owned host data for the interpreter's string, buffer and array adapters.
-/// This is a Rust API, not a stable ABI or native heap-layout description.
-/// Array elements containing heap references must originate from the same VM.
+/// Owned host data for the interpreter's string, buffer, array, struct and map
+/// adapters. This is a Rust API, not a stable ABI or native heap-layout
+/// description. Nested heap references must originate from the same VM.
 #[derive(Debug, Clone, PartialEq)]
 #[non_exhaustive]
 pub enum VmHeapValue {
     String(String),
+    Char(char),
     Bytes(Vec<u8>),
     Array(Vec<RuntimeValue>),
+    Struct {
+        type_name: String,
+        fields:    Vec<(String, RuntimeValue)>,
+    },
+    Map(Vec<(RuntimeValue, RuntimeValue)>),
 }
 
 impl VM {
     /// Copy host data into this VM's existing heap under its execution limits.
-    /// Nested array heap references are shallow, VM-local references; the
-    /// caller must not pass values originating from another VM. Foreign
+    /// Nested heap references are shallow, VM-local references; the caller
+    /// must not pass values originating from another VM. Foreign
     /// interfaces must enforce this provenance through their handle tables.
     ///
     /// # Errors
@@ -25,14 +31,19 @@ impl VM {
         let mut heap = self.context.heap();
         let reference = match value {
             VmHeapValue::String(text) => heap.alloc_string(text)?,
+            VmHeapValue::Char(scalar) => heap.alloc_char(u32::from(scalar))?,
             VmHeapValue::Bytes(bytes) => heap.alloc_buffer_with(bytes)?,
             VmHeapValue::Array(values) => {
-                for value in &values {
-                    if matches!(value, RuntimeValue::Heap(_)) {
-                        heap.get(value)?;
-                    }
-                }
+                validate_nested_values(&heap, values.iter())?;
                 heap.alloc_array(values)?
+            }
+            VmHeapValue::Struct { type_name, fields } => {
+                validate_nested_values(&heap, fields.iter().map(|(_, value)| value))?;
+                heap.alloc_struct(type_name, fields)?
+            }
+            VmHeapValue::Map(entries) => {
+                validate_nested_values(&heap, entries.iter().flat_map(|(key, value)| [key, value]))?;
+                heap.alloc_map(entries)?
             }
         };
         Ok(RuntimeValue::Heap(reference))
@@ -57,6 +68,11 @@ impl VM {
                 output.push_str(text);
                 Ok(VmHeapValue::String(output))
             }
+            HeapData::Char(scalar) => {
+                let scalar = char::from_u32(*scalar)
+                    .ok_or_else(|| TynraError::runtime("Heap contains an invalid Unicode scalar value"))?;
+                Ok(VmHeapValue::Char(scalar))
+            }
             HeapData::Buffer(bytes) => {
                 let mut output = Vec::new();
                 output
@@ -73,7 +89,21 @@ impl VM {
                 output.extend(iter_array_values(values));
                 Ok(VmHeapValue::Array(output))
             }
-            _ => Err(TynraError::runtime("Heap value is not a string, buffer or array")),
+            HeapData::Struct(record) => {
+                Ok(VmHeapValue::Struct {
+                    type_name: heap.get(value)?.type_name.clone(),
+                    fields:    record.fields(),
+                })
+            }
+            HeapData::Record(record) => {
+                Ok(VmHeapValue::Struct {
+                    type_name: heap.get(value)?.type_name.clone(),
+                    fields:    record.fields(),
+                })
+            }
+            HeapData::Map(entries) => Ok(VmHeapValue::Map(decode_map_entries(entries))),
+            HeapData::Dictionary(entries) => Ok(VmHeapValue::Map(decode_map_entries(entries))),
+            _ => Err(TynraError::runtime("Heap value is not a supported interchange type")),
         }
     }
 
@@ -87,4 +117,16 @@ impl VM {
     pub fn release_heap_value(&mut self, value: &RuntimeValue) -> Result<()> {
         self.context.heap().free(value)
     }
+}
+
+fn validate_nested_values<'a>(
+    heap: &crate::TynraHeap,
+    values: impl IntoIterator<Item = &'a RuntimeValue>,
+) -> Result<()> {
+    for value in values {
+        if matches!(value, RuntimeValue::Heap(_)) {
+            heap.get(value)?;
+        }
+    }
+    Ok(())
 }

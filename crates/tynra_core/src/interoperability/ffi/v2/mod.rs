@@ -32,9 +32,12 @@ pub use wire::{
     OPCODE_VM_INVOKE,
     SCHEMA_MAJOR,
     SCHEMA_MINOR,
+    VALUE_CHAR,
     VALUE_HEADER_BYTES,
+    VALUE_MAP,
     VALUE_SEQUENCE,
     VALUE_SLICE,
+    VALUE_STRUCT,
     VALUE_UNIT,
     VALUE_UTF8,
     ValueCursor,
@@ -454,7 +457,26 @@ fn encode_invocation_result(session: &mut session::VmSession, value: &RuntimeVal
                 .map_err(|_| TYNRA_STATUS_INVALID_ARGUMENT)?;
             match heap_value {
                 VmHeapValue::Array(elements) => values::encode_slice_result(&elements),
+                VmHeapValue::Char(scalar) => values::encode_char_result(scalar),
                 VmHeapValue::String(text) => values::encode_utf8_result(&text),
+                VmHeapValue::Struct { fields, .. } => {
+                    let mut copier = |nested: &RuntimeValue| {
+                        session
+                            .execution
+                            .copy_heap_value(nested)
+                            .map_err(|_| TYNRA_STATUS_INVALID_ARGUMENT)
+                    };
+                    values::encode_struct_result(&fields, &mut copier)
+                }
+                VmHeapValue::Map(entries) => {
+                    let mut copier = |nested: &RuntimeValue| {
+                        session
+                            .execution
+                            .copy_heap_value(nested)
+                            .map_err(|_| TYNRA_STATUS_INVALID_ARGUMENT)
+                    };
+                    values::encode_map_result(&entries, &mut copier)
+                }
                 VmHeapValue::Bytes(_) => Err(TYNRA_STATUS_INVALID_ARGUMENT),
             }
         }

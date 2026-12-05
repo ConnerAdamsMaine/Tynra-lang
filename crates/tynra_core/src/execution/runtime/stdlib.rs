@@ -285,7 +285,7 @@ fn validate_map_pointer_base(
     }
 }
 
-fn canonical_map_key(heap: &TynraHeap, value: &Value) -> Result<Option<MapKey>> {
+pub(crate) fn canonical_map_key(heap: &TynraHeap, value: &Value) -> Result<Option<MapKey>> {
     match value {
         Value::I64(_) | Value::U8(_) | Value::U16(_) | Value::U32(_) => {
             Ok(Some(MapKey::Integer(runtime_integer_value(value, "map key")?)))

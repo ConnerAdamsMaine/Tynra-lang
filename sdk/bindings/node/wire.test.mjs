@@ -11,20 +11,27 @@ import {
   OPCODE_PROGRAM_LOAD,
   OPCODE_VM_INVOKE,
   OPCODE_VM_CREATE,
+  VALUE_CHAR,
+  VALUE_MAP,
   VALUE_SEQUENCE,
+  VALUE_STRUCT,
   VALUE_UTF8,
   handleValue,
   makeRequest,
   makeVmInvokeRequest,
   makeVmCreateRequest,
+  parseCharValue,
   parseFrame,
   parseHandleResponse,
   parseUtf8Value,
   parseVmInvokeResponse,
   VALUE_HEADER_BYTES,
   sequenceValue,
+  structValue,
+  mapValue,
   u64Value,
   valueRecord,
+  charValue,
   utf8Value,
 } from "./tynra_v2_wire.mjs";
 
@@ -108,6 +115,43 @@ test("handle response parser preserves full u64 values in offset views", () => {
     parseHandleResponse(storage.subarray(8, 8 + encoded.byteLength)),
     0xfedc_ba98_7654_3210n,
   );
+});
+
+test("Struct and Map values encode distinct typed aggregate records", () => {
+  const structure = new Uint8Array(structValue([["x", u64Value(7n)]]));
+  assert.equal(new DataView(structure.buffer).getUint16(0, true), VALUE_STRUCT);
+  assert.equal(new DataView(structure.buffer).getBigUint64(8, true), 1n);
+  assert.equal(new DataView(structure.buffer).getUint16(16, true), 1);
+  assert.equal(new TextDecoder().decode(structure.subarray(24, 25)), "x");
+  assert.equal(new DataView(structure.buffer).getUint16(32, true), 5);
+
+  const mapping = new Uint8Array(mapValue([[utf8Value("k"), charValue("🦀")]]));
+  assert.equal(new DataView(mapping.buffer).getUint16(0, true), VALUE_MAP);
+  assert.equal(new DataView(mapping.buffer).getBigUint64(8, true), 1n);
+  assert.equal(new DataView(mapping.buffer).getUint16(16, true), VALUE_UTF8);
+  assert.equal(new DataView(mapping.buffer).getUint16(40, true), VALUE_CHAR);
+
+  assert.throws(() => structValue([["x", u64Value(1n)], ["x", u64Value(2n)]]), /duplicate struct field/);
+  assert.throws(() => structValue([["", u64Value(1n)]]), /nonempty strings/);
+});
+
+test("Char values encode Unicode scalars as fixed-width little-endian u32", () => {
+  for (const scalar of ["A", "☃", "🦀", "\u{10ffff}"]) {
+    const encoded = new Uint8Array(charValue(scalar));
+    const view = new DataView(encoded.buffer);
+    assert.equal(view.getUint16(0, true), VALUE_CHAR);
+    assert.equal(view.getUint32(4, true), 4);
+    assert.equal(view.getUint32(16, true), scalar.codePointAt(0));
+    assert.equal(parseCharValue(encoded), scalar);
+  }
+  assert.throws(() => charValue(""), /one Unicode scalar/);
+  assert.throws(() => charValue("ab"), /one Unicode scalar/);
+  assert.throws(() => charValue("\ud800"), /surrogate/);
+  for (const scalar of [0xd800, 0xdfff, 0x110000]) {
+    const invalid = new Uint8Array(charValue("A"));
+    new DataView(invalid.buffer).setUint32(16, scalar, true);
+    assert.throws(() => parseCharValue(invalid), /Unicode scalar/);
+  }
 });
 
 test("UTF-8 values encode canonical UTF-8 bytes and zero padding", () => {

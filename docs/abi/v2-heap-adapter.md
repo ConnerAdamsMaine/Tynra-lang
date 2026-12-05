@@ -2,15 +2,18 @@
 
 `VM::import_heap_value`, `VM::copy_heap_value` and `VM::release_heap_value`
 provide narrow access to the existing interpreter heap. `VmHeapValue` carries
-owned strings, byte buffers and arrays of `RuntimeValue`. This is a Rust
-integration API for the argument-conversion candidates, not a stable C layout
-and not a new allocator or ownership system.
+owned strings, Unicode scalar `char` values, byte buffers, arrays, named
+Struct fields with a retained type name, and ordered Map key/value entries of
+`RuntimeValue`. This is a Rust integration API for typed native conversion,
+not a stable C layout and not a new allocator or ownership system.
 
 Import forwards to existing allocation methods and therefore uses the VM's
 heap byte/object limits. Copy produces host-owned storage with fallible
 reservation, so no borrowed heap storage or lock escapes. Array copies are
 shallow: nested heap references remain VM-local and require separate copying
-if a foreign response needs a recursive value representation.
+if a foreign response needs a recursive value representation. Struct and Map
+snapshots preserve field/entry order and shallow nested VM-local references.
+Struct names and map keys are carried as owned Rust values, not JSON.
 
 Release invokes the language heap's existing explicit free operation. It
 invalidates every alias to that object and does not recursively free children.
@@ -25,15 +28,16 @@ used to decode a foreign integer as a heap reference; v2 handles must carry
 and validate VM ownership before calling it. Native heap addresses, record
 layouts and encoded internal array slots are not exposed by this adapter.
 
-The forwarding methods are mechanically necessary compatibility work shared
-by the three invocation candidates. They do not select tagged, packed or
-stack-based interchange, and no performance advantage is claimed. Structs,
-enums and other heap variants still need explicit conversion support.
+These adapters do not select a packed or stack-based interchange, and no
+performance advantage is claimed. Struct and Map support uses direct typed
+Rust values; it does not serialize native SDK values through JSON. Enum values
+and other unsupported heap variants still need explicit conversion support.
 
 Three tests in `crates/tynra_core/tests/vm_interchange.rs` cover:
 
 - Identity-function arguments/results for UTF-8 strings with embedded NULs,
-  arbitrary bytes, signed integer arrays and empty containers.
+  Unicode scalar chars, arbitrary bytes, signed integer arrays, named structs,
+  ordered maps, and empty containers.
 - Shallow nested references, stale children, wrong-type access and repeated
   release rejection.
 - Heap byte/object caps, capacity after failed import and generation checks

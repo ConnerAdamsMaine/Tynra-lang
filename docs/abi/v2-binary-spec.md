@@ -179,6 +179,44 @@ read the envelope with an opcode-specific success reader.
 Reference C, Python, and Node implementations live under
 `sdk/bindings/` and are checked against the committed golden vectors.
 
+Schema minor 3 adds `Char` (tag 19): exactly four little-endian bytes
+containing a Unicode scalar value as `u32`, with auxiliary zero. Values in the
+surrogate range `U+D800`–`U+DFFF` and values above `U+10FFFF` are malformed.
+The tag can also serve as a packed Slice element only if a later schema minor
+explicitly adds that rule; minor 3 Char values are scalar records only.
+
+Schema minor 4 adds typed `Struct` (tag 20) and `Map` (tag 21) records. The
+auxiliary field is the field or entry count. Their value bytes are recursively
+encoded value records; nested record padding remains relative to the enclosing
+payload and must be zero. Aggregate nesting is limited to 32 levels.
+
+A Struct payload consists of exactly `count` field entries in order. Each
+entry is an eight-byte field header (`u16 name_length`, six zero reserved
+bytes), the nonempty UTF-8 field name, zero bytes to the next eight-byte
+boundary, then exactly one value record. Names are limited to 65,535 UTF-8
+bytes and must be unique within the Struct. The wire record intentionally does
+not carry a runtime type name; native APIs may retain nominal type identity.
+
+A Map payload consists of exactly `count` ordered key/value pairs, each pair
+being two consecutive value records. Keys and values use the same tagged value
+rules as every other record. The reference runtime's existing map equality and
+key eligibility rules apply after import; if equivalent supported keys occur
+more than once in an input Map, lookup resolves to the last occurrence. The
+wire preserves entry order, including repeated keys. Empty Structs and Maps
+are valid.
+
+Tags and field names are compatibility identifiers, not compiler enum
+ordinals or native layouts. New value tags require a schema-minor addition;
+unknown tags, reserved nonzero bytes, duplicate Struct names, malformed UTF-8,
+truncated nested records, count mismatches, and nonzero padding are rejected.
+No unknown field may be silently dropped. The frozen JSON C ABI response
+schemas are unchanged: existing JSON endpoints continue to represent heap
+objects as opaque heap references. Struct/Map contents cross the C boundary
+through these explicitly tagged binary records, not by extending a closed
+JSON response object. Native Rust callers use the direct typed
+`VmHeapValue::Struct` and `VmHeapValue::Map` adapters; they must not serialize
+those values to JSON as an intermediate representation.
+
 ## 5. Handles and provenance
 
 No VM pointer appears on the wire. `TynraHandle` and `TynraRuntimeHandle` are

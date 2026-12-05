@@ -40,7 +40,7 @@ int tynra_v2_header_smoke(void) {
     if (offsetof(TynraOwnedBuffer, owner_token) <= offsetof(TynraOwnedBuffer, capacity)) {
         failures |= 32;  // Owned buffer field order changed.
     }
-    if (TYNRA_V2_ABI_VERSION != UINT32_C(0x00020002)) {
+    if (TYNRA_V2_ABI_VERSION != UINT32_C(0x00020004)) {
         failures |= 64;
     }
     return failures;

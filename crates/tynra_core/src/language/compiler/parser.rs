@@ -4,6 +4,7 @@ use std::collections::{HashMap, HashSet};
 use std::rc::Rc;
 use std::sync::Arc;
 
+use crate::language::compiler::generic_constraint::{Predicate, parse_tokens as parse_constraint_tokens};
 use crate::language::decorators::Decorator;
 use crate::source::bytecode::{BytecodeSource, SourceOffset};
 use crate::{
@@ -211,6 +212,7 @@ pub(crate) struct Compiler {
     next_closure_id:        usize,
     local_function_indexes: HashMap<String, usize>,
     local_struct_indexes:   HashMap<String, usize>,
+    local_type_identities:  HashMap<String, String>,
     local_enum_names:       HashSet<String>,
     function_globals:       HashMap<String, usize>,
     captures:               Vec<Capture>,
@@ -275,8 +277,10 @@ impl Compiler {
                             permissions:      module_permissions,
                             function_exports: HashMap::new(),
                             struct_exports:   HashMap::new(),
+                            enum_exports:     HashMap::new(),
                             all_functions:    HashSet::new(),
                             all_structs:      HashSet::new(),
+                            all_enums:        HashSet::new(),
                             imports:          Vec::new(),
                             finalized:        false,
                         },
@@ -287,6 +291,23 @@ impl Compiler {
             module_filename = Some(filename.clone());
             module_qualified_name = Some(name);
         }
+        let local_type_identities = tokens
+            .iter()
+            .enumerate()
+            .filter_map(|(index, token)| {
+                if !matches!(token.kind, TokenKind::Struct | TokenKind::Enum) {
+                    return None;
+                }
+                let name = tokens.get(index + 1)?;
+                if name.kind != TokenKind::Ident {
+                    return None;
+                }
+                let full_name = module_qualified_name
+                    .as_ref()
+                    .map_or_else(|| name.text.clone(), |module| format!("{module}.{}", name.text));
+                Some((name.text.clone(), format!("@{}", full_name.replace('.', "::"))))
+            })
+            .collect();
         Ok(Self {
             tokens: tokens.into_iter(),
             eof_token: Token {
@@ -314,6 +335,7 @@ impl Compiler {
             next_closure_id: 0,
             local_function_indexes: HashMap::new(),
             local_struct_indexes: HashMap::new(),
+            local_type_identities,
             local_enum_names: HashSet::new(),
             function_globals: HashMap::new(),
             captures: Vec::new(),
@@ -426,8 +448,9 @@ impl Compiler {
         let token = self.eat(TokenKind::Export)?;
         match self.current().kind {
             TokenKind::Struct => self.struct_definition(true),
+            TokenKind::Enum => self.enum_definition(true),
             TokenKind::Fn => self.function_definition(true, decorators),
-            _ => Err(self.error("Expected function or struct declaration after export", token)),
+            _ => Err(self.error("Expected function, struct, or enum declaration after export", token)),
         }
     }
 
@@ -805,6 +828,8 @@ impl Compiler {
         self.eat(TokenKind::RBrace)?;
 
         let full_name = self.qualified_declaration_name(&name);
+        self.local_type_identities
+            .insert(name.clone(), format!("@{}", full_name.replace('.', "::")));
         let struct_index = {
             let mut state = self.shared.borrow_mut();
             if state.struct_indexes.contains_key(&full_name) {
@@ -841,12 +866,7 @@ impl Compiler {
     }
 
     /// Parses `enum Name { Variant, Variant(field, field), ... }`.
-    ///
-    /// Enum declarations are file-local only (no cross-module export, unlike
-    /// `struct`) — `exported` is accepted for call-site symmetry with
-    /// `struct_definition`/`function_definition` but currently unused.
     fn enum_definition(&mut self, exported: bool) -> Result<()> {
-        let _ = exported;
         self.eat(TokenKind::Enum)?;
         let name_token = self.eat(TokenKind::Ident)?;
         let name = name_token.text.clone();
@@ -864,6 +884,8 @@ impl Compiler {
         }
 
         let full_name = self.qualified_declaration_name(&name);
+        self.local_type_identities
+            .insert(name.clone(), format!("@{}", full_name.replace('.', "::")));
         self.eat(TokenKind::LBrace)?;
         let mut seen_variants = HashSet::new();
         let mut tag: u32 = 0;
@@ -924,7 +946,17 @@ impl Compiler {
         }
         self.eat(TokenKind::RBrace)?;
 
-        self.local_enum_names.insert(name);
+        self.local_enum_names.insert(name.clone());
+        if let Some(filename) = &self.module_filename {
+            let mut state = self.shared.borrow_mut();
+            let Some(info) = state.modules.get_mut(filename) else {
+                return Err(TynraError::compile("Internal module state error"));
+            };
+            info.all_enums.insert(name.clone());
+            if exported {
+                info.enum_exports.insert(name, full_name);
+            }
+        }
         Ok(())
     }
 
@@ -1252,8 +1284,44 @@ impl Compiler {
             }
             let constraint = if self.current().kind == TokenKind::Colon {
                 self.eat(TokenKind::Colon)?;
-                let constraint = self.eat(TokenKind::Ident)?;
-                Some(constraint.text)
+                let constraint_token = self.current().clone();
+                let constraint_start = self.tokens.as_slice();
+                let (predicate, consumed) = parse_constraint_tokens(constraint_start).map_err(|_| {
+                    self.error(
+                        "Invalid generic constraint expression or compiler limit exceeded",
+                        self.current().clone(),
+                    )
+                })?;
+                let mut unresolved_name = None;
+                predicate.for_each_type(&mut |name| {
+                    if unresolved_name.is_none() && self.resolve_type_identity(name).is_none() {
+                        unresolved_name = Some(name.to_owned());
+                    }
+                });
+                if let Some(name) = unresolved_name {
+                    let first_segment = name.split("::").next().unwrap_or(&name);
+                    let atom = constraint_start
+                        .iter()
+                        .take(consumed)
+                        .find(|token| token.kind == TokenKind::Ident && token.text == first_segment)
+                        .cloned()
+                        .unwrap_or_else(|| constraint_token.clone());
+                    return Err(
+                        self.error(format!("Unknown or inaccessible type name {name:?} in generic constraint"), atom)
+                    );
+                }
+                let resolved = predicate.map_types(&mut |name| {
+                    self.resolve_type_identity(name)
+                        .ok_or(crate::language::compiler::generic_constraint::ConstraintParseError)
+                });
+                for _ in 0..consumed {
+                    let kind = self.current().kind;
+                    self.eat(kind)?;
+                }
+                let resolved = resolved.map_err(|_| {
+                    self.error("Invalid generic constraint type name or compiler limit exceeded", constraint_token)
+                })?;
+                Some(resolved.canonical())
             } else {
                 None
             };
@@ -1469,7 +1537,11 @@ impl Compiler {
             TokenKind::Ident => {
                 if self.is_qualified_call() {
                     let namespace = self.eat(TokenKind::Ident)?;
-                    self.eat(TokenKind::Dot)?;
+                    let separator = self.current().kind;
+                    if !matches!(separator, TokenKind::Dot | TokenKind::ColonColon) {
+                        return Err(self.error("Expected module qualification separator", self.current().clone()));
+                    }
+                    self.eat(separator)?;
                     let member = self.eat(TokenKind::Ident)?;
                     self.qualified_call_expression(&namespace, &member)?;
                 } else {
@@ -1532,10 +1604,26 @@ impl Compiler {
     }
 
     fn is_qualified_call(&self) -> bool {
-        self.current().kind == TokenKind::Ident
-            && self.peek_kind(1) == Some(TokenKind::Dot)
-            && self.peek_kind(2) == Some(TokenKind::Ident)
-            && self.peek_kind(3) == Some(TokenKind::LParen)
+        if self.current().kind != TokenKind::Ident
+            || !matches!(self.peek_kind(1), Some(TokenKind::Dot | TokenKind::ColonColon))
+            || self.peek_kind(2) != Some(TokenKind::Ident)
+        {
+            return false;
+        }
+        if self.peek_kind(3) == Some(TokenKind::LParen) {
+            return true;
+        }
+        let Some(info) = self.namespaces.get(&self.current().text) else {
+            return false;
+        };
+        let Some(member) = self.tokens.as_slice().get(2) else {
+            return false;
+        };
+        let Some(function_index) = info.function_exports.get(&member.text).copied() else {
+            return false;
+        };
+        !self.shared.borrow().functions[function_index].generic_params.is_empty()
+            && self.peek_type_argument_list_from(3)
     }
 
     fn is_expression_start(&self) -> bool {
@@ -1614,36 +1702,38 @@ impl Compiler {
     /// this decision is only made when the callee is a declared function with
     /// generic parameters (see `call_declared_function`).
     fn peek_type_argument_list(&self) -> bool {
-        let mut offset = 1;
-        if self.peek_kind(offset) != Some(TokenKind::Ident) {
+        self.peek_type_argument_list_from(0)
+    }
+
+    fn peek_type_argument_list_from(&self, mut offset: usize) -> bool {
+        if self.peek_kind(offset) != Some(TokenKind::Lt) {
             return false;
         }
         offset += 1;
         loop {
+            if self.peek_kind(offset) != Some(TokenKind::Ident) {
+                return false;
+            }
+            offset += 1;
+            while self.peek_kind(offset) == Some(TokenKind::ColonColon)
+                && self.peek_kind(offset + 1) == Some(TokenKind::Ident)
+            {
+                offset += 2;
+            }
             match self.peek_kind(offset) {
-                Some(TokenKind::Comma) => {
-                    offset += 1;
-                    if self.peek_kind(offset) != Some(TokenKind::Ident) {
-                        return false;
-                    }
-                    offset += 1;
-                }
-                Some(TokenKind::Gt) => {
-                    return self.peek_kind(offset + 1) == Some(TokenKind::LParen);
-                }
+                Some(TokenKind::Comma) => offset += 1,
+                Some(TokenKind::Gt) => return self.peek_kind(offset + 1) == Some(TokenKind::LParen),
                 _ => return false,
             }
         }
     }
 
-    /// Consumes `< Ident (, Ident)* >`; only called after
-    /// `peek_type_argument_list` matched from the current token.
+    /// Consumes `< Name (, Name)* >`; names may be module-qualified.
     fn type_argument_list(&mut self) -> Result<Vec<String>> {
         self.eat(TokenKind::Lt)?;
         let mut args = Vec::new();
         loop {
-            let token = self.eat(TokenKind::Ident)?;
-            args.push(token.text);
+            args.push(self.type_argument_name()?);
             if self.current().kind != TokenKind::Comma {
                 break;
             }
@@ -1653,8 +1743,51 @@ impl Compiler {
         Ok(args)
     }
 
+    fn type_argument_name(&mut self) -> Result<String> {
+        let mut name = self.eat(TokenKind::Ident)?.text;
+        while self.current().kind == TokenKind::ColonColon {
+            self.eat(TokenKind::ColonColon)?;
+            name.push_str("::");
+            name.push_str(&self.eat(TokenKind::Ident)?.text);
+        }
+        Ok(name)
+    }
+
     /// Both counts and constraint spellings are compile time diagnostics:
     /// execution is erased, so a mismatch never reaches the VM or JIT.
+    fn resolve_type_identity(&self, name: &str) -> Option<String> {
+        let mut segments = name.split("::");
+        let first = segments.next()?;
+        let second = segments.next();
+        if let Some(member) = second {
+            if segments.next().is_some() {
+                return None;
+            }
+            let module = self.namespaces.get(first)?;
+            if let Some(index) = module.struct_exports.get(member) {
+                let state = self.shared.borrow();
+                return Some(format!("@{}", state.structs.get(*index)?.name.replace('.', "::")));
+            }
+            return module
+                .enum_exports
+                .get(member)
+                .map(|name| format!("@{}", name.replace('.', "::")));
+        }
+        if first == "int" {
+            return Some("@builtin::i64".to_owned());
+        }
+        if first == "string" {
+            return Some("@builtin::String".to_owned());
+        }
+        if first == "bool" {
+            return Some("@builtin::bool".to_owned());
+        }
+        if let Some(kind) = crate::TypeKind::from_name(first) {
+            return Some(format!("@builtin::{}", kind.name()));
+        }
+        self.local_type_identities.get(first).cloned()
+    }
+
     fn validate_type_arguments(
         &self,
         name: &Token,
@@ -1675,9 +1808,25 @@ impl Compiler {
             ));
         }
         let param_names = self.shared.borrow().functions[function_index].generic_params.clone();
-        for (index, (constraint, type_arg)) in constraints.iter().zip(type_args.iter()).enumerate() {
+        let type_identities = type_args
+            .iter()
+            .map(|type_arg| {
+                self.resolve_type_identity(type_arg).ok_or_else(|| {
+                    self.error_at(format!("Unknown or inaccessible type argument {type_arg:?}"), name.pos)
+                })
+            })
+            .collect::<Result<Vec<_>>>()?;
+        for (index, ((constraint, type_arg), type_identity)) in constraints
+            .iter()
+            .zip(type_args.iter())
+            .zip(type_identities.iter())
+            .enumerate()
+        {
             let Some(constraint) = constraint else { continue };
-            if constraint != type_arg {
+            let predicate = Predicate::parse_canonical(constraint).map_err(|_| {
+                self.error_at(format!("Invalid generic constraint metadata on function {:?}", name.text), name.pos)
+            })?;
+            if !predicate.accepts(type_identity) {
                 return Err(self.error_at(
                     format!(
                         "Type argument {:?} does not satisfy the constraint {:?} of generic parameter {:?} on function {:?}",
@@ -1705,12 +1854,30 @@ impl Compiler {
             return self.constructor_call(&format!("{}.{}", namespace.text, member.text), struct_index, member.pos);
         }
         if let Some(function_index) = info.function_exports.get(&member.text).copied() {
+            let (declared, constraints) = {
+                let state = self.shared.borrow();
+                let function = &state.functions[function_index];
+                (function.generic_params.len(), function.generic_constraints.clone())
+            };
+            if declared > 0 && self.current().kind == TokenKind::Lt && self.peek_type_argument_list() {
+                let type_args = self.type_argument_list()?;
+                let callee = Token {
+                    kind: TokenKind::Ident,
+                    text: format!("{}::{}", namespace.text, member.text),
+                    pos:  member.pos,
+                    end:  member.end,
+                };
+                self.validate_type_arguments(&callee, function_index, declared, &constraints, &type_args)?;
+            }
             self.eat(TokenKind::LParen)?;
             let arg_count = self.argument_list()?;
             self.emit_at(Op::Call, function_index as i64, arg_count as i64, member.pos);
             return Ok(());
         }
-        if info.all_functions.contains(&member.text) || info.all_structs.contains(&member.text) {
+        if info.all_functions.contains(&member.text)
+            || info.all_structs.contains(&member.text)
+            || info.all_enums.contains(&member.text)
+        {
             return Err(
                 self.error_at(format!("Module member {}.{} is not exported", namespace.text, member.text), member.pos)
             );

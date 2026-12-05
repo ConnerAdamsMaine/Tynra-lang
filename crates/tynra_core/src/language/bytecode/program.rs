@@ -448,10 +448,10 @@ pub struct Function {
     /// declared parametric API.
     pub(crate) generic_params:      Vec<String>,
     /// One entry per generic parameter. `None` marks an unconstrained
-    /// parameter; `Some(name)` records the declared constraint spelling.
-    /// Constraints are compile-time diagnostic metadata (`docs/v2-roadmap.md`):
-    /// values stay dynamically typed, so the constraint name is never checked
-    /// against a runtime type table and execution remains fully erased.
+    /// parameter; `Some(expression)` records the canonical predicate spelling.
+    /// These are checked only at explicit generic instantiation sites; values
+    /// stay dynamically typed and execution remains fully erased. See
+    /// `docs/v2/generic-constraints.md`.
     pub(crate) generic_constraints: Vec<Option<String>>,
     pub(crate) param_count:         usize,
     pub(crate) code:                Vec<Instr>,
@@ -859,10 +859,10 @@ impl Function {
         &self.generic_params
     }
 
-    /// Constraint spelling per generic parameter, parallel to
+    /// Canonical constraint expression per generic parameter, parallel to
     /// [`Self::generic_params`]. `None` marks an unconstrained parameter.
-    /// Constraints are documentation-level metadata in v2; see the roadmap's
-    /// generic-constraints track.
+    /// Expressions are checked at explicit generic instantiation sites; see
+    /// `docs/v2/generic-constraints.md`.
     #[must_use]
     pub fn generic_constraints(&self) -> &[Option<String>] {
         &self.generic_constraints

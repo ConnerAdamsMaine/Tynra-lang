@@ -135,20 +135,25 @@ execution evidence.
 
 This slice adds artifact loading, not a high-level invocation/value API. The
 Python integration constructs canonical I64 argument records inside its test.
-The current runtime invocation adapter supports null, bool, signed/unsigned
-integers, f32, and f64 scalars, unit values, uniform scalar arrays (Slice
-records; array arguments import as VM-local heap arrays), and heap strings
-(UTF-8 records; string arguments import as VM-local heap strings). Heap byte
+The runtime invocation adapter supports null, bool, signed/unsigned integers,
+f32/f64 scalars, Unicode-scalar Char, unit values, uniform scalar arrays
+(Slice records; array arguments import as VM-local heap arrays), heap strings
+(UTF-8 records; string arguments import as VM-local heap strings), and
+recursive typed Struct/Map aggregates. Struct and Map arguments import as
+VM-local heap values; aggregate results retain distinct wire tags. Wire minor
+4 (ABI version 0x00020004) adds Struct (tag 20) and Map (tag 21); Struct
+records carry ordered named fields but not the runtime's nominal type name,
+while native Rust adapters retain it. Map records preserve ordered key/value
+pairs and use the runtime's supported key equality on import. Heap byte
 buffers are mutable, pointer-addressed VM memory, so no Bytes record is
-produced; byte buffers, handles, enums, and nested sequences/aggregates as
-arguments are not marshalled. A Sequence is the invocation argument envelope,
-not general aggregate support. Since wire minor 2 (ABI version 0x00020002),
-a successful VM_INVOKE response payload is one Sequence stdout envelope: the
-result record if any, followed by one UTF-8 record of the captured
-interpreter stdout, sharing the declared `max_result_bytes` budget; the
-bindings read it with `parse_vm_invoke_response` (Python) and
-`parseVmInvokeResponse` (Node). The legacy TLBC profile-0 fixtures have main
-code only, not exported functions.
+produced; opaque VM-local handles, enums, and unsupported values are not
+marshalled. A Sequence is the invocation argument envelope, not general
+aggregate support. Since wire minor 2 (ABI version 0x00020002), a successful
+VM_INVOKE response payload is one Sequence stdout envelope: the result record
+if any, followed by one UTF-8 record of the captured interpreter stdout,
+sharing the declared `max_result_bytes` budget; the bindings read it with
+`parse_vm_invoke_response` (Python) and `parseVmInvokeResponse` (Node). The
+legacy TLBC profile-0 fixtures have main code only, not exported functions.
 
 Normative read-only contracts:
 [artifact specification](../abi/v2-artifact-spec.md),

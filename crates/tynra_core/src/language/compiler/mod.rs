@@ -1,3 +1,4 @@
+pub(crate) mod generic_constraint;
 pub(crate) mod incremental;
 pub(crate) mod modules;
 pub(crate) mod parser;

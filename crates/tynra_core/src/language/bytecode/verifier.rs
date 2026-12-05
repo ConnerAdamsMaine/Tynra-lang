@@ -3,6 +3,7 @@ use std::num::NonZeroU32;
 
 use super::certificate::{ChunkCertificate, PermissionSetId, VerificationCertificate};
 use super::control_flow::{BlockStarts, InstructionFlow, StackDepth};
+use crate::language::compiler::generic_constraint::parse_canonical as parse_constraint;
 use crate::language::decorators::registry::DecoratorRegistry;
 use crate::{BUILTINS, EnumVariantDef, Function, Instr, Op, Program, Result, StructDef, TynraError};
 
@@ -294,7 +295,17 @@ impl BytecodeVerifier {
             }
             for (name, constraint) in function.generic_params.iter().zip(&function.generic_constraints) {
                 if let Some(constraint) = constraint {
-                    verify_identifier(&format!("function {:?} constraint on {name:?}", function.name), constraint)?;
+                    reject_over_limit(
+                        &format!("function {:?} constraint on {name:?} bytes", function.name),
+                        constraint.len(),
+                        16_384,
+                    )?;
+                    parse_constraint(constraint).map_err(|_| {
+                        TynraError::compile(format!(
+                            "Verifier: function {:?} has malformed or over-limit generic constraint metadata for {name:?}",
+                            function.name
+                        ))
+                    })?;
                 }
             }
             reject_over_limit(

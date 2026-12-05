@@ -11,8 +11,10 @@ pub(crate) struct ModuleInfo {
     pub(crate) permissions:      ModulePermissions,
     pub(crate) function_exports: HashMap<String, usize>,
     pub(crate) struct_exports:   HashMap<String, usize>,
+    pub(crate) enum_exports:     HashMap<String, String>,
     pub(crate) all_functions:    HashSet<String>,
     pub(crate) all_structs:      HashSet<String>,
+    pub(crate) all_enums:        HashSet<String>,
     pub(crate) imports:          Vec<ModuleImportDef>,
     pub(crate) finalized:        bool,
 }

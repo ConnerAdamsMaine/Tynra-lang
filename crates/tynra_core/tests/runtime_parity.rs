@@ -298,6 +298,41 @@ fn first_class_functions_closures_and_erased_generics_match() {
 /// declarations with explicit type arguments: compile-time diagnostics with
 /// erased execution, identical on VM and JIT.
 #[test]
+fn module_qualified_generic_calls_use_namespace_separator() {
+    let project = TestDir::new("qualified-generics");
+    fs::write(
+        project.path().join("collections.to"),
+        "export struct Point { x }\nexport enum Shade { Warm }\nenum Secret { Hidden }\nexport fn identity<T>(value: T) -> T { return value }\nexport fn point<T: Point>(value: T) -> T { return value }\nexport fn shade<T: Shade>(value: T) -> T { return value }\nexport fn secret<T: Secret>(value: T) -> T { return value }\n",
+    )
+    .expect("write generic module");
+    let entry = project.path().join("main.to");
+    fs::write(
+        &entry,
+        "import \"collections.to\" as collections\nprint collections::identity<int>(42)\nprint collections.identity<int>(7)\nlet value = collections::Point(9)\nprint collections::point<collections::Point>(value).x\nprint collections::shade<collections::Shade>(11)\n",
+    )
+    .expect("write entry source");
+    let program = compile_file(&entry).expect("qualified generic module calls compile");
+    for mode in ["vm", "jit"] {
+        let mut stdout = Vec::new();
+        run_program(program.clone(), mode, &mut stdout, Vec::new()).expect("qualified generic calls execute");
+        assert_eq!(stdout, b"42\n7\n9\n11\n");
+    }
+
+    fs::write(
+        &entry,
+        "import \"collections.to\" as collections\nprint collections::secret<collections::Secret>(11)\n",
+    )
+    .expect("write private enum source");
+    let error = compile_file(&entry).expect_err("private imported enum cannot resolve as a type argument");
+    assert!(
+        error
+            .to_string()
+            .contains("Unknown or inaccessible type argument \"collections::Secret\""),
+        "{error}"
+    );
+}
+
+#[test]
 fn static_capture_validation_and_generic_type_arguments_match() {
     // Well-formed lexical captures run identically on both backends.
     let well_formed = r#"
@@ -319,8 +354,7 @@ fn static_capture_validation_and_generic_type_arguments_match() {
         }
         "#,
     )
-    .err()
-    .expect("undefined capture is a compile error");
+    .expect_err("undefined capture is a compile error");
     assert!(
         error
             .to_string()
@@ -335,9 +369,7 @@ fn static_capture_validation_and_generic_type_arguments_match() {
     let source = format!(
         "fn wrapper() {{\n{declarations}    let closure = fn() {{ return {expression} }}\n    return closure()\n}}"
     );
-    let error = compile_source(&source)
-        .err()
-        .expect("257 captures must fail at compile time");
+    let error = compile_source(&source).expect_err("257 captures must fail at compile time");
     assert!(
         error
             .to_string()
@@ -348,23 +380,32 @@ fn static_capture_validation_and_generic_type_arguments_match() {
     // Constrained generic declarations stay erased at execution while the
     // explicit type-argument syntax is validated at compile time.
     let constrained = r#"
-    fn identity<T: numeric_id, U>(first: T, second: U) -> T {
+    fn identity<T: (i64 | u8) & !String, U>(first: T, second: U) -> T {
         return first
     }
-    print identity<numeric_id, int>("seven", 2)
-    print identity<numeric_id, u8>("eight", 2)
+    print identity<i64, i64>("seven", 2)
+    print identity<u8, u8>("eight", 2)
     "#;
     assert_backends_match(constrained, "seven\neight\n");
     let program = compile_source(constrained).expect("constrained generic source");
     assert_eq!(program.functions()[0].generic_params(), vec!["T", "U"]);
-    assert_eq!(program.functions()[0].generic_constraints(), vec![Some("numeric_id".to_owned()), None]);
+    assert_eq!(
+        program.functions()[0].generic_constraints(),
+        vec![Some("(@builtin::i64|@builtin::u8)&!@builtin::String".to_owned()), None]
+    );
     // Constraint metadata survives binary and JSON artifacts with fingerprints.
     let binary = program.to_binary_artifact().expect("binary artifact");
     let restored = tynra::Program::from_binary_artifact(&binary).expect("binary restore");
-    assert_eq!(restored.functions()[0].generic_constraints(), vec![Some("numeric_id".to_owned()), None]);
+    assert_eq!(
+        restored.functions()[0].generic_constraints(),
+        vec![Some("(@builtin::i64|@builtin::u8)&!@builtin::String".to_owned()), None]
+    );
     assert_eq!(program.fingerprint(), restored.fingerprint());
     let json_restored = tynra::Program::from_artifact(program.to_artifact()).expect("json restore");
-    assert_eq!(json_restored.functions()[0].generic_constraints(), vec![Some("numeric_id".to_owned()), None]);
+    assert_eq!(
+        json_restored.functions()[0].generic_constraints(),
+        vec![Some("(@builtin::i64|@builtin::u8)&!@builtin::String".to_owned()), None]
+    );
     assert_eq!(program.fingerprint(), json_restored.fingerprint());
 
     // Instantiation diagnostics: arity and constraint spelling mismatches.
@@ -374,8 +415,7 @@ fn static_capture_validation_and_generic_type_arguments_match() {
         print pair<int>(2)
         "#,
     )
-    .err()
-    .expect("count mismatch is a compile error");
+    .expect_err("count mismatch is a compile error");
     assert!(
         arity_error
             .to_string()
@@ -385,16 +425,15 @@ fn static_capture_validation_and_generic_type_arguments_match() {
 
     let constraint_error = compile_source(
         r#"
-        fn identity<T: int>(value: T) -> T { return value }
-        print identity<string>("hi")
+        fn identity<T: i64>(value: T) -> T { return value }
+        print identity<String>("hi")
         "#,
     )
-    .err()
-    .expect("constraint mismatch is a compile error");
+    .expect_err("constraint mismatch is a compile error");
     assert!(
-        constraint_error
-            .to_string()
-            .contains("Type argument \"string\" does not satisfy the constraint \"int\" of generic parameter \"T\""),
+        constraint_error.to_string().contains(
+            "Type argument \"String\" does not satisfy the constraint \"@builtin::i64\" of generic parameter \"T\""
+        ),
         "{constraint_error}"
     );
 }
@@ -452,6 +491,7 @@ fn compile_then_run(mode: &str, source: &str) -> Result<(String, Vec<RuntimeValu
     run_compiled(&program, mode, Vec::new())
 }
 
+#[test]
 fn nested_control_flow_transfers_match() {
     let source = r#"
     let i = 0

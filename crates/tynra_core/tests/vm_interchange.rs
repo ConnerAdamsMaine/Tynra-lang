@@ -11,8 +11,14 @@ fn heap_arguments_and_results_round_trip_through_compiled_function() {
     let mut vm = session(VmExecutionLimits::default());
     for input in [
         VmHeapValue::String("snowman ☃\0tail".into()),
+        VmHeapValue::Char('🦀'),
         VmHeapValue::Bytes(vec![0, 0xff, 0x80, 42]),
         VmHeapValue::Array(vec![RuntimeValue::I64(i64::MIN), RuntimeValue::I64(42)]),
+        VmHeapValue::Struct {
+            type_name: "Point".into(),
+            fields:    vec![("x".into(), RuntimeValue::I64(1)), ("y".into(), RuntimeValue::I64(2))],
+        },
+        VmHeapValue::Map(vec![(RuntimeValue::I64(1), RuntimeValue::Bool(true))]),
         VmHeapValue::String(String::new()),
         VmHeapValue::Bytes(vec![]),
         VmHeapValue::Array(vec![]),
@@ -35,6 +41,20 @@ fn nested_references_are_shallow_and_stale_children_are_rejected() {
     let array = vm.import_heap_value(VmHeapValue::Array(vec![child.clone()])).unwrap();
     assert_eq!(vm.copy_heap_value(&array).unwrap(), VmHeapValue::Array(vec![child.clone()]));
     vm.release_heap_value(&array).unwrap();
+    let structure = vm
+        .import_heap_value(VmHeapValue::Struct {
+            type_name: "Node".into(),
+            fields:    vec![("child".into(), child.clone())],
+        })
+        .unwrap();
+    assert_eq!(
+        vm.copy_heap_value(&structure).unwrap(),
+        VmHeapValue::Struct {
+            type_name: "Node".into(),
+            fields:    vec![("child".into(), child.clone())],
+        }
+    );
+    vm.release_heap_value(&structure).unwrap();
     assert_eq!(vm.copy_heap_value(&child).unwrap(), VmHeapValue::String("child".into()));
     vm.release_heap_value(&child).unwrap();
     assert!(vm.import_heap_value(VmHeapValue::Array(vec![child])).is_err());

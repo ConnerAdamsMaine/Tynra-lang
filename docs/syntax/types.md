@@ -182,45 +182,40 @@ serves all instantiations.
 
 ### Constraint clauses
 
-A generic parameter optionally declares a constraint spelling:
+A generic parameter may declare a composable Boolean predicate over visible
+built-in or nominal types:
 
 ```tynra
-fn shared<T: environment_id>(value: T) -> T {
+fn shared<T: (i64 | u8) & !String>(value: T) -> T {
     return value
 }
 ```
 
-Constraints are documentation metadata in v2, not a runtime type table. The
-compiler never checks a value against `environment_id` during execution,
-keeping the erased execution model intact. The name is retained in `Function`
-metadata for tooling, artifact consumers, and the instantiation diagnostics
-below.
+Atoms resolve to exact type identities; they do not imply capabilities,
+traits, structural matching, or runtime value checking. `!` binds more
+strongly than `&`, which binds more strongly than `|`. Full syntax,
+canonical artifact spelling, limits, and resolution rules are specified in
+[`generic constraints`](../v2/generic-constraints.md).
+
+Constraints are checked only for explicit type arguments. Bare calls remain
+valid, and the erased runtime behavior is unchanged.
 
 ### Explicit type arguments
 
-A call to a function declared with generic parameters may pass type
-arguments: `identity<int, int>(1, 2)`. Arguments are plain identifier
-spellings; because values stay dynamically typed, they are validated at
-compile time and then erased, leaving an ordinary call. Validation errors
-are compile-time diagnostics and never reach the VM or JIT:
+A call to a declared generic function may pass type arguments, for example
+`identity<i64, String>(value)`. Each is a visible built-in or declared type
+name; imported types use `namespace::Type`. Arguments are resolved and
+constraints checked at compile time, then erased, leaving an ordinary call.
+Arity, unknown-type, and unsatisfied-predicate errors are compile-time
+diagnostics and never reach the VM or JIT. Constraint expressions and their
+per-parameter association round-trip through JSON and binary artifacts.
 
-- Arity: `Function "pair" declares 2 generic parameter(s), but 1 type
-  argument(s) were provided`.
-- Constraint spelling: `Type argument "string" does not satisfy the
-  constraint "int" of generic parameter "T" on function "identity"`. The
-  match is textual; there is no runtime type table, so `f<int, int>` is
-  consistent with `T: int` but not with any other spelling.
-
-The syntax is only recognized when the callee name resolves to a function
-declared with generic parameters in the current compilation unit. A bare
-`f` (without type arguments) always works, and non-generic callees keep the
-ordinary expression grammar (`a < b > c` is never a type-argument list).
-Module-qualified calls (`ns.f<T>(...)`) do not carry type arguments yet.
-
-Generic declarations and type arguments run identically on both backends:
-the same erased function body executes on the VM and the JIT, and
-constraint/parameter metadata roundtrips through JSON and binary artifacts
-with unchanged fingerprints.
+A type-argument list is recognized only for a generic function and only when
+its closing `>` is followed by `(`. This preserves the ordinary comparison
+grammar in other contexts. Module-qualified generic calls use
+`namespace::function<Type>(...)`; the existing dot spelling
+`namespace.function<Type>(...)` remains compatible. Both VM and JIT execute
+the same erased function body.
 
 ---
 

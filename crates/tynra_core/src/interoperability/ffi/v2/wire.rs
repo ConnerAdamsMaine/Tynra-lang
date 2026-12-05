@@ -8,11 +8,10 @@ use super::status::{
 
 pub const MAGIC: [u8; 4] = *b"TLV2";
 pub const SCHEMA_MAJOR: u16 = 2;
-/// Minor 1 adds the Unit value record (tag 18). Minor 2 makes the VM_INVOKE
-/// success payload one Sequence envelope carrying the result record and the
-/// invoked function's stdout. Decoders accept every minor up to their own,
-/// so earlier senders remain valid.
-pub const SCHEMA_MINOR: u16 = 2;
+/// Minor 1 adds Unit (tag 18), minor 2 defines the VM_INVOKE stdout envelope,
+/// minor 3 adds Unicode scalar Char (tag 19), and minor 4 adds typed Struct
+/// and Map aggregate records (tags 20 and 21).
+pub const SCHEMA_MINOR: u16 = 4;
 pub const HEADER_BYTES: usize = 32;
 pub const VALUE_HEADER_BYTES: usize = 16;
 pub const MAX_FRAME_BYTES: usize = 64 * 1024 * 1024;
@@ -46,6 +45,9 @@ pub const VALUE_ENUM: u16 = 15;
 pub const VALUE_SLICE: u16 = 16;
 pub const VALUE_SEQUENCE: u16 = 17;
 pub const VALUE_UNIT: u16 = 18;
+pub const VALUE_CHAR: u16 = 19;
+pub const VALUE_STRUCT: u16 = 20;
+pub const VALUE_MAP: u16 = 21;
 
 const MAX_NESTING: usize = 32;
 
@@ -59,15 +61,24 @@ pub struct Frame<'a> {
 /// A validated, zero-copy view of one canonical value record.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub struct ValueRef<'a> {
-    tag:       u16,
-    auxiliary: u64,
-    payload:   &'a [u8],
+    tag:           u16,
+    auxiliary:     u64,
+    payload:       &'a [u8],
+    record_length: usize,
 }
 
 impl<'a> ValueRef<'a> {
     pub fn as_u32(self) -> Result<u32, TynraStatus> {
         if self.tag == VALUE_U32 {
             Ok(read_u32(self.payload, 0))
+        } else {
+            Err(TYNRA_STATUS_INVALID_FRAME)
+        }
+    }
+
+    pub fn as_char(self) -> Result<char, TynraStatus> {
+        if self.tag == VALUE_CHAR {
+            char::from_u32(read_u32(self.payload, 0)).ok_or(TYNRA_STATUS_INVALID_FRAME)
         } else {
             Err(TYNRA_STATUS_INVALID_FRAME)
         }
@@ -113,6 +124,22 @@ impl<'a> ValueRef<'a> {
         }
     }
 
+    pub fn as_struct(self) -> Result<(u64, &'a [u8]), TynraStatus> {
+        if self.tag == VALUE_STRUCT {
+            Ok((self.auxiliary, self.payload))
+        } else {
+            Err(TYNRA_STATUS_INVALID_FRAME)
+        }
+    }
+
+    pub fn as_map(self) -> Result<(u64, &'a [u8]), TynraStatus> {
+        if self.tag == VALUE_MAP {
+            Ok((self.auxiliary, self.payload))
+        } else {
+            Err(TYNRA_STATUS_INVALID_FRAME)
+        }
+    }
+
     /// Slice records carry the fixed-width element tag in the auxiliary field
     /// and a `u64` element count followed by packed elements in the payload.
     /// `validate_value` has already rejected element tags above `u16::MAX`.
@@ -131,6 +158,10 @@ impl<'a> ValueRef<'a> {
 
     pub(crate) fn payload(self) -> &'a [u8] {
         self.payload
+    }
+
+    pub(crate) fn record_length(self) -> usize {
+        self.record_length
     }
 }
 
@@ -156,9 +187,10 @@ impl<'a> ValueCursor<'a> {
         let payload_end = payload_start + payload_length;
         self.offset = start + record_length;
         Ok(Some(ValueRef {
-            tag:       read_u16(self.bytes, start),
+            tag: read_u16(self.bytes, start),
             auxiliary: read_u64(self.bytes, start + 8),
-            payload:   &self.bytes[payload_start..payload_end],
+            payload: &self.bytes[payload_start..payload_end],
+            record_length,
         }))
     }
 
@@ -298,6 +330,12 @@ fn validate_value(bytes: &[u8], start: usize, depth: usize) -> Result<usize, Tyn
         VALUE_U8 | VALUE_I8 => require_scalar(payload, auxiliary, 1)?,
         VALUE_U16 | VALUE_I16 => require_scalar(payload, auxiliary, 2)?,
         VALUE_U32 | VALUE_I32 | VALUE_F32 => require_scalar(payload, auxiliary, 4)?,
+        VALUE_CHAR => {
+            require_scalar(payload, auxiliary, 4)?;
+            if char::from_u32(read_u32(payload, 0)).is_none() {
+                return Err(TYNRA_STATUS_INVALID_FRAME);
+            }
+        }
         VALUE_U64 | VALUE_I64 | VALUE_F64 => require_scalar(payload, auxiliary, 8)?,
         VALUE_BYTES => require_auxiliary_zero(auxiliary)?,
         VALUE_UTF8 => {
@@ -310,6 +348,8 @@ fn validate_value(bytes: &[u8], start: usize, depth: usize) -> Result<usize, Tyn
             }
         }
         VALUE_ENUM => validate_enum(payload, depth + 1)?,
+        VALUE_STRUCT => validate_struct(payload, auxiliary, depth + 1)?,
+        VALUE_MAP => validate_map(payload, auxiliary, depth + 1)?,
         VALUE_SLICE => validate_slice(payload, auxiliary)?,
         VALUE_SEQUENCE => validate_nested_sequence(payload, auxiliary, depth + 1)?,
         _ => return Err(TYNRA_STATUS_INVALID_FRAME),
@@ -356,6 +396,61 @@ fn validate_nested_sequence(payload: &[u8], count: u64, depth: usize) -> Result<
     }
     let mut offset = 0usize;
     for _ in 0..count {
+        offset = offset
+            .checked_add(validate_value(payload, offset, depth)?)
+            .ok_or(TYNRA_STATUS_INVALID_FRAME)?;
+    }
+    if offset == payload.len() {
+        Ok(())
+    } else {
+        Err(TYNRA_STATUS_INVALID_FRAME)
+    }
+}
+
+fn validate_struct(payload: &[u8], field_count: u64, depth: usize) -> Result<(), TynraStatus> {
+    let count = usize::try_from(field_count).map_err(|_| TYNRA_STATUS_INVALID_FRAME)?;
+    if count > payload.len() / 8 {
+        return Err(TYNRA_STATUS_INVALID_FRAME);
+    }
+    let mut offset = 0usize;
+    let mut names = std::collections::HashSet::new();
+    for _ in 0..count {
+        let name_length = usize::from(read_u16(payload, offset));
+        if name_length == 0 || payload[offset + 2..offset + 8].iter().any(|byte| *byte != 0) {
+            return Err(TYNRA_STATUS_INVALID_FRAME);
+        }
+        let name_start = offset + 8;
+        let name_end = name_start.checked_add(name_length).ok_or(TYNRA_STATUS_INVALID_FRAME)?;
+        let name_end_padded = align_to_8(name_end).ok_or(TYNRA_STATUS_INVALID_FRAME)?;
+        if name_end_padded > payload.len() || payload[name_end..name_end_padded].iter().any(|byte| *byte != 0) {
+            return Err(TYNRA_STATUS_INVALID_FRAME);
+        }
+        let name = core::str::from_utf8(&payload[name_start..name_end]).map_err(|_| TYNRA_STATUS_INVALID_FRAME)?;
+        if !names.insert(name) {
+            return Err(TYNRA_STATUS_INVALID_FRAME);
+        }
+        offset = name_end_padded;
+        offset = offset
+            .checked_add(validate_value(payload, offset, depth)?)
+            .ok_or(TYNRA_STATUS_INVALID_FRAME)?;
+    }
+    if offset == payload.len() {
+        Ok(())
+    } else {
+        Err(TYNRA_STATUS_INVALID_FRAME)
+    }
+}
+
+fn validate_map(payload: &[u8], entry_count: u64, depth: usize) -> Result<(), TynraStatus> {
+    let count = usize::try_from(entry_count).map_err(|_| TYNRA_STATUS_INVALID_FRAME)?;
+    if count > payload.len() / (2 * VALUE_HEADER_BYTES) {
+        return Err(TYNRA_STATUS_INVALID_FRAME);
+    }
+    let mut offset = 0usize;
+    for _ in 0..count {
+        offset = offset
+            .checked_add(validate_value(payload, offset, depth)?)
+            .ok_or(TYNRA_STATUS_INVALID_FRAME)?;
         offset = offset
             .checked_add(validate_value(payload, offset, depth)?)
             .ok_or(TYNRA_STATUS_INVALID_FRAME)?;

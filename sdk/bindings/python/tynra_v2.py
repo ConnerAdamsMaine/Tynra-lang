@@ -9,11 +9,12 @@ from enum import IntEnum
 from pathlib import Path
 from typing import NamedTuple
 
-ABI_VERSION = 0x0002_0002
+ABI_VERSION = 0x0002_0004
 # Highest schema minor this binding decodes; the library rejects senders
-# above its own minor, so responses carry minor <= this value. Minor 2 makes
-# the VM_INVOKE success payload one Sequence stdout envelope.
-SCHEMA_MINOR_SUPPORTED = 2
+# above its own minor, so responses carry minor <= this value. Minor 2 adds
+# the VM_INVOKE stdout envelope; minor 3 adds fixed-width Unicode Char, and
+# minor 4 adds typed Struct and Map aggregate records.
+SCHEMA_MINOR_SUPPORTED = 4
 HEADER_BYTES = 32
 MAX_FRAME_BYTES = 64 * 1024 * 1024
 FLAG_RESPONSE = 1
@@ -34,11 +35,14 @@ OPCODE_HANDLE_RELEASE = 0x1003
 MAX_RESULT_BYTES = 16 * 1024 * 1024
 
 VALUE_U32 = 4
+VALUE_CHAR = 19
 VALUE_U64 = 5
 VALUE_BYTES = 12
 VALUE_UTF8 = 13
 VALUE_HANDLE = 14
 VALUE_SEQUENCE = 17
+VALUE_STRUCT = 20
+VALUE_MAP = 21
 
 _U8_POINTER = ctypes.POINTER(ctypes.c_uint8)
 
@@ -107,6 +111,30 @@ def u32_value(value: int) -> bytes:
     if not 0 <= value <= 0xFFFF_FFFF:
         raise ValueError("value does not fit u32")
     return value_record(VALUE_U32, struct.pack("<I", value))
+
+
+def char_value(value: str) -> bytes:
+    """Encode one Unicode scalar as its canonical fixed-width u32 record."""
+    if not isinstance(value, str) or len(value) != 1:
+        raise ValueError("char value must contain exactly one Unicode scalar")
+    scalar = ord(value)
+    if 0xD800 <= scalar <= 0xDFFF:
+        raise ValueError("char value must not be a surrogate")
+    return value_record(VALUE_CHAR, struct.pack("<I", scalar))
+
+
+def parse_char_value(record: bytes | bytearray | memoryview) -> str:
+    """Decode one canonical Unicode-scalar record."""
+    record = bytes(record)
+    if len(record) != 24:
+        raise ValueError("Char record must have a 24-byte canonical length")
+    tag, flags, length, auxiliary = struct.unpack_from("<HHIQ", record)
+    scalar = struct.unpack_from("<I", record, 16)[0]
+    if (tag, flags, length, auxiliary) != (VALUE_CHAR, 0, 4, 0) or any(record[20:]):
+        raise ValueError("value record is not a canonical Char value")
+    if scalar > 0x10FFFF or 0xD800 <= scalar <= 0xDFFF:
+        raise ValueError("Char value is not a Unicode scalar")
+    return chr(scalar)
 
 
 def u64_value(value: int) -> bytes:
@@ -205,6 +233,45 @@ def sequence_value(values: Iterable[bytes]) -> bytes:
             raise TypeError("sequence values must be encoded value records")
         records.append(bytes(value))
     return value_record(VALUE_SEQUENCE, b"".join(records), len(records))
+
+
+def struct_value(fields: Iterable[tuple[str, bytes]]) -> bytes:
+    """Encode an ordered Struct from unique names and typed value records."""
+    payload = bytearray()
+    names: set[str] = set()
+    count = 0
+    for name, value in fields:
+        if not isinstance(name, str) or not name:
+            raise ValueError("struct field names must be nonempty strings")
+        name_bytes = name.encode("utf-8")
+        if len(name_bytes) > 0xFFFF:
+            raise ValueError("struct field name exceeds 65535 UTF-8 bytes")
+        if name in names:
+            raise ValueError(f"duplicate struct field {name!r}")
+        names.add(name)
+        if not isinstance(value, (bytes, bytearray, memoryview)):
+            raise TypeError("struct field values must be encoded value records")
+        payload.extend(struct.pack("<H6x", len(name_bytes)))
+        payload.extend(name_bytes)
+        payload.extend(bytes((-(8 + len(name_bytes))) & 7))
+        payload.extend(value)
+        count += 1
+    return value_record(VALUE_STRUCT, payload, count)
+
+
+def map_value(entries: Iterable[tuple[bytes, bytes]]) -> bytes:
+    """Encode ordered Map key/value pairs without JSON conversion."""
+    payload = bytearray()
+    count = 0
+    for key, value in entries:
+        if not isinstance(key, (bytes, bytearray, memoryview)) or not isinstance(
+            value, (bytes, bytearray, memoryview)
+        ):
+            raise TypeError("map keys and values must be encoded value records")
+        payload.extend(key)
+        payload.extend(value)
+        count += 1
+    return value_record(VALUE_MAP, payload, count)
 
 
 def program_load_payload(

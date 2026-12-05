@@ -6,13 +6,13 @@ Wire envelope: [`v2-binary-spec.md`](v2-binary-spec.md)
 This document defines the experimental v2 VM opcodes and their request,
 response, ownership, capacity, and side-effect rules. `PROGRAM_LOAD`,
 `VM_CREATE`, `VM_INVOKE`, and `HANDLE_RELEASE` have reference-runtime
-implementations. `VM_INVOKE` currently supports canonical scalar arguments
-and results, unit values, uniform scalar arrays (marshalled as Slice records,
-including as VM-local heap array arguments), and heap strings (marshalled as
-UTF-8 records, including as VM-local heap string arguments); buffers,
-handles, and other aggregates remain unsupported. Since schema minor 2, a
-successful `VM_INVOKE` returns the result value inside one Sequence stdout
-envelope.
+implementations. `VM_INVOKE` supports canonical scalar arguments and results,
+unit and Unicode-scalar Char values, uniform scalar arrays (Slice records),
+heap strings (UTF-8 records), and recursive Struct and Map values using the
+schema-minor-4 record shapes. Arrays, strings, structs, and maps import as
+VM-local heap values. Heap byte buffers and VM-local handles remain
+unsupported as invocation values. Since schema minor 2, a successful
+`VM_INVOKE` returns the result value inside one Sequence stdout envelope.
 
 ## Common rules
 
@@ -123,15 +123,19 @@ the artifact's function table.
 
 The current value adapter supports `NULL`, `BOOL`, signed and unsigned integer
 records, `F32`/`F64` records, `UTF-8` records, Slice records, and `UNIT`. It
-preserves each input tag without numeric coercion. Heap values marshal only
-as uniform scalar arrays (Slice records, imported as VM-local heap arrays)
-and as strings (UTF-8 records, imported as VM-local heap strings); buffers,
-handles, enums, sequences, and other non-scalar arguments return
-`INVALID_ARGUMENT`; unsupported result values return the same status after
-language execution. Heap byte buffers are not marshalled in either
-direction: the runtime stores them as mutable, address-backed memory that
-raw pointer stores mutate in place, so a `Bytes` record could only carry an
-unsynchronized snapshot rather than a value.
+preserves each input tag without numeric coercion. Heap values marshal as
+uniform scalar arrays (Slice records), strings (UTF-8 records), and recursive
+Struct/Map records. Buffers, opaque handles, enums, and unsupported values
+return `INVALID_ARGUMENT`; unsupported results return the same status after
+language execution. Heap byte buffers are not marshalled in either direction:
+the runtime stores them as mutable, address-backed memory that raw pointer
+stores mutate in place, so a `Bytes` record could only carry an unsynchronized
+snapshot rather than a value.
+Arguments accept scalar records, unit, Unicode-scalar Char, Slice arrays,
+UTF-8 strings, and recursive Struct/Map aggregates. Imported arrays, strings,
+Structs, and Maps become VM-local heap values. Aggregate results retain the
+typed Struct/Map wire tags; heap byte buffers and opaque VM-local handles
+remain unsupported as invocation values.
 Function arity is checked before execution.
 The VM's dynamic runtime semantics determine whether the accepted values are
 valid for the function body. The interpreter's stdout is captured by the
@@ -153,7 +157,7 @@ A successful response (schema minor 2) contains exactly one Sequence record
 
 | Index | Tag | Name | Meaning |
 | ---: | ---: | --- | --- |
-| 0 | result record | `result` | The invoked function's return value, encoded exactly as in minor 1 (scalar, Slice, or UTF-8); absent when the envelope carries no result record. |
+| 0 | result record | `result` | The invoked function's return value, encoded as a supported scalar, Unit, Char, Slice, UTF-8, Struct, or Map record; absent when the envelope carries no result record. |
 | last | UTF-8 | `stdout` | The bytes the invoked function printed, including trailing newlines. Nothing printed is the zero-length payload form. |
 
 Decoders key on the Sequence count: a count of 1 carries only the stdout
@@ -183,6 +187,14 @@ when execution traps. Boundary failures discovered before execution have no VM
 side effects. A dispatcher must document whether a specific host-call facility
 has effects outside the VM; the base v2 ABI provides no automatic rollback of
 external I/O.
+
+Struct records (tag 20) contain unique, nonempty named fields; Map records
+(tag 21) contain ordered key/value records. Nested sequences and aggregates
+are supported up to the wire nesting limit. The binary wire Struct has no
+nominal type-name field; import creates a structurally accessible runtime
+record. Native SDK surfaces use typed values directly rather than converting
+through JSON. Heap byte buffers remain unsupported because snapshots would not
+preserve the runtime's mutable address-backed semantics.
 
 ## `0x1003` — HANDLE_RELEASE
 

@@ -17,7 +17,7 @@
 extern "C" {
 #endif
 
-#define TYNRA_V2_ABI_VERSION UINT32_C(0x00020002)
+#define TYNRA_V2_ABI_VERSION UINT32_C(0x00020004)
 #define TYNRA_V2_HEADER_BYTES UINT32_C(32)
 #define TYNRA_V2_VALUE_HEADER_BYTES UINT32_C(16)
 #define TYNRA_V2_MAX_FRAME_BYTES UINT64_C(67108864)
@@ -75,6 +75,9 @@ typedef uint64_t TynraHandle;
 #define TYNRA_VALUE_SLICE UINT16_C(16)
 #define TYNRA_VALUE_SEQUENCE UINT16_C(17)
 #define TYNRA_VALUE_UNIT UINT16_C(18)
+#define TYNRA_VALUE_CHAR UINT16_C(19)
+#define TYNRA_VALUE_STRUCT UINT16_C(20)
+#define TYNRA_VALUE_MAP UINT16_C(21)
 
 /* Borrowed, immutable host memory. Null is allowed only when length is zero. */
 typedef struct TynraBuffer {

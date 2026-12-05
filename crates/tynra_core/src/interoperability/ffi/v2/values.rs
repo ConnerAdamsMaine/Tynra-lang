@@ -7,6 +7,7 @@ use super::status::{
 };
 use super::wire::{
     VALUE_BOOL,
+    VALUE_CHAR,
     VALUE_F32,
     VALUE_F64,
     VALUE_HANDLE,
@@ -15,9 +16,11 @@ use super::wire::{
     VALUE_I16,
     VALUE_I32,
     VALUE_I64,
+    VALUE_MAP,
     VALUE_NULL,
     VALUE_SEQUENCE,
     VALUE_SLICE,
+    VALUE_STRUCT,
     VALUE_U8,
     VALUE_U16,
     VALUE_U32,
@@ -99,6 +102,117 @@ pub(super) fn encode_utf8_result(text: &str) -> Result<Vec<u8>, TynraStatus> {
     encode_record(VALUE_UTF8, 0, text.as_bytes())
 }
 
+const MAX_AGGREGATE_NESTING: usize = 32;
+
+pub(super) type HeapValueCopier<'a> = dyn FnMut(&RuntimeValue) -> Result<VmHeapValue, TynraStatus> + 'a;
+
+pub(super) fn encode_struct_result(
+    fields: &[(String, RuntimeValue)],
+    copy_heap_value: &mut HeapValueCopier<'_>,
+) -> Result<Vec<u8>, TynraStatus> {
+    encode_struct(fields, copy_heap_value, 0)
+}
+
+pub(super) fn encode_map_result(
+    entries: &[(RuntimeValue, RuntimeValue)],
+    copy_heap_value: &mut HeapValueCopier<'_>,
+) -> Result<Vec<u8>, TynraStatus> {
+    encode_map(entries, copy_heap_value, 0)
+}
+
+fn encode_struct(
+    fields: &[(String, RuntimeValue)],
+    copy_heap_value: &mut HeapValueCopier<'_>,
+    depth: usize,
+) -> Result<Vec<u8>, TynraStatus> {
+    if depth >= MAX_AGGREGATE_NESTING {
+        return Err(TYNRA_STATUS_INVALID_ARGUMENT);
+    }
+    let mut payload = Vec::new();
+    let mut seen = std::collections::HashSet::new();
+    for (name, value) in fields {
+        if name.is_empty() || name.len() > u16::MAX as usize || !seen.insert(name.as_str()) {
+            return Err(TYNRA_STATUS_INVALID_ARGUMENT);
+        }
+        let record = encode_value_result(value, copy_heap_value, depth + 1)?;
+        let name_length = u16::try_from(name.len()).map_err(|_| TYNRA_STATUS_INVALID_ARGUMENT)?;
+        let name_end = 8usize.checked_add(name.len()).ok_or(TYNRA_STATUS_INVALID_FRAME)?;
+        let padded_name_end = align_to_8(name_end).ok_or(TYNRA_STATUS_INVALID_FRAME)?;
+        let field_bytes = padded_name_end
+            .checked_add(record.len())
+            .ok_or(TYNRA_STATUS_INVALID_FRAME)?;
+        payload
+            .try_reserve(field_bytes)
+            .map_err(|_| TYNRA_STATUS_OUT_OF_MEMORY)?;
+        payload.extend_from_slice(&name_length.to_le_bytes());
+        payload.extend_from_slice(&[0; 6]);
+        payload.extend_from_slice(name.as_bytes());
+        payload.resize(payload.len() + padded_name_end - name_end, 0);
+        payload.extend_from_slice(&record);
+    }
+    encode_record(VALUE_STRUCT, fields.len() as u64, &payload)
+}
+
+fn encode_map(
+    entries: &[(RuntimeValue, RuntimeValue)],
+    copy_heap_value: &mut HeapValueCopier<'_>,
+    depth: usize,
+) -> Result<Vec<u8>, TynraStatus> {
+    if depth >= MAX_AGGREGATE_NESTING {
+        return Err(TYNRA_STATUS_INVALID_ARGUMENT);
+    }
+    let mut payload = Vec::new();
+    for (key, value) in entries {
+        let key = encode_value_result(key, copy_heap_value, depth + 1)?;
+        let value = encode_value_result(value, copy_heap_value, depth + 1)?;
+        let entry_bytes = key.len().checked_add(value.len()).ok_or(TYNRA_STATUS_INVALID_FRAME)?;
+        payload
+            .try_reserve(entry_bytes)
+            .map_err(|_| TYNRA_STATUS_OUT_OF_MEMORY)?;
+        payload.extend_from_slice(&key);
+        payload.extend_from_slice(&value);
+    }
+    encode_record(VALUE_MAP, entries.len() as u64, &payload)
+}
+
+fn encode_value_result(
+    value: &RuntimeValue,
+    copy_heap_value: &mut HeapValueCopier<'_>,
+    depth: usize,
+) -> Result<Vec<u8>, TynraStatus> {
+    if let Some((tag, bytes, width)) = scalar_record(value) {
+        return encode_record(tag, 0, &bytes[..width]);
+    }
+    let RuntimeValue::Heap(_) = value else {
+        return Err(TYNRA_STATUS_INVALID_ARGUMENT);
+    };
+    if depth >= MAX_AGGREGATE_NESTING {
+        return Err(TYNRA_STATUS_INVALID_ARGUMENT);
+    }
+    match copy_heap_value(value)? {
+        VmHeapValue::String(text) => encode_utf8_result(&text),
+        VmHeapValue::Char(scalar) => encode_char_result(scalar),
+        VmHeapValue::Array(elements) => {
+            let mut payload = Vec::new();
+            for element in &elements {
+                let record = encode_value_result(element, copy_heap_value, depth + 1)?;
+                payload
+                    .try_reserve(record.len())
+                    .map_err(|_| TYNRA_STATUS_OUT_OF_MEMORY)?;
+                payload.extend_from_slice(&record);
+            }
+            encode_record(VALUE_SEQUENCE, elements.len() as u64, &payload)
+        }
+        VmHeapValue::Struct { fields, .. } => encode_struct(&fields, copy_heap_value, depth + 1),
+        VmHeapValue::Map(entries) => encode_map(&entries, copy_heap_value, depth + 1),
+        VmHeapValue::Bytes(_) => Err(TYNRA_STATUS_INVALID_ARGUMENT),
+    }
+}
+
+pub(super) fn encode_char_result(value: char) -> Result<Vec<u8>, TynraStatus> {
+    encode_record(VALUE_CHAR, 0, &u32::from(value).to_le_bytes())
+}
+
 /// Encodes the minor-2 `VM_INVOKE` success payload: exactly one Sequence
 /// record (tag 17) whose auxiliary field is the record count, containing the
 /// invocation result record if the function returned one, followed by one
@@ -170,6 +284,25 @@ fn decode_value(
     import_heap_value: &mut impl FnMut(VmHeapValue) -> Result<RuntimeValue, TynraStatus>,
 ) -> Result<RuntimeValue, TynraStatus> {
     match value.tag() {
+        VALUE_CHAR => import_heap_value(VmHeapValue::Char(value.as_char()?)),
+        VALUE_STRUCT => {
+            let (count, payload) = value.as_struct()?;
+            let fields = decode_struct_fields(count, payload, import_heap_value)?;
+            import_heap_value(VmHeapValue::Struct {
+                type_name: String::new(),
+                fields,
+            })
+        }
+        VALUE_MAP => {
+            let (count, payload) = value.as_map()?;
+            let entries = decode_map_entries(count, payload, import_heap_value)?;
+            import_heap_value(VmHeapValue::Map(entries))
+        }
+        VALUE_SEQUENCE => {
+            let (count, payload) = value.as_sequence()?;
+            let values = decode_sequence_values(count, payload, import_heap_value)?;
+            import_heap_value(VmHeapValue::Array(values))
+        }
         VALUE_SLICE => {
             let (element_tag, payload) = value.as_slice()?;
             let elements = decode_slice_elements(element_tag, payload)?;
@@ -181,6 +314,92 @@ fn decode_value(
         }
         _ => decode_scalar(value),
     }
+}
+
+fn decode_struct_fields(
+    field_count: u64,
+    payload: &[u8],
+    import_heap_value: &mut impl FnMut(VmHeapValue) -> Result<RuntimeValue, TynraStatus>,
+) -> Result<Vec<(String, RuntimeValue)>, TynraStatus> {
+    let count = usize::try_from(field_count).map_err(|_| TYNRA_STATUS_INVALID_FRAME)?;
+    let mut fields = Vec::new();
+    fields
+        .try_reserve_exact(count)
+        .map_err(|_| TYNRA_STATUS_OUT_OF_MEMORY)?;
+    let mut offset = 0usize;
+    for _ in 0..count {
+        let name_length = usize::from(read_u16(payload, offset));
+        let name_start = offset.checked_add(8).ok_or(TYNRA_STATUS_INVALID_FRAME)?;
+        let name_end = name_start.checked_add(name_length).ok_or(TYNRA_STATUS_INVALID_FRAME)?;
+        let padded_name_end = align_to_8(name_end).ok_or(TYNRA_STATUS_INVALID_FRAME)?;
+        let text = core::str::from_utf8(&payload[name_start..name_end]).map_err(|_| TYNRA_STATUS_INVALID_FRAME)?;
+        let mut name = String::new();
+        name.try_reserve_exact(text.len())
+            .map_err(|_| TYNRA_STATUS_OUT_OF_MEMORY)?;
+        name.push_str(text);
+        offset = padded_name_end;
+        let value = decode_value_at(payload, &mut offset, import_heap_value)?;
+        fields.push((name, value));
+    }
+    if offset != payload.len() {
+        return Err(TYNRA_STATUS_INVALID_FRAME);
+    }
+    Ok(fields)
+}
+
+fn decode_map_entries(
+    entry_count: u64,
+    payload: &[u8],
+    import_heap_value: &mut impl FnMut(VmHeapValue) -> Result<RuntimeValue, TynraStatus>,
+) -> Result<Vec<(RuntimeValue, RuntimeValue)>, TynraStatus> {
+    let count = usize::try_from(entry_count).map_err(|_| TYNRA_STATUS_INVALID_FRAME)?;
+    let mut entries = Vec::new();
+    entries
+        .try_reserve_exact(count)
+        .map_err(|_| TYNRA_STATUS_OUT_OF_MEMORY)?;
+    let mut offset = 0usize;
+    for _ in 0..count {
+        let key = decode_value_at(payload, &mut offset, import_heap_value)?;
+        let value = decode_value_at(payload, &mut offset, import_heap_value)?;
+        entries.push((key, value));
+    }
+    if offset != payload.len() {
+        return Err(TYNRA_STATUS_INVALID_FRAME);
+    }
+    Ok(entries)
+}
+
+fn decode_sequence_values(
+    value_count: u64,
+    payload: &[u8],
+    import_heap_value: &mut impl FnMut(VmHeapValue) -> Result<RuntimeValue, TynraStatus>,
+) -> Result<Vec<RuntimeValue>, TynraStatus> {
+    let count = usize::try_from(value_count).map_err(|_| TYNRA_STATUS_INVALID_FRAME)?;
+    let mut values = Vec::new();
+    values
+        .try_reserve_exact(count)
+        .map_err(|_| TYNRA_STATUS_OUT_OF_MEMORY)?;
+    let mut offset = 0usize;
+    for _ in 0..count {
+        values.push(decode_value_at(payload, &mut offset, import_heap_value)?);
+    }
+    if offset != payload.len() {
+        return Err(TYNRA_STATUS_INVALID_FRAME);
+    }
+    Ok(values)
+}
+
+fn decode_value_at(
+    bytes: &[u8],
+    offset: &mut usize,
+    import_heap_value: &mut impl FnMut(VmHeapValue) -> Result<RuntimeValue, TynraStatus>,
+) -> Result<RuntimeValue, TynraStatus> {
+    let mut cursor = ValueCursor::new(bytes.get(*offset..).ok_or(TYNRA_STATUS_INVALID_FRAME)?);
+    let value = cursor.next_value()?.ok_or(TYNRA_STATUS_INVALID_FRAME)?;
+    let record_length = value.record_length();
+    let decoded = decode_value(value, import_heap_value)?;
+    *offset = (*offset).checked_add(record_length).ok_or(TYNRA_STATUS_INVALID_FRAME)?;
+    Ok(decoded)
 }
 
 /// Copies boundary-validated text into an owned allocation, reporting
@@ -252,6 +471,10 @@ fn slice_element(tag: u16, bytes: &[u8]) -> Result<RuntimeValue, TynraStatus> {
         VALUE_HANDLE => return Err(TYNRA_STATUS_INVALID_ARGUMENT),
         _ => return Err(TYNRA_STATUS_INVALID_FRAME),
     })
+}
+
+fn read_u16(bytes: &[u8], offset: usize) -> u16 {
+    u16::from_le_bytes([bytes[offset], bytes[offset + 1]])
 }
 
 fn read_u64(bytes: &[u8], offset: usize) -> u64 {

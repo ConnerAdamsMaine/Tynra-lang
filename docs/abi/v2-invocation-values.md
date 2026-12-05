@@ -11,23 +11,25 @@ qualified module functions require an explicit module export. Function arity,
 wire shape, handle ownership, fuel, and result capacity are checked at the
 appropriate boundary.
 
-The reference implementation remains partial: byte buffers, handles,
-non-uniform aggregates, and nested sequences are not marshalled. Uniform
-scalar arrays marshal as Slice records in both directions (arguments import
-as VM-local heap arrays), heap strings marshal as UTF-8 records in both
-directions (arguments import as VM-local heap strings), and unit values
-marshal as the minor-1 Unit record. Since schema minor 2 the dispatcher also
-returns the interpreter's stdout: a successful `VM_INVOKE` payload is one
-Sequence record carrying the result record (if any) and one UTF-8 record of
-the captured stdout, sharing the declared result-size budget. Heap byte
-buffers are mutable,
-pointer-addressed VM memory that raw pointer stores mutate in place, so no
-`Bytes` record is produced. Unsupported input/result values return
-`INVALID_ARGUMENT`; when an unsupported result is discovered,
-the function has already executed and its language side effects remain.
-Capacity preflight and low-fuel recovery are covered by
-`crates/tynra_core/tests/opcode_contract.rs`. This integration does not make
-performance claims and does not implement a native JIT or AOT backend.
+The reference implementation supports scalar values, uniform scalar arrays,
+heap strings, Unicode-scalar `Char`, and recursive Struct/Map aggregates.
+Arrays import as VM-local heap arrays; strings import as VM-local heap strings;
+Struct and Map records import as VM-local heap values and encode back as typed
+aggregate records. Struct wire records carry ordered, uniquely named fields
+but no nominal type name; native Rust adapters retain the type name. Map
+records preserve entry order, and equivalent supported keys resolve to the
+last occurrence on import. Unit values use the minor-1 Unit record. Since
+schema minor 2 the dispatcher also returns the interpreter's stdout: a
+successful `VM_INVOKE` payload is one Sequence record carrying the result
+record (if any) and one UTF-8 record of the captured stdout, sharing the
+declared result-size budget. Heap byte buffers are mutable, pointer-addressed
+VM memory that raw pointer stores mutate in place, so no `Bytes` record is
+produced. Opaque VM-local handles and unsupported values return
+`INVALID_ARGUMENT`; when an unsupported result is discovered, the function
+has already executed and its language side effects remain. Capacity preflight
+and low-fuel recovery are covered by `crates/tynra_core/tests/opcode_contract.rs`.
+This integration does not make performance claims and does not implement a
+native JIT or AOT backend.
 
 The historical three-way invocation comparison remains incomplete. It lives in
 `crates/tynra_core/experiments/invocation-values` and executes the actual compiler's
