@@ -8626,3 +8626,45 @@ The raw local logs were kept outside the repository at
 `%LOCALAPPDATA%/Temp/tinyone-jit-preparation-allocations-latest.log`; commands
 above regenerate them when redirected. No allocator, lowering, or benchmark
 production behavior was changed, and performance acceptance remains open.
+
+## Isolated ordinary-release allocator and lowering guardrails (2026-12-05)
+
+The release benchmark executable was run from clean commit `be8398e7` with
+correctness checks enabled. Every invocation passed all 49 VM/JIT and fixture
+checks. The tested executable hash was
+`ce1f6f48960e6ee6e8cddb1f0d23156c0ff0085bf59d3119f548389815fc4694`.
+Commands used seven repeats, the indicated `--sample-scale`, and the default
+variance gate. Raw output files remain in
+`%LOCALAPPDATA%/Temp/tinyone-bench-*-latest.txt` and related recheck files.
+
+| Benchmark | Scale | Mean thread CPU ns/iteration | CV | Harness gate |
+| --- | ---: | ---: | ---: | --- |
+| `allocator.ralloc_zero_fill_4096` | 32 | 249.1 | 2.93% | eligible |
+| `allocator.ralloc_resize_64_to_4096` | 32 | 287.0 | 1.03% | eligible |
+| `allocator.ralloc_fragmented_arena_cycle` | 1 | 1,166,666.7 | 2.25% | eligible |
+| `allocator.ralloc_contention_4x32` | 1 | 33,482.1 | 8.18% | eligible |
+| `allocator.ralloc_buffer_64` | 32/64 | 123.2, 162.0 | 16.32%, 22.90% | excluded |
+| `allocator.ralloc_buffer_4096` | 32/64 | 298.9, 277.0, 235.3 | 58.64%, 51.45%, 45.20% | excluded |
+| `allocator.ralloc_arena_capacity_boundary` | 1 | 859,375.0, 839,843.8, 734,375.0 | 19.09%, 15.27%, 10.48% | excluded |
+
+The 64-byte and 4-KiB plain allocation rows remained noisy after increasing
+batch size. The near-capacity boundary row also missed the 10% limit in all
+three captures. These results do not support latency claims for those rows.
+
+Cold-lowering captures also showed substantial drift between runs of the same
+clean executable. `jit.codegen_dead_stores_65536_cold` passed the gate at
+7.32 ms and 14.16 ms mean thread CPU time per iteration; both CVs were below
+6%. `jit.codegen_copy_stores_32768_cold` passed at 8.85 ms and 17.29 ms, with
+CVs below 6%. The 1,024 dead-store row had one eligible 53.22 us capture and a
+142.58 us repeat with 25.86% CV. The stored-expression-chain row had an
+eligible 6.54 ms capture and a 13.48 ms repeat at 10.53% CV. A fresh
+65,536-expression-chain capture measured 35.02 ms at 31.04% CV and failed the
+gate. The values within individual captures are kept as observations only;
+the between-capture shifts prevent treating them as stable machine baselines.
+
+The latest isolated captures of 65,536 dead stores and 32,768 copy stores
+passed the harness gate. Other cold-lowering rows either failed the gate or
+showed material capture-to-capture drift. No before/after comparison was made,
+and no allocator, lowering, or benchmark production code changed. These runs
+narrow the measurement gaps but do not validate or reject a production
+optimization; stable ordinary-release acceptance evidence remains open.
