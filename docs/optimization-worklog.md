@@ -8555,3 +8555,56 @@ the existing private sidecar implementation and tests; performance acceptance
 remains open. Only four Markdown files change, including the new audit page.
 `_perf-evidence/acceptance-audit-20260913-1/` records link/row checks, unchanged
 non-documentation sources and the final documentation checkpoint.
+
+## Allocator and JIT preparation diagnostic follow-up (2026-12-05)
+
+Following the v2 generic-constraint and binary aggregate checkpoint, the
+previously authorized allocator and cold-lowering investigations were rerun
+without changing allocator or production lowering code. This records
+instrumented counts and test-hook phase attribution only; these runs are not
+ordinary-release throughput comparisons and do not establish an optimization
+candidate.
+
+Reproduce the allocation/dispatch profile in a single process:
+
+```text
+cargo test -p tynra-v2 --features testing-hooks --test allocation_profile report_runtime_allocation_distributions -- --ignored --nocapture --test-threads=1
+```
+
+It checks output parity against the VM and allocator accounting across 15
+workloads, two hot-back-edge thresholds (0 and 8), and cold/warm executions.
+The 60 measured runs all returned Ralloc allocations to zero live payload and
+matched allocations with frees. Scalar-only cases generally made one
+64–192-byte Ralloc allocation, without arena growth. Recursion made 201
+allocations/frees with an 832-byte peak; arrays and maps each grew four times,
+copying 5,376 and 10,752 bytes respectively; long-lived strings and cells
+also grew four times and copied 5,376 bytes. These counts locate growth and
+object churn, but do not measure separate allocation/free latency, attribute
+every Rust-host allocation, or show whether changing an owner representation
+would improve end-to-end workloads.
+
+Reproduce the release-mode JIT preparation phase profile separately:
+
+```text
+cargo test -p tynra-v2 --features testing-hooks --release --test jit_preparation_phases report_jit_preparation_phases -- --ignored --nocapture --test-threads=1
+```
+
+The run completed all 22 fixture/route combinations with seven samples each
+and checked VM/JIT output parity. It measures the testing-hooks release build;
+phase boundaries and instrumentation perturb timing, especially for short
+fixtures. For the 131,075-op `expression_chain_65536` fixture (10 preparations
+per sample), median total elapsed was 57.839 ms and median accounted phase time
+was 52.849 ms. Median phase batches were 26.323 ms symbolic construction,
+14.668 ms encoding, 4.109 ms branch-map construction, and 2.365 ms target
+remapping. The 131,075-op `dead_stores_65536` fixture instead attributed a
+60.758 ms median batch to symbolic construction and 3.774 ms to encoding;
+its total elapsed samples were variable (71.393–112.424 ms), so that result is
+particularly unsuitable as a precise ranking. These measurements identify
+where further controlled attribution could focus, not a validated lowering
+change or a cold-compilation speed claim.
+
+The raw local logs were kept outside the repository at
+`%LOCALAPPDATA%/Temp/tinyone-allocation-profile-latest.log` and
+`%LOCALAPPDATA%/Temp/tinyone-jit-phases-latest.log`; commands above regenerate
+them when redirected. No allocator, lowering, or benchmark production behavior
+was changed, and performance acceptance remains open.
