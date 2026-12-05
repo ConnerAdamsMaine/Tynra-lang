@@ -8603,8 +8603,26 @@ particularly unsuitable as a precise ranking. These measurements identify
 where further controlled attribution could focus, not a validated lowering
 change or a cold-compilation speed claim.
 
+A separate host-allocation census distinguishes transient lowering storage
+from the Ralloc execution heap:
+
+```text
+cargo test -p tynra-v2 --features testing-hooks --test jit_preparation_profile report_jit_preparation_allocations -- --ignored --nocapture --test-threads=1
+```
+
+This test checked VM/JIT output parity and completed three samples for each
+fixture/route. The 131,075-op `expression_chain_65536` preparation recorded
+15 host allocations and 47 reallocations, with 4,981,374 allocated bytes and
+12,582,688 reallocated bytes per standalone sample. `dead_stores_65536`
+recorded 15 allocations and 64 reallocations, 4,719,232 allocated bytes and
+19,922,672 reallocated bytes. The fresh-cache route adds one host allocation
+for its cache, with the same reallocation totals. These are process allocator
+counts/byte totals, not pass ownership, peak RSS, lifetimes, or latency; they
+complement but do not close the allocator/host-lifetime measurement gaps above.
+
 The raw local logs were kept outside the repository at
-`%LOCALAPPDATA%/Temp/tinyone-allocation-profile-latest.log` and
-`%LOCALAPPDATA%/Temp/tinyone-jit-phases-latest.log`; commands above regenerate
-them when redirected. No allocator, lowering, or benchmark production behavior
-was changed, and performance acceptance remains open.
+`%LOCALAPPDATA%/Temp/tinyone-allocation-profile-latest.log`,
+`%LOCALAPPDATA%/Temp/tinyone-jit-phases-latest.log`, and
+`%LOCALAPPDATA%/Temp/tinyone-jit-preparation-allocations-latest.log`; commands
+above regenerate them when redirected. No allocator, lowering, or benchmark
+production behavior was changed, and performance acceptance remains open.
