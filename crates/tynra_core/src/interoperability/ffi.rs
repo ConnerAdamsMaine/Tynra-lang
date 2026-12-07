@@ -349,6 +349,12 @@ pub fn sandbox_worker_main() {
     // closes. The handle must therefore stay open through the response write
     // and until process exit; forgetting the guard here is the deliberate
     // lifetime contract, not an unbounded leak.
+    //
+    // `WorkerLimits` itself does not implement `Drop`, but it contains a
+    // `JobObject` (Windows) whose `Drop` closes the handle. `forget` prevents
+    // that field-level `Drop`, so `clippy::forget_non_drop` is a false
+    // positive here: forgetting is meaningfully different from dropping.
+    #[allow(clippy::forget_non_drop)]
     std::mem::forget(limits);
 }
 

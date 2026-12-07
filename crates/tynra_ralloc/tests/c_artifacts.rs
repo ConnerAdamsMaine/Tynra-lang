@@ -1,11 +1,30 @@
+use std::path::PathBuf;
 use std::process::Command;
 
 #[test]
 fn release_build_emits_c_linkable_library_artifacts() {
     let manifest_dir = env!("CARGO_MANIFEST_DIR");
-    let rlib = std::env::current_exe()
-        .expect("locate test executable")
-        .with_file_name("libralloc.rlib");
+    // Build the debug allocator so there is a stable rlib to snapshot. `cargo
+    // test` does not emit a top-level `target/debug/libralloc.rlib`, and the
+    // hash-named `build/.../out/` dir cannot be derived from `current_exe()`,
+    // so we build debug first and read the rlib cargo emits at the target dir.
+    let output = Command::new("cargo")
+        .args(["build", "-p", "tynra_ralloc", "--locked"])
+        .current_dir(manifest_dir)
+        .output()
+        .expect("debug build should execute");
+    assert!(
+        output.status.success(),
+        "debug build failed\nstatus: {:?}\nstdout:\n{}\nstderr:\n{}",
+        output.status.code(),
+        String::from_utf8_lossy(&output.stdout),
+        String::from_utf8_lossy(&output.stderr),
+    );
+    let rlib = PathBuf::from(manifest_dir)
+        .join("../..")
+        .join("target")
+        .join("debug")
+        .join("libralloc.rlib");
     let original_rlib = std::fs::read(&rlib).expect("read allocator dependency before release build");
     let target_dir = tempfile::tempdir().expect("create isolated release build directory");
 

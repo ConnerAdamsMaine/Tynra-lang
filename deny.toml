@@ -32,8 +32,8 @@ skip-tree = []
 version = 2
 # Fail the check on any RustSec advisory affecting the dependency graph.
 vulnerability = "deny"
-unmaintained = "warn"
-unsound = "warn"
+unmaintained = ["warn"]
+unsound = ["warn"]
 # Yanked releases must not enter the graph.
 yanked = "deny"
 ignore = []

@@ -106,7 +106,7 @@ fn lower_limit(resource: RlimitResource, soft: u64, hard: u64) -> std::io::Resul
         if libc::getrlimit(resource, &mut current) != 0 {
             return Err(std::io::Error::last_os_error());
         }
-        let already_strict = u64::from(current.rlim_cur) <= soft && u64::from(current.rlim_max) <= hard;
+        let already_strict = current.rlim_cur <= soft && current.rlim_max <= hard;
         if already_strict {
             return Ok(());
         }
