@@ -11,7 +11,7 @@ categories             = [ "compilers" ]
 exclude                = [ "/main.rs", "/bindings", "/experiments", "/fuzz", "/requirements-llvm.txt" ]
 
 [features]
-default       = [  ]
+default = [  ]
 testing-hooks = [ "ralloc/testing-hooks" ]
 cranelift = [
   "dep:memmap2",
@@ -52,15 +52,15 @@ harness           = false
 required-features = [ "testing-hooks" ]
 
 [dependencies]
-thiserror     = "2"
-blake2        = "0.10"
-hex           = "0.4"
-serde         = { version = "1", features = [ "derive" ] }
-serde_json    = "1"
-toml          = "0.8"
-ed25519-dalek = { version = "2", default-features = false, features = [ "std" ] }
-sha2          = "0.10"
-ralloc        = { version = "0.2.0", package = "tynra_ralloc", path = "../tynra_ralloc" }
+thiserror          = "2"
+blake2             = "0.10"
+hex                = "0.4"
+serde              = { version = "1", features = [ "derive" ] }
+serde_json         = "1"
+toml               = "0.8"
+ed25519-dalek      = { version = "2", default-features = false, features = [ "std" ] }
+sha2               = "0.10"
+ralloc             = { version = "0.2.0", package = "tynra_ralloc", path = "../tynra_ralloc" }
 cranelift-codegen  = { version = "0.125", optional = true }
 cranelift-frontend = { version = "0.125", optional = true }
 cranelift-jit      = { version = "0.125", optional = true }
@@ -83,5 +83,5 @@ windows-sys = { version = "0.60", features = [ "Win32_Foundation", "Win32_Securi
 # on it because its SECURITY_ATTRIBUTES parameter type lives in Win32::Security.
 
 [dev-dependencies]
-tempfile              = "3"
+tempfile           = "3"
 tynra_test_support = { version = "0.1.0", path = "../tynra_test_support" }

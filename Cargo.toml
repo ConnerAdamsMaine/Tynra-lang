@@ -27,39 +27,39 @@ lto              = "off"
 
 # Standard release (original no-LTO baseline)
 [profile.release]
-opt-level         = 3
-codegen-units     = 1
-incremental       = false
-debug             = 0
-debug-assertions  = false
-overflow-checks   = false
-strip             = "symbols"
-panic             = "unwind"
-lto               = "off"
+opt-level        = 3
+codegen-units    = 1
+incremental      = false
+debug            = 0
+debug-assertions = false
+overflow-checks  = false
+strip            = "symbols"
+panic            = "unwind"
+lto              = "off"
 
 # Fast compilation
 [profile.fast]
-inherits       = "release"
-opt-level      = 2
-codegen-units  = 64
-incremental    = true
-lto            = "off"
+inherits      = "release"
+opt-level     = 2
+codegen-units = 64
+incremental   = true
+lto           = "off"
 
 # Thin link-time optimization
 [profile.thin]
-inherits        = "release"
-opt-level      = 3
-codegen-units  = 4
-incremental    = false
-lto            = "thin"
+inherits      = "release"
+opt-level     = 3
+codegen-units = 4
+incremental   = false
+lto           = "thin"
 
 # Fat link-time optimization
 [profile.fat]
-inherits        = "release"
-opt-level      = 3
-codegen-units  = 4
-incremental    = false
-lto            = "fat"
+inherits      = "release"
+opt-level     = 3
+codegen-units = 4
+incremental   = false
+lto           = "fat"
 
 [workspace.lints.rust]
 unsafe_code = { level = "forbid", priority = 0 }

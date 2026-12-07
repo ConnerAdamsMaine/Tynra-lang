@@ -24,6 +24,6 @@ testing-hooks = [  ]
 [dependencies]
 
 [dev-dependencies]
-tempfile              = "3"
-static_assertions     = "1"
+tempfile           = "3"
+static_assertions  = "1"
 tynra_test_support = { version = "0.1.0", path = "../tynra_test_support" }
