@@ -17,7 +17,7 @@ not covered by TIDE's append-only guarantees.
 
 ## Current participation
 
-Open [TIDE on the Tynra website](https://tl.404connernotfound.dev/tide.html).
+Open [TIDE on the Tynra website](/tide.html).
 Reading categories and records is public. To submit or participate, establish
 your current session by signing in with a GitHub, Discord, or X identity already
 linked to your TIDE account. Linking a provider while signed in with a local
@@ -76,16 +76,16 @@ records start as `Active` until a decision event changes the overall derived
 status.
 
 Private account, identity, abuse, appeal, and security support is separate from
-the public `general-support` category. The [private support page](https://tl.404connernotfound.dev/support.html)
+the public `general-support` category. The [private support page](/support.html)
 provides owner-scoped tickets with private messages, staff-only notes,
 assignment, status history, and bounded evidence attachments. Account recovery
 codes can restore access after losing linked providers and replace an
 inaccessible email address; recovery without a valid recovery code is not
-implemented. The separate [appeals page](https://tl.404connernotfound.dev/appeals.html)
+implemented. The separate [appeals page](/appeals.html)
 supports email-verified appeals for active TIDE restrictions, including
 suspensions.
 
-The [private investigation page](https://tl.404connernotfound.dev/investigations.html)
+The [private investigation page](/investigations.html)
 accepts reports and provides restricted investigator review, append-only
 evidence, and bounded private evidence attachments. Permanent bans require two
 distinct human reviewers. Independent appeals and reversals are handled by a
@@ -100,7 +100,7 @@ is limited to new accounts reposting an actively restricted account's content;
 broader account-relationship and coordinated-abuse detection is not
 implemented.
 
-The [TIDE chat page](https://tl.404connernotfound.dev/chat.html) provides
+The [TIDE chat page](/chat.html) provides
 authenticated channels for ordinary conversation. Chat messages expire after
 90 days; use TIDE records, not chat, for official requests and decisions.
 

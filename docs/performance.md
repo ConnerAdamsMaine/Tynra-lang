@@ -42,26 +42,26 @@ attribution requirements before proposing further changes.
 
 - Build and run the optimized binary. Debug timings are not representative.
 - Correctness checks run before timings and compare VM/JIT output on every
-  runtime workload. `--skip-correctness` is for exploratory diagnostics only:
-  it records that fact and cannot save a decision-grade baseline.
+ runtime workload. `--skip-correctness` is for exploratory diagnostics only:
+ it records that fact and cannot save a decision-grade baseline.
 - Runtime rows reuse a `VerifiedProgram`; compiler and verifier cost is kept in
-  the compiler, verifier, cache, and API rows.
+ the compiler, verifier, cache, and API rows.
 - The table reports best and mean wall time plus coefficient of variation.
 - Windows reports per-thread CPU time and scheduled cycles using
-  `GetThreadTimes` and `QueryThreadCycleTime`. The Windows CPU-time clock is
-  coarse; rows shorter than its update quantum may show `-` rather than a
-  misleading zero or overcount.
+ `GetThreadTimes` and `QueryThreadCycleTime`. The Windows CPU-time clock is
+ coarse; rows shorter than its update quantum may show `-` rather than a
+ misleading zero or overcount.
 - The short Windows 64-byte/4-KiB allocation, 4-KiB zero-fill, and
-  64-to-4096 resize rows use 32 times their original base iterations to reduce
-  CPU-accounting quantization. Linux counts are unchanged. This does not
-  guarantee precise CPU measurements on every machine; inspect batch duration
-  and use the same additional `--sample-scale` for both compared binaries.
+ 64-to-4096 resize rows use 32 times their original base iterations to reduce
+ CPU-accounting quantization. Linux counts are unchanged. This does not
+ guarantee precise CPU measurements on every machine; inspect batch duration
+ and use the same additional `--sample-scale` for both compared binaries.
 - Linux reports high-resolution per-thread CPU time using
-  `CLOCK_THREAD_CPUTIME_ID`. On x86/x86_64 it also reports fenced TSC cycles;
-  other Linux architectures show no built-in cycle value.
+ `CLOCK_THREAD_CPUTIME_ID`. On x86/x86_64 it also reports fenced TSC cycles;
+ other Linux architectures show no built-in cycle value.
 - JSON baselines store wall time, CPU time, and cycle metrics. Linux TSC cycles
-  include descheduling, so use `perf stat` when retired instructions, hardware
-  cycles, branches, or branch misses are needed.
+ include descheduling, so use `perf stat` when retired instructions, hardware
+ cycles, branches, or branch misses are needed.
 
 Use at least seven repeats for optimization decisions and rerun any row with a
 coefficient of variation above 10 percent. The harness records a
@@ -89,15 +89,15 @@ measurement condition, not a runtime optimization. A same-binary restricted /
 unrestricted check can expose scheduling-sensitive variability without proving
 its exact cause. Windows scheduled-cycle counts are not retired-instruction
 counts and must not be converted to elapsed time; see the
-[QueryThreadCycleTime contract](https://learn.microsoft.com/en-us/windows/win32/api/realtimeapiset/nf-realtimeapiset-querythreadcycletime).
+QueryThreadCycleTime contract.
 
 Save machine-local baselines under the platform-specific
 `target/perf/` tree with:
 
 ```text
 ./target/release/tynra_bench --repeats 7 \
-  --machine-label workstation --power-policy performance \
-  --save-baseline-auto
+ --machine-label workstation --power-policy performance \
+ --save-baseline-auto
 ```
 
 Automatic baseline files use schema version 3. Each file contains the result
@@ -113,9 +113,9 @@ noisy, and keep it identical for each side of a pair):
 
 ```text
 ./target/release/tynra_bench --priority-3-only --repeats 7 \
-  --sample-scale 16 \
-  --baseline target/perf/<platform>/baseline-<commit>-<time>.json \
-  --priority-3-gate
+ --sample-scale 16 \
+ --baseline target/perf/<platform>/baseline-<commit>-<time>.json \
+ --priority-3-gate
 ```
 
 The gate requires decision-grade current and baseline runs and requires the
@@ -134,15 +134,15 @@ cannot pass the gate against the longer-batch harness:
 
 ```text
 ./target/release/tynra_bench --priority-5-only --repeats 7 \
-  --sample-scale 4 --machine-label workstation --power-policy performance \
-  --save-baseline target/perf/windows-native/priority-5-guardrails-baseline-final.json
+ --sample-scale 4 --machine-label workstation --power-policy performance \
+ --save-baseline target/perf/windows-native/priority-5-guardrails-baseline-final.json
 ```
 
 ```text
 ./target/release/tynra_bench --priority-5-only --priority-5-gate \
-  --repeats 7 --sample-scale 4 --machine-label workstation --power-policy performance \
-  --baseline target/perf/windows-native/priority-5-guardrails-baseline-final.json \
-  --save-baseline target/perf/windows-native/priority-5-guardrails-current-final.json
+ --repeats 7 --sample-scale 4 --machine-label workstation --power-policy performance \
+ --baseline target/perf/windows-native/priority-5-guardrails-baseline-final.json \
+ --save-baseline target/perf/windows-native/priority-5-guardrails-current-final.json
 ```
 
 The accepted Windows-native and Arch WSL pairs both used `--sample-scale 4`.
@@ -167,7 +167,7 @@ Cargo fingerprints.
 Comparisons built from different source roots also need fresh, isolated Cargo
 artifact directories for each platform and variant. Account for any separate
 build-directory override as well as the target directory; Cargo documents both
-in its [build-cache layout](https://doc.rust-lang.org/cargo/reference/build-cache.html).
+in its build-cache layout.
 In this workflow a shared target directory reused the control executable for
 the candidate, invalidating an otherwise successful allocation diagnostic.
 Preserve such results as excluded evidence rather than a before/after pair.
@@ -175,7 +175,7 @@ Preserve such results as excluded evidence rather than a before/after pair.
 Build with `--message-format=json`; check the compared package's manifest path,
 features and `fresh: false`, and resolve the reported `executable` within the
 intended isolated artifact directory. Cargo's
-[artifact messages](https://doc.rust-lang.org/cargo/reference/external-tools.html#artifact-messages)
+artifact messages
 provide these fields. Do not assume integration-test executables always live
 under `release/deps`. Record source hashes, freeze each executable and record
 its hash before running it. A successful build or a source snapshot alone does
@@ -544,131 +544,131 @@ The first optimization pass produced three material improvements on the Windows
 baseline machine:
 
 1. Repeated `JitCache::run_source` now caches the exact source's
-   `VerifiedProgram`. Together with the integer runtime fast paths, the warm
-   source API row fell from about 52.8 us / 137,000 cycles to 21-28 us /
-   54,000-71,000 cycles across clean runs, a 47-60 percent reduction. Digest
-   buckets still require exact source equality, and first use is still fully
-   compiled and verified. Retention is bounded by a 128-entry/8-MiB
-   deterministic LRU policy, with hit, miss, compilation, eviction, bypass,
-   and retained-byte statistics available through `JitCacheStats`.
-   The later [clock-rollover correctness fix](optimization-worklog.md#source-cache-clock-rollover-correctness-fix-limited-overhead-evidence)
-   preserves that LRU policy at counter overflow. Its fixed normal-path
-   comparison has Windows confirmation gaps and establishes no added speedup.
-   Its raw artifacts became unavailable before final integrity verification;
-   the linked worklog records that interruption. A [fresh correctness checkpoint](optimization-worklog.md#fresh-current-source-correctness-checkpoint-after-evidence-loss)
-   verifies the preserved current implementation and bounded storage policy
-   on Windows and Linux. It does not restore the missing timing evidence or
-   establish Vec speed superiority over boxed slices.
+ `VerifiedProgram`. Together with the integer runtime fast paths, the warm
+ source API row fell from about 52.8 us / 137,000 cycles to 21-28 us /
+ 54,000-71,000 cycles across clean runs, a 47-60 percent reduction. Digest
+ buckets still require exact source equality, and first use is still fully
+ compiled and verified. Retention is bounded by a 128-entry/8-MiB
+ deterministic LRU policy, with hit, miss, compilation, eviction, bypass,
+ and retained-byte statistics available through `JitCacheStats`.
+ The later [clock-rollover correctness fix](optimization-worklog.md#source-cache-clock-rollover-correctness-fix-limited-overhead-evidence)
+ preserves that LRU policy at counter overflow. Its fixed normal-path
+ comparison has Windows confirmation gaps and establishes no added speedup.
+ Its raw artifacts became unavailable before final integrity verification;
+ the linked worklog records that interruption. A [fresh correctness checkpoint](optimization-worklog.md#fresh-current-source-correctness-checkpoint-after-evidence-loss)
+ verifies the preserved current implementation and bounded storage policy
+ on Windows and Linux. It does not restore the missing timing evidence or
+ establish Vec speed superiority over boxed slices.
 2. Quickened I64 arithmetic now has checked I64 fast paths with generic
-   fallbacks, and Ralloc-backed VM slots update I64 immediates in place. Fused
-   slot/immediate multiply, floor-divide, compare/jump, zero-jump, and
-   slot-to-slot move operations remove
-   additional dispatches, decoding, and operand-stack moves while preserving
-   branch-target safety and generic numeric behavior. The
-   quickened 4,096-iteration JIT loop fell from about 930 us / 2.41 million
-   cycles to 559 us / 1.43 million cycles, roughly 40 percent. The quickened
-   tier now uses about 27 percent fewer cycles than the no-quickening tier.
-   The later branch-safe slot superinstruction pass reduced the same Windows
-   row from 598 us / 1.55 million scheduled cycles to 355 us / 0.92 million
-   (about 41 percent). On Arch WSL it moved from 461 us / 1.19 million TSC
-   cycles to 276 us / 0.71 million (about 40 percent). Identical Linux `perf`
-   workloads fell from 5.734 billion to 3.454 billion retired instructions
-   (40 percent) and from 2.511 billion to 1.810 billion hardware cycles
-   (28 percent). Packed verifier-bounded operands keep `JitOp` at 24 bytes, so
-   the new guard does not inflate every cold lowered operation.
+ fallbacks, and Ralloc-backed VM slots update I64 immediates in place. Fused
+ slot/immediate multiply, floor-divide, compare/jump, zero-jump, and
+ slot-to-slot move operations remove
+ additional dispatches, decoding, and operand-stack moves while preserving
+ branch-target safety and generic numeric behavior. The
+ quickened 4,096-iteration JIT loop fell from about 930 us / 2.41 million
+ cycles to 559 us / 1.43 million cycles, roughly 40 percent. The quickened
+ tier now uses about 27 percent fewer cycles than the no-quickening tier.
+ The later branch-safe slot superinstruction pass reduced the same Windows
+ row from 598 us / 1.55 million scheduled cycles to 355 us / 0.92 million
+ (about 41 percent). On Arch WSL it moved from 461 us / 1.19 million TSC
+ cycles to 276 us / 0.71 million (about 40 percent). Identical Linux `perf`
+ workloads fell from 5.734 billion to 3.454 billion retired instructions
+ (40 percent) and from 2.511 billion to 1.810 billion hardware cycles
+ (28 percent). Packed verifier-bounded operands keep `JitOp` at 24 bytes, so
+ the new guard does not inflate every cold lowered operation.
 3. The completed collection/heap pass removes several shared fixed costs.
-   Indexed map operations use one heap-lock window, canonical hits decode only
-   the selected value, and pointer-key validation reads encoded bases under
-   that lock. Direct JIT builtins move operands without generic name dispatch;
-   I64 map set/get, `len(slot) > 0`, map set with a slot/immediate product, and
-   `total + map_get(slot, slot)` have branch-safe lowered forms with generic
-   fallbacks. Vector pop avoids a temporary host byte vector, collection growth
-   is amortized fourfold, maps reserve their small host index, and cell churn
-   reuses one fixed payload. The VM heap no longer shadow-tracks each payload
-   through TynraAllocator's diagnostics, while its standalone diagnostics stay
-   intact. Two decision-grade Windows captures reduced CPU/cycles by 16-18% /
-   19% for vector, 23-24% / 23-24% for map, and 41% / 40-42% for heap churn.
-   Two Arch WSL captures reduced them by 13-17% / 13-17%, 22-23% / 22-23%, and
-   35-37% / 35-37%, respectively. All four runs executed 22
-   pre-timing parity checks and stayed below 10% CV. The earlier 9.05%,
-   skipped-correctness Linux vector artifact and high-CV heap artifacts remain
-   diagnostic only. Pointer generations, byte budgets, and allocation totals
-   remain exact.
+ Indexed map operations use one heap-lock window, canonical hits decode only
+ the selected value, and pointer-key validation reads encoded bases under
+ that lock. Direct JIT builtins move operands without generic name dispatch;
+ I64 map set/get, `len(slot) > 0`, map set with a slot/immediate product, and
+ `total + map_get(slot, slot)` have branch-safe lowered forms with generic
+ fallbacks. Vector pop avoids a temporary host byte vector, collection growth
+ is amortized fourfold, maps reserve their small host index, and cell churn
+ reuses one fixed payload. The VM heap no longer shadow-tracks each payload
+ through TynraAllocator's diagnostics, while its standalone diagnostics stay
+ intact. Two decision-grade Windows captures reduced CPU/cycles by 16-18% /
+ 19% for vector, 23-24% / 23-24% for map, and 41% / 40-42% for heap churn.
+ Two Arch WSL captures reduced them by 13-17% / 13-17%, 22-23% / 22-23%, and
+ 35-37% / 35-37%, respectively. All four runs executed 22
+ pre-timing parity checks and stayed below 10% CV. The earlier 9.05%,
+ skipped-correctness Linux vector artifact and high-CV heap artifacts remain
+ diagnostic only. Pointer generations, byte budgets, and allocation totals
+ remain exact.
 4. The disk-cache pass combines hit and incremental probing into one metadata,
-   input, resolution, and artifact-validation flow. An incremental rebuild
-   reuses the changed source bytes and digest from that probe, and repeated
-   aliases reuse canonical resolutions within a compile session. Cache format
-   v4 adds a path/size/modification-time prefilter that rejects known-stale
-   roots, newly present inputs, and multi-input edits before digest/artifact
-   work; matching metadata still falls through to all content digests,
-   canonical resolution checks, binary verification, and fingerprint matching.
-   A same-size edit with a spoofed stored identity is parity-tested to ensure
-   metadata never becomes cache trust. Tiny graphs (<=2 imports and <=4 KiB)
-   bypass everywhere. Windows-native medium graphs (3-16 imports and <=64 KiB)
-   now also bypass because the two prior paired captures showed only 8-11%
-   cache-hit improvement, below the 20% threshold; 64-import graphs remain
-   cacheable and the phase suite measures `input_metadata_prefilter` there.
-   A bounded 64-entry process LRU remembers compiled bypass decisions without
-   retaining or trusting output. WSL source trees on mounted Windows drives
-   bypass at every graph size. The former Windows small hit was about 19%
-   slower than uncached compilation; bypass was within about 1% across two full
-   release runs. Windows large hits were 25% faster in both runs. On WSL's
-   native `/tmp` filesystem, medium hits were 44-46% faster and two clean
-   11-repeat large-graph confirmations measured 59-60%, while the small bypass
-   was effectively neutral. On WSL `/mnt/c`, pre-policy medium and large hits
-   were about 24 and 19% slower than recompilation, which is why that filesystem
-   bypasses. The v4 decision capture ran all 22 pre-timing parity checks for
-   each invocation: Windows medium bypass averaged 3.68 ms versus 3.70 ms
-   uncached (CV 0.5% / 1.6%), the 65-source-path prefilter averaged 1.80 ms
-   (8.2% CV), and native Arch WSL `/tmp` medium cache hit averaged 357.09 us
-   versus 571.36 us uncached (37.5% wall-time reduction; CV 6.3% / 7.6%). The
-   WSL `/mnt/c` medium bypass assertion also completed. Any threshold expansion
-   still needs a paired capture on every affected filesystem. These captures
-   predate source-origin restoration in cache format v9; they are historical
-   policy evidence, not performance acceptance of the current diagnostic
-   pipeline. The current source-origin comparison records higher cold-lowering
-   costs on both platforms and split disk-hit results: faster than the
-   pre-origin control on Windows, slower on native WSL. A separate unchanged-
-   owner cache-accounting reduction improves verified compile-only lookup,
-   not cold lowering. See the
-   [source-origin timing checkpoint](optimization-worklog.md#source-origin-pipeline-latency-costs-and-unchanged-owner-cache-hits)
-   for paired results, rejected captures and cold guardrails. Subsequent
-   [preparation allocation attribution](optimization-worklog.md#origin-preparation-allocations-and-paired-action-records)
-   identifies added host buffers. A combined action/origin record improved two
-   small cold-lowering workloads by 6–11%, but subsequent
-   [action-heavy scaling](optimization-worklog.md#action-storage-scaling-paired-records-withdrawn)
-   found consistent regressions; that layout was withdrawn. Both sets of
-   evidence remain, including conflicting unrestricted Linux hot-loop results
-   and separate same-CPU confirmations. Fewer allocations do not establish
-   faster lowering. A subsequent [compact-target-only trial](optimization-worklog.md#compact-action-targets-smaller-records-rejected)
-   kept origins separate and reduced action records from 16 to 12 bytes, but
-   was also removed: two eligible Linux copy-store pairs regress 18.65%/8.35%
-   despite lower scratch allocation requests. A subsequent
-   [consecutive-expression-origin trial](optimization-worklog.md#consecutive-expression-origins-scratch-savings-rejected)
-   eliminates about 1 MiB of deep expression-origin backing, but two Linux
-   orders regress the target chain by 4.79%/5.28% and a late-gap case by
-   12.54%/11.57%. That prototype is also removed; the late-gap benchmark and
-   corrected layout diagnostic remain. A subsequent
-   [single-block map/remap bypass](optimization-worklog.md#single-block-map-and-remap-bypass-rejected)
-   saves one temporary allocation and improves deep-expression preparation
-   on both platforms, but is removed after two eligible Windows warm-call
-   regressions of 5.79%/4.35%. Sampled source attribution is retained with its
-   header/call-chain limitations, not presented as exact phase timing.
-   Optional [scoped preparation attribution](optimization-worklog.md#scoped-preparation-attribution-with-observer-limits)
-   now separates symbolic construction, ordered passes and encoding in the
-   hooks build, with clock-floor and variation limits preserved; 132 new
-   inactive-observer allocation records match the prior control exactly.
-   A following [collection-prefix screen](optimization-worklog.md#collection-prefix-screening-not-retained)
-   leaves allocations unchanged, but eight eligible target pairs do not show
-   a repeatable cross-platform benefit. That guard is removed; only its
-   matcher boundary test remains.
-   Whole-pipeline performance acceptance remains open.
+ input, resolution, and artifact-validation flow. An incremental rebuild
+ reuses the changed source bytes and digest from that probe, and repeated
+ aliases reuse canonical resolutions within a compile session. Cache format
+ v4 adds a path/size/modification-time prefilter that rejects known-stale
+ roots, newly present inputs, and multi-input edits before digest/artifact
+ work; matching metadata still falls through to all content digests,
+ canonical resolution checks, binary verification, and fingerprint matching.
+ A same-size edit with a spoofed stored identity is parity-tested to ensure
+ metadata never becomes cache trust. Tiny graphs (<=2 imports and <=4 KiB)
+ bypass everywhere. Windows-native medium graphs (3-16 imports and <=64 KiB)
+ now also bypass because the two prior paired captures showed only 8-11%
+ cache-hit improvement, below the 20% threshold; 64-import graphs remain
+ cacheable and the phase suite measures `input_metadata_prefilter` there.
+ A bounded 64-entry process LRU remembers compiled bypass decisions without
+ retaining or trusting output. WSL source trees on mounted Windows drives
+ bypass at every graph size. The former Windows small hit was about 19%
+ slower than uncached compilation; bypass was within about 1% across two full
+ release runs. Windows large hits were 25% faster in both runs. On WSL's
+ native `/tmp` filesystem, medium hits were 44-46% faster and two clean
+ 11-repeat large-graph confirmations measured 59-60%, while the small bypass
+ was effectively neutral. On WSL `/mnt/c`, pre-policy medium and large hits
+ were about 24 and 19% slower than recompilation, which is why that filesystem
+ bypasses. The v4 decision capture ran all 22 pre-timing parity checks for
+ each invocation: Windows medium bypass averaged 3.68 ms versus 3.70 ms
+ uncached (CV 0.5% / 1.6%), the 65-source-path prefilter averaged 1.80 ms
+ (8.2% CV), and native Arch WSL `/tmp` medium cache hit averaged 357.09 us
+ versus 571.36 us uncached (37.5% wall-time reduction; CV 6.3% / 7.6%). The
+ WSL `/mnt/c` medium bypass assertion also completed. Any threshold expansion
+ still needs a paired capture on every affected filesystem. These captures
+ predate source-origin restoration in cache format v9; they are historical
+ policy evidence, not performance acceptance of the current diagnostic
+ pipeline. The current source-origin comparison records higher cold-lowering
+ costs on both platforms and split disk-hit results: faster than the
+ pre-origin control on Windows, slower on native WSL. A separate unchanged-
+ owner cache-accounting reduction improves verified compile-only lookup,
+ not cold lowering. See the
+ [source-origin timing checkpoint](optimization-worklog.md#source-origin-pipeline-latency-costs-and-unchanged-owner-cache-hits)
+ for paired results, rejected captures and cold guardrails. Subsequent
+ [preparation allocation attribution](optimization-worklog.md#origin-preparation-allocations-and-paired-action-records)
+ identifies added host buffers. A combined action/origin record improved two
+ small cold-lowering workloads by 6–11%, but subsequent
+ [action-heavy scaling](optimization-worklog.md#action-storage-scaling-paired-records-withdrawn)
+ found consistent regressions; that layout was withdrawn. Both sets of
+ evidence remain, including conflicting unrestricted Linux hot-loop results
+ and separate same-CPU confirmations. Fewer allocations do not establish
+ faster lowering. A subsequent [compact-target-only trial](optimization-worklog.md#compact-action-targets-smaller-records-rejected)
+ kept origins separate and reduced action records from 16 to 12 bytes, but
+ was also removed: two eligible Linux copy-store pairs regress 18.65%/8.35%
+ despite lower scratch allocation requests. A subsequent
+ [consecutive-expression-origin trial](optimization-worklog.md#consecutive-expression-origins-scratch-savings-rejected)
+ eliminates about 1 MiB of deep expression-origin backing, but two Linux
+ orders regress the target chain by 4.79%/5.28% and a late-gap case by
+ 12.54%/11.57%. That prototype is also removed; the late-gap benchmark and
+ corrected layout diagnostic remain. A subsequent
+ [single-block map/remap bypass](optimization-worklog.md#single-block-map-and-remap-bypass-rejected)
+ saves one temporary allocation and improves deep-expression preparation
+ on both platforms, but is removed after two eligible Windows warm-call
+ regressions of 5.79%/4.35%. Sampled source attribution is retained with its
+ header/call-chain limitations, not presented as exact phase timing.
+ Optional [scoped preparation attribution](optimization-worklog.md#scoped-preparation-attribution-with-observer-limits)
+ now separates symbolic construction, ordered passes and encoding in the
+ hooks build, with clock-floor and variation limits preserved; 132 new
+ inactive-observer allocation records match the prior control exactly.
+ A following [collection-prefix screen](optimization-worklog.md#collection-prefix-screening-not-retained)
+ leaves allocations unchanged, but eight eligible target pairs do not show
+ a repeatable cross-platform benefit. That guard is removed; only its
+ matcher boundary test remains.
+ Whole-pipeline performance acceptance remains open.
 5. Allocator coverage now separates 4-KiB zero fill from allocation and adds
-   near-arena-capacity, fragmented-arena-cycle, and persistent four-thread
-   contention rows. Existing 64-byte, 4-KiB, resize, memory reset, and snapshot
-   workload bodies remain unchanged; the short Windows allocator batches are
-   longer as described above. Runtime profiles did not identify snapshots as a
-   production hot path, so snapshot decoding was deliberately left alone.
+ near-arena-capacity, fragmented-arena-cycle, and persistent four-thread
+ contention rows. Existing 64-byte, 4-KiB, resize, memory reset, and snapshot
+ workload bodies remain unchanged; the short Windows allocator batches are
+ longer as described above. Runtime profiles did not identify snapshots as a
+ production hot path, so snapshot decoding was deliberately left alone.
 
 The arithmetic implementation preserves overflow errors and falls back to the generic
 numeric path for floats, unsigned values, and narrower signed integers.
@@ -707,31 +707,31 @@ The first cycle-aware baseline on Windows identified these priorities. The
 absolute values are machine-specific; the paired ratios are the useful signal.
 
 1. **Keep verified capabilities on hot paths.** A JIT cache hit through a raw
-   `Program` took about 33,100 cycles, while `compile_verified` took about 291
-   cycles. Re-verification and re-fingerprinting dominate compatibility cache
-   lookup. Optimize callers and internal flows to retain `VerifiedProgram`;
-   do not weaken verification at untrusted boundaries.
+ `Program` took about 33,100 cycles, while `compile_verified` took about 291
+ cycles. Re-verification and re-fingerprinting dominate compatibility cache
+ lookup. Optimize callers and internal flows to retain `VerifiedProgram`;
+ do not weaken verification at untrusted boundaries.
 2. **Preserve the measured disk-cache policy.** Tiny graphs bypass everywhere;
-   Windows-native medium graphs (3-16 imports, <=64 KiB) bypass because their
-   recorded hit rate missed the threshold; large graphs retain verified binary
-   cache hits; and changed modules use the single-pass incremental probe.
-   Revisit thresholds only with paired Windows, mounted-WSL, and native-
-   filesystem measurements; mounted WSL drive trees currently bypass all sizes.
-   Never replace content validation with metadata-only trust.
+ Windows-native medium graphs (3-16 imports, <=64 KiB) bypass because their
+ recorded hit rate missed the threshold; large graphs retain verified binary
+ cache hits; and changed modules use the single-pass incremental probe.
+ Revisit thresholds only with paired Windows, mounted-WSL, and native-
+ filesystem measurements; mounted WSL drive trees currently bypass all sizes.
+ Never replace content validation with metadata-only trust.
 3. **Measure the new dispatch/stack workstream selectively.** Branch-safe
-   slot moves, direct zero jumps, in-place slot multiply/divide, and bounded
-   operand-stack reuse are now available alongside the earlier compare/jump
-   fusions. Use the opt-in opcode/stack profile and the
-   `jit.operand_stack_reuse_32` row to retain only changes that improve the
-   isolated instruction/cycle evidence without a cold-code regression.
+ slot moves, direct zero jumps, in-place slot multiply/divide, and bounded
+ operand-stack reuse are now available alongside the earlier compare/jump
+ fusions. Use the opt-in opcode/stack profile and the
+ `jit.operand_stack_reuse_32` row to retain only changes that improve the
+ isolated instruction/cycle evidence without a cold-code regression.
 4. **Keep collection paths measured.** Priority 3 now meets its paired CPU
-   work target on Windows and WSL. Retain the encoded-slot, stale-pointer, byte
-   budget, and lock-acquisition tests as guardrails before pursuing bulk
-   `map_keys`/`map_values` work or any larger heap architecture change.
+ work target on Windows and WSL. Retain the encoded-slot, stale-pointer, byte
+ budget, and lock-acquisition tests as guardrails before pursuing bulk
+ `map_keys`/`map_values` work or any larger heap architecture change.
 5. **Use `memory.*` and `allocator.*` as guardrails.** These microbenchmarks
-   catch regressions in slot initialization, reset, copying, arena-boundary and
-   fragmented scans, contention, and reallocations that would otherwise be
-   multiplied by every VM run.
+ catch regressions in slot initialization, reset, copying, arena-boundary and
+ fragmented scans, contention, and reallocations that would otherwise be
+ multiplied by every VM run.
 
 Treat an optimization as credible when best wall time and the platform's
 primary CPU-work metric improve across two clean runs, correctness still

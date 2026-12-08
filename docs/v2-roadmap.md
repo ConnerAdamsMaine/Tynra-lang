@@ -52,7 +52,7 @@ instantiation syntax.
 
 V2 accepts generic function declarations:
 
-    fn identity<T>(value: T) -> T { return value }
+ fn identity<T>(value: T) -> T { return value }
 
 Generic parameters are recorded in `Function` metadata and bytecode
 artifacts. They are erased during execution because Tynra values
@@ -70,15 +70,15 @@ constraints provide value.
 # Implementation tracks
 
 - Continue closure diagnostic coverage and preserve parity for source-level
-  closures, captured calls, nested captures, and module-returned closures.
+ closures, captured calls, nested captures, and module-returned closures.
 - Define a semantic constraint vocabulary (a shared constraint-name table
-  with real static or call-time checking) without weakening runtime safety.
+ with real static or call-time checking) without weakening runtime safety.
 - Keep `Program` fingerprints, artifacts, verifier rules, VM, JIT, and
-  FFI representations synchronized as the language grows.
+ FFI representations synchronized as the language grows.
 - Maintain parity tests for direct calls, function values, captured
-  calls, generic declarations, artifacts, and both execution backends.
+ calls, generic declarations, artifacts, and both execution backends.
 - Preserve the frozen v1 ABI on `release/v1`. The renamed JSON C exports on
-  `main` declare ABI version 2; the experimental binary ABI stays separate.
+ `main` declare ABI version 2; the experimental binary ABI stays separate.
 
 # V2 status
 

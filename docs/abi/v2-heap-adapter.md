@@ -36,12 +36,12 @@ and other unsupported heap variants still need explicit conversion support.
 Three tests in `crates/tynra_core/tests/vm_interchange.rs` cover:
 
 - Identity-function arguments/results for UTF-8 strings with embedded NULs,
-  Unicode scalar chars, arbitrary bytes, signed integer arrays, named structs,
-  ordered maps, and empty containers.
+ Unicode scalar chars, arbitrary bytes, signed integer arrays, named structs,
+ ordered maps, and empty containers.
 - Shallow nested references, stale children, wrong-type access and repeated
-  release rejection.
+ release rejection.
 - Heap byte/object caps, capacity after failed import and generation checks
-  after a freed slot is reused.
+ after a freed slot is reused.
 
 The tests pass in the normal and release test profiles. Existing 6 persistent-VM, 4 fuel,
 59 runtime-parity and 42 v1 ABI tests also pass; core library Clippy passes

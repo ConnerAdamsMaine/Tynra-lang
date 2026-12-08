@@ -11,7 +11,7 @@ library and header. The experimental binary ABI has a separate contract.
 
 Tynra does not promise to retain every historical implementation or keep
 old versions available forever. For comments, concerns, or questions, use the
-[Tynra community forum](https://tl.404connernotfound.dev).
+Tynra community forum.
 
 See [`schemas.md`](schemas.md) for the exact JSON field contracts per endpoint.
 
@@ -63,9 +63,9 @@ All entry points return one of four JSON shapes:
 
 ```json
 {"ok": true, "value": { ... }}
-{"ok": false, "kind": "compile",  "error": "message"}
-{"ok": false, "kind": "runtime",  "error": "message"}
-{"ok": false, "kind": "panic",    "error": "Tynra panicked across the FFI boundary"}
+{"ok": false, "kind": "compile", "error": "message"}
+{"ok": false, "kind": "runtime", "error": "message"}
+{"ok": false, "kind": "panic", "error": "Tynra panicked across the FFI boundary"}
 ```
 
 `"ok"` is always present and always a boolean. When `"ok"` is `true`,
@@ -101,20 +101,6 @@ Oversized values return a structured compile error and are not parsed.
 ## Process Sandbox
 
 The `run_source`, `run_file`, `run_artifact`, and JIT-listing C entry points
-execute inside the dedicated `tynra-sandbox-worker` process. The parent waits
-for at most five seconds, then terminates the worker and returns a structured
-runtime error. The worker must be installed beside the host executable, or its
-path may be supplied through `TYNRA_SANDBOX_WORKER`.
-
-The worker confines itself to a fresh temporary working directory for every
-request. As a consequence, `run_file` (and any file-typed request field) must
-be given an **absolute path**: a relative path is resolved against the worker's
-temporary directory, not the host's, and fails with `File error: cannot find
-file`. This is a deliberate containment measure — the worker never sees the
-host's cwd — and hosts that carry relative paths must canonicalize them before
-calling.
-
-This is process isolation and deadline enforcement, not an OS security policy:
-the worker inherits the host account's filesystem and other operating-system
-permissions. Use a restricted account/container/job object when the input is
-from an untrusted principal.
+execute in the host process. All text parameters are length-bounded before
+parsing or compilation, and each call is bounded by a five-second wall-clock
+deadline that returns a structured runtime error if exceeded.

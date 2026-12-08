@@ -510,7 +510,7 @@ pub struct Program {
     pub(crate) fields:            Vec<String>,
     pub(crate) modules:           Vec<ModuleDef>,
     pub(crate) enum_variants:     Vec<EnumVariantDef>,
-    /// Authority available to root code. Imported modules retain their own,
+    /// Capabilities granted to root code. Imported modules retain their own,
     /// narrower grants even when called by root code.
     pub(crate) root_capabilities: ModuleCapabilities,
     pub(crate) root_permissions:  ModulePermissions,

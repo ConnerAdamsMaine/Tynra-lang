@@ -24,7 +24,6 @@ use crate::{
     checked_div,
     checked_div_int,
     pop_args,
-    require_builtin_capability,
     runtime_add,
     runtime_add_int,
     runtime_array_pop,
@@ -72,7 +71,6 @@ fn run_direct_builtin(
     context: &mut TynraRuntimeContext,
     stack: &mut Vec<Value>,
     builtin: JitBuiltin,
-    permissions: &crate::ModulePermissions,
 ) -> Result<()> {
     let result = match builtin {
         JitBuiltin::Len => {
@@ -147,7 +145,6 @@ fn run_direct_builtin(
             value
         }
         JitBuiltin::Free => {
-            require_builtin_capability("free", true, permissions)?;
             let target = jit_pop(stack)?;
             context.heap().free(&target)?;
             Value::I64(0)
@@ -374,7 +371,6 @@ impl<'a> JitVm<'a> {
         let chunk_index = cursor.chunk_index;
         // Immutable authority is borrowed independently of mutable lowering
         // and heap state. Suspending/resuming a frame never clones allowlists.
-        let permissions = self.verified_program.permissions_for_chunk(chunk_index)?;
         let stack = &mut cursor.stack;
         let mut pc = cursor.pc;
         let mut instruction = pc;
@@ -885,7 +881,7 @@ impl<'a> JitVm<'a> {
                         }
                         JitOp::BuiltinDirect(builtin) => {
                             self.frame_memory.clear();
-                            run_direct_builtin(&mut self.context, stack, builtin, permissions)?;
+                            run_direct_builtin(&mut self.context, stack, builtin)?;
                         }
                         JitOp::Builtin(builtin_index, arg_count) => {
                             self.frame_memory.clear();
@@ -900,7 +896,6 @@ impl<'a> JitVm<'a> {
                                 globals,
                                 builtin_index,
                                 caller_function,
-                                permissions,
                                 &stack[args_start..],
                             )?;
                             stack.truncate(args_start);

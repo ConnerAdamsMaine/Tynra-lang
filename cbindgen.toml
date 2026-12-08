@@ -10,13 +10,13 @@ after_includes = "#define TYNRA_ABI_VERSION 2u"
 [export]
 item_types = ["functions"]
 include = [
-  "tynra_abi_version",
-  "tynra_free_string",
-  "tynra_lex_source_json",
-  "tynra_compile_source_json",
-  "tynra_compile_file_json",
-  "tynra_run_source_json",
-  "tynra_run_file_json",
-  "tynra_run_artifact_json",
-  "tynra_jit_listing_json",
+ "tynra_abi_version",
+ "tynra_free_string",
+ "tynra_lex_source_json",
+ "tynra_compile_source_json",
+ "tynra_compile_file_json",
+ "tynra_run_source_json",
+ "tynra_run_file_json",
+ "tynra_run_artifact_json",
+ "tynra_jit_listing_json",
 ]

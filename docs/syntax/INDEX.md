@@ -11,22 +11,22 @@ The [README](../../README.md) includes an inline language overview with
 examples; these files are the current reference, not a permanent
 contract.
 
-Send syntax comments, concerns, and questions to the [Tynra community
-forum](https://tl.404connernotfound.dev).
+Send syntax comments, concerns, and questions to the Tynra community
+forum.
 
 # Documents in This Area
 
 - [types.md](types.md) -- All value types: int, string, array, struct,
-  buffer, cell, pointer, and null; creation, mutation, runtime errors,
-  and ownership.
+ buffer, cell, pointer, and null; creation, mutation, runtime errors,
+ and ownership.
 - [statements.md](statements.md) -- Every statement form: let,
-  assignment, print, set, if/else, while, break, continue, return,
-  struct, fn, export, and import.
+ assignment, print, set, if/else, while, break, continue, return,
+ struct, fn, export, and import.
 - [expressions.md](expressions.md) -- Expression grammar, the full
-  operator precedence table, arithmetic, comparisons, and the unsafe
-  gate.
+ operator precedence table, arithmetic, comparisons, and the unsafe
+ gate.
 - [modules.md](modules.md) -- Import/export system, path resolution,
-  `tynra.json` manifest, circular-import detection, and a worked
-  example.
+ `tynra.json` manifest, circular-import detection, and a worked
+ example.
 - [decorators.md](decorators.md) -- Static function metadata, compile-time
-  extension imports, coprocessor placement, and artifact/security boundaries.
+ extension imports, coprocessor placement, and artifact/security boundaries.

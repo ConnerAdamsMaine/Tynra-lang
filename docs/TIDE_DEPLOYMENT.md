@@ -49,9 +49,9 @@ SELECT recipient.id, grantor.id
 FROM users AS recipient
 CROSS JOIN users AS grantor
 WHERE recipient.tide_user_id = 'TIDE-U-XXXXXX'
-  AND recipient.deleted_at IS NULL
-  AND grantor.tide_user_id = 'TIDE-U-YYYYYY'
-  AND grantor.deleted_at IS NULL;
+ AND recipient.deleted_at IS NULL
+ AND grantor.tide_user_id = 'TIDE-U-YYYYYY'
+ AND grantor.deleted_at IS NULL;
 ```
 
 Verify exactly one row was inserted. Use the same pattern with `tide_support_agents` to grant support access. Revoke access by deleting the individual grant row after a recorded authorization; preserve existing support and investigation data.

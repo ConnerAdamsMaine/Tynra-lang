@@ -36,7 +36,6 @@ struct ManifestModule {
 
 #[derive(Debug)]
 pub(crate) struct ModuleResolver {
-    sandbox_root:              PathBuf,
     config:                    ProjectConfig,
     base_dirs:                 HashMap<String, PathBuf>,
     resolutions:               HashMap<(String, String), ResolvedModule>,
@@ -53,8 +52,8 @@ pub(crate) struct ModuleResolver {
 impl ModuleResolver {
     /// Creates a resolver whose import sandbox is the entry file's directory,
     /// or the nearest ancestor `Config.toml` project root. Canonicalization
-    /// rejects `..`, absolute-path, and symlink escapes that already exist
-    /// before their source text is read whenever the sandbox is enabled.
+    /// rejects `..`, absolute-path, and symlink escapes before their source
+    /// text is read. Import-path containment is always on.
     ///
     /// This is import-path containment, not a file-system isolation boundary:
     /// a concurrent actor able to modify the project tree can retarget a path
@@ -74,16 +73,7 @@ impl ModuleResolver {
             .canonicalize()
             .map_err(|error| TynraError::compile(format!("File error: could not canonicalize module root: {error}")))?;
         let config = ProjectConfig::load_for_entry(&root_file, fallback)?;
-        let sandbox_root = if config.sandbox_enabled() {
-            config.project_root().to_path_buf()
-        } else {
-            root_file
-                .parent()
-                .ok_or_else(|| TynraError::compile("File error: module root has no parent directory"))?
-                .to_path_buf()
-        };
         let mut resolver = Self {
-            sandbox_root,
             config,
             base_dirs: HashMap::new(),
             resolutions: HashMap::new(),
@@ -108,11 +98,10 @@ impl ModuleResolver {
             return Ok(resolved.clone());
         }
         let import = Path::new(import_path);
-        if self.config.sandbox_enabled()
-            && (import.is_absolute()
-                || import
-                    .components()
-                    .any(|component| matches!(component, std::path::Component::ParentDir)))
+        if import.is_absolute()
+            || import
+                .components()
+                .any(|component| matches!(component, std::path::Component::ParentDir))
         {
             return Err(TynraError::compile(format!("Import {import_path:?} escapes the module sandbox")));
         }
@@ -128,7 +117,6 @@ impl ModuleResolver {
             self.base_dirs.insert(from_filename.to_string(), base.clone());
             base
         };
-        self.ensure_within_sandbox(&base, "importing module")?;
         if self.config.require_configured_modules() && self.config.module(import_path).is_none() {
             return Err(TynraError::compile(format!(
                 "Import {import_path:?} is not declared in Config.toml [modules]"
@@ -153,7 +141,6 @@ impl ModuleResolver {
             self.canonical_resolutions.insert(candidate.clone(), path.clone());
             path
         };
-        self.ensure_within_sandbox(&path, "resolved module")?;
         ensure_tynra_source(&path)?;
         reject_native_library_import(&path)?;
         let source = if let Some(source) = self.sources.get(&path) {
@@ -167,28 +154,7 @@ impl ModuleResolver {
             self.sources.insert(path.clone(), source.clone());
             source
         };
-        let permissions = if let Some(verification) =
-            self.config.verify_module_signature(import_path, &path, &source)?
-        {
-            if !verification.declared_capabilities.is_subset_of(configured_capabilities) {
-                return Err(TynraError::compile(format!(
-                    "Signed module {import_path:?} declares capabilities {:?} that are not all approved by Config.toml [modules.{import_path}].permissions",
-                    verification.declared_capabilities.names(),
-                )));
-            }
-            for (signature_input, digest, bytes) in verification.inputs {
-                if self.inputs.insert(signature_input, Some(digest)).is_none() {
-                    self.existing_input_bytes = self.existing_input_bytes.saturating_add(bytes);
-                }
-            }
-            self.signed_module_valid_until = Some(
-                self.signed_module_valid_until
-                    .map_or(verification.expires_at, |existing| existing.min(verification.expires_at)),
-            );
-            verification.declared_permissions
-        } else {
-            ModulePermissions::from_capabilities(configured_capabilities)
-        };
+        let permissions = ModulePermissions::from_capabilities(configured_capabilities);
         if let Some(existing) = self.module_permissions.get(&path)
             && *existing != permissions
         {
@@ -220,11 +186,7 @@ impl ModuleResolver {
         if !looks_like_module_key(import_path) {
             return Ok(None);
         }
-        let sandbox_root = self.sandbox_root.clone();
         for directory in base.ancestors() {
-            if self.config.sandbox_enabled() && !directory.starts_with(&sandbox_root) {
-                break;
-            }
             let manifest_path = directory.join("tynra.json");
             let modules = self.read_manifest_modules(&manifest_path)?;
             let Some(modules) = modules else {
@@ -244,7 +206,6 @@ impl ModuleResolver {
                 let canonical_manifest = manifest_path
                     .canonicalize()
                     .map_err(|error| TynraError::compile(format!("Package manifest read error: {error}")))?;
-                self.ensure_within_sandbox(&canonical_manifest, "package manifest")?;
                 let bytes = read_limited_file(&canonical_manifest, MAX_MANIFEST_BYTES, "Package manifest")?;
                 self.existing_input_bytes = self.existing_input_bytes.saturating_add(bytes.len());
                 self.inputs
@@ -333,20 +294,6 @@ impl ModuleResolver {
         self.config.vm_settings()
     }
 
-    fn ensure_within_sandbox(&self, path: &Path, kind: &str) -> Result<()> {
-        if !self.config.sandbox_enabled() {
-            return Ok(());
-        }
-        if path.starts_with(&self.sandbox_root) {
-            Ok(())
-        } else {
-            Err(TynraError::compile(format!(
-                "{kind} {} escapes module sandbox root {}",
-                path.display(),
-                self.sandbox_root.display()
-            )))
-        }
-    }
 }
 
 fn parse_manifest_module(value: &JsonValue, name: &str, manifest_path: &Path) -> Result<ManifestModule> {

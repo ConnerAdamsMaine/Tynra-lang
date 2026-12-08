@@ -17,13 +17,13 @@ heap references are not stable foreign identifiers.
 `crates/tynra_core/experiments/session-execution` implements four configurations:
 
 - Baseline reconstructs and verifies a VM on every invocation, matching the
-  limitation of a consuming execution interface. It is a synthetic Rust
-  comparison, not the currently unimplemented foreign opcode.
+ limitation of a consuming execution interface. It is a synthetic Rust
+ comparison, not the currently unimplemented foreign opcode.
 - A owns the VM directly and requires exclusive access from its caller.
 - B owns it behind a mutex, testing whether local synchronization is cheap
-  enough to incorporate into every call.
+ enough to incorporate into every call.
 - C dedicates a worker thread to each session, using bounded request/reply
-  channels to serialize execution.
+ channels to serialize execution.
 
 All compile and pass the same fixture, with baseline's reset behavior explicitly
 distinguished from the retained state of A/B/C. The fixture increments a global

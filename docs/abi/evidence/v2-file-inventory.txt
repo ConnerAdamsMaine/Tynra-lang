@@ -184,7 +184,6 @@
 <historical-v2-checkout>\tynra_v2\examples\abi_stdio_bridge.rs
 <historical-v2-checkout>\crates\tynra_core\tests\language\README.md
 <historical-v2-checkout>\crates\tynra_core\tests\programs\README.md
-<historical-v2-checkout>\crates\tynra_core\src\bin\tynra-sandbox-worker.rs
 <historical-v2-checkout>\crates\tynra_core\src\bin\tynra_bench.rs
 <historical-v2-checkout>\crates\tynra_core\src\vm_hooks.rs
 <historical-v2-checkout>\crates\tynra_core\src\tynra_allocator.rs

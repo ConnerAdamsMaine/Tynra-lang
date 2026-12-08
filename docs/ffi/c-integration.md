@@ -15,8 +15,8 @@ library and header. The experimental binary ABI is separate.
 
 This guide describes the current JSON C integration surface, not a promise that
 old FFI designs or implementations will remain available forever. Send
-comments, concerns, and questions to the [Tynra community
-forum](https://tl.404connernotfound.dev).
+comments, concerns, and questions to the Tynra community
+forum.
 
 ## Building the Library
 
@@ -24,32 +24,29 @@ forum](https://tl.404connernotfound.dev).
 # Debug (for development and testing)
 cargo build --manifest-path crates/tynra_core/Cargo.toml
 
-# Release (for embedding; includes the sandbox worker)
+# Release (for embedding)
 cargo build --release --manifest-path crates/tynra_core/Cargo.toml
 ```
 
 Output locations:
 
-| Platform | Debug                                               | Release                                               |
+| Platform | Debug | Release |
 | -------- | --------------------------------------------------- | ----------------------------------------------------- |
-| Linux    | `target/debug/libtynra.so`    | `target/release/libtynra.so`    |
-| macOS    | `target/debug/libtynra.dylib` | `target/release/libtynra.dylib` |
-| Windows  | `target/debug/tynra.dll`      | `target/release/tynra.dll`      |
+| Linux | `target/debug/libtynra.so` | `target/release/libtynra.so` |
+| macOS | `target/debug/libtynra.dylib` | `target/release/libtynra.dylib` |
+| Windows | `target/debug/tynra.dll` | `target/release/tynra.dll` |
 
-The `tynra-sandbox-worker` executable produced in the same target directory
-must be shipped beside the host executable (or configured with
-`TYNRA_SANDBOX_WORKER`) for the execution entry points.
+Execution entry points run in the host process; there is no separate sandbox worker.
 
-## Linking
-
+All text parameters are length-bounded before parsing or compilation: source is
 ```sh
 # Linux
 cc -std=c11 your_app.c -I/path/to/repo -L/path/to/target/release \
-   -Wl,-rpath,/path/to/target/release -ltynra -o your_app
+ -Wl,-rpath,/path/to/target/release -ltynra -o your_app
 
 # macOS
 cc -std=c11 your_app.c -I/path/to/repo -L/path/to/target/release \
-   -rpath @loader_path -ltynra -o your_app
+ -rpath @loader_path -ltynra -o your_app
 ```
 
 Include the header:
@@ -100,7 +97,7 @@ the C standard library `free()` — the allocator may differ.
 ```c
 char *result = tynra_run_source_json("print 42", "jit", NULL);
 // ... use result ...
-tynra_free_string(result);  // required
+tynra_free_string(result); // required
 ```
 
 `tynra_free_string(NULL)` is always safe and is a no-op.
@@ -110,10 +107,10 @@ tynra_free_string(result);  // required
 All functions return a JSON string. There are four response shapes:
 
 ```json
-{"ok": true,  "value": { ... }}
-{"ok": false, "kind": "compile",  "error": "message"}
-{"ok": false, "kind": "runtime",  "error": "message"}
-{"ok": false, "kind": "panic",    "error": "Tynra panicked across the FFI boundary"}
+{"ok": true, "value": { ... }}
+{"ok": false, "kind": "compile", "error": "message"}
+{"ok": false, "kind": "runtime", "error": "message"}
+{"ok": false, "kind": "panic", "error": "Tynra panicked across the FFI boundary"}
 ```
 
 The `"panic"` shape should never occur in normal use — it indicates a library
@@ -134,12 +131,8 @@ limited to 1 MiB, paths to 32 KiB, execution modes to 16 bytes, and
 `inputs_json` to 8 MiB (limits exclude the trailing NUL). File and imported
 source files are subject to the same 1 MiB source limit.
 
-Execution entry points run in the `tynra-sandbox-worker` child process. The
-parent enforces a five-second wall-clock deadline and terminates the worker if
-it is exceeded. Install the worker beside the host executable, or set
-`TYNRA_SANDBOX_WORKER` to its path. The worker inherits the host process's OS
-permissions; use a restricted account, container, or Windows job object for
-untrusted principals requiring stronger isolation.
+Execution entry points run in the host process and are bounded by a five-second
+wall-clock deadline that returns a structured runtime error if exceeded.
 
 ## Entry Points
 
@@ -185,11 +178,11 @@ Returns a bytecode artifact and its fingerprint.
 
 ```json
 {
-  "ok": true,
-  "value": {
-    "artifact":    { "format": "tynra-bytecode", "version": 1, … },
-    "fingerprint": "a1b2c3d4e5f60718"
-  }
+ "ok": true,
+ "value": {
+ "artifact": { "format": "tynra-bytecode", "version": 1, … },
+ "fingerprint": "a1b2c3d4e5f60718"
+ }
 }
 ```
 
@@ -213,9 +206,9 @@ process working directory.
 
 ```c
 char *tynra_run_source_json(
-    const char *source,
-    const char *mode,
-    const char *inputs_json  /* nullable */
+ const char *source,
+ const char *mode,
+ const char *inputs_json /* nullable */
 );
 ```
 
@@ -227,24 +220,24 @@ consumed by `read()`, `read_int()`, and `read_str()`.
 
 ```json
 {
-  "ok": true,
-  "value": {
-    "stdout": "42\n",
-    "memory": [
-      {"type": "int",     "value": 42},
-      {"type": "heap",    "address": 0, "generation": 1},
-      {"type": "pointer", "address": 0, "kind": "array", "index": 0,
-                          "field": null, "generation": 1, "cast": null}
-    ],
-    "heap_before_shutdown": {
-      "live_objects": 1, "live_bytes": 64,
-      "peak_objects": 1, "peak_bytes": 64,
-      "total_allocations": 1, "total_frees": 0, "shutdown_frees": 0
-    },
-    "heap_after_shutdown": {
-      "live_objects": 0, "live_bytes": 0, …, "shutdown_frees": 1
-    }
-  }
+ "ok": true,
+ "value": {
+ "stdout": "42\n",
+ "memory": [
+ {"type": "int", "value": 42},
+ {"type": "heap", "address": 0, "generation": 1},
+ {"type": "pointer", "address": 0, "kind": "array", "index": 0,
+ "field": null, "generation": 1, "cast": null}
+ ],
+ "heap_before_shutdown": {
+ "live_objects": 1, "live_bytes": 64,
+ "peak_objects": 1, "peak_bytes": 64,
+ "total_allocations": 1, "total_frees": 0, "shutdown_frees": 0
+ },
+ "heap_after_shutdown": {
+ "live_objects": 0, "live_bytes": 0, …, "shutdown_frees": 1
+ }
+ }
 }
 ```
 
@@ -260,9 +253,9 @@ immediately before and after runtime cleanup.
 
 ```c
 char *tynra_run_file_json(
-    const char *path,
-    const char *mode,
-    const char *inputs_json  /* nullable */
+ const char *path,
+ const char *mode,
+ const char *inputs_json /* nullable */
 );
 ```
 
@@ -275,9 +268,9 @@ Compile the file at `path` and run it. Same response shape as
 
 ```c
 char *tynra_run_artifact_json(
-    const char *artifact_json,
-    const char *mode,
-    const char *inputs_json  /* nullable */
+ const char *artifact_json,
+ const char *mode,
+ const char *inputs_json /* nullable */
 );
 ```
 
@@ -307,10 +300,10 @@ a text string. The same 8 MiB byte limit applies.
 
 ```json
 {
-  "ok": true,
-  "value": {
-    "listing": "; tynra adaptive-jit a1b2c3d4e5f60718\n; chunks=1 ops=3 …\n.chunk 0 main …\n  0000 push.i 42\n  0001 print\n  0002 halt\n"
-  }
+ "ok": true,
+ "value": {
+ "listing": "; tynra adaptive-jit a1b2c3d4e5f60718\n; chunks=1 ops=3 …\n.chunk 0 main …\n 0000 push.i 42\n 0001 print\n 0002 halt\n"
+ }
 }
 ```
 
@@ -322,24 +315,24 @@ a text string. The same 8 MiB byte limit applies.
 #include <string.h>
 
 int main(void) {
-    /* Compile and run inline source */
-    char *result = tynra_run_source_json(
-        "let x = 6 * 7\nprint x",
-        "jit",
-        NULL
-    );
-    if (result == NULL) {
-        fprintf(stderr, "tynra returned NULL\n");
-        return 1;
-    }
-    if (strstr(result, "\"ok\":true") == NULL) {
-        fprintf(stderr, "error: %s\n", result);
-        tynra_free_string(result);
-        return 1;
-    }
-    printf("%s\n", result);
-    tynra_free_string(result);
-    return 0;
+ /* Compile and run inline source */
+ char *result = tynra_run_source_json(
+ "let x = 6 * 7\nprint x",
+ "jit",
+ NULL
+ );
+ if (result == NULL) {
+ fprintf(stderr, "tynra returned NULL\n");
+ return 1;
+ }
+ if (strstr(result, "\"ok\":true") == NULL) {
+ fprintf(stderr, "error: %s\n", result);
+ tynra_free_string(result);
+ return 1;
+ }
+ printf("%s\n", result);
+ tynra_free_string(result);
+ return 0;
 }
 ```
 
@@ -348,7 +341,7 @@ int main(void) {
 ```c
 /* Compile to artifact */
 char *compiled = tynra_compile_source_json(
-    "let n = read_int()\nprint n * n"
+ "let n = read_int()\nprint n * n"
 );
 /* Extract artifact field from the JSON response (use a JSON library) */
 /* ... extract artifact_json string ... */
@@ -366,13 +359,13 @@ tynra_free_string(compiled);
 
 ```c
 static int check_ok(const char *label, char *response) {
-    if (response == NULL) {
-        fprintf(stderr, "%s: NULL response\n", label);
-        return 0;
-    }
-    if (strstr(response, "\"ok\":true") != NULL) return 1;
-    fprintf(stderr, "%s failed: %s\n", label, response);
-    return 0;
+ if (response == NULL) {
+ fprintf(stderr, "%s: NULL response\n", label);
+ return 0;
+ }
+ if (strstr(response, "\"ok\":true") != NULL) return 1;
+ fprintf(stderr, "%s failed: %s\n", label, response);
+ return 0;
 }
 
 char *r = tynra_run_source_json("print 1", "vm", NULL);
@@ -397,9 +390,9 @@ independently safe.
 ## Known Limitations
 
 - `tynra_free_string` is panic-contained, but passing a double-freed pointer
-  or a non-NUL-terminated pointer remains undefined behavior. Obey the
-  ownership contract.
+ or a non-NUL-terminated pointer remains undefined behavior. Obey the
+ ownership contract.
 - All future `extern "C"` entry points must be panic-contained. Functions that
-  return JSON must use the internal `respond()` helper; void-returning
-  functions must use an equivalent `catch_unwind` guard before being exported.
+ return JSON must use the internal `respond()` helper; void-returning
+ functions must use an equivalent `catch_unwind` guard before being exported.
 - Incompatible changes to the JSON C contract require a new ABI version.

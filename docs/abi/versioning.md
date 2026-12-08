@@ -12,8 +12,8 @@ separate interface and is not included in the core crate.
 
 Tynra will not keep every old implementation or historical language version
 available forever. Pin the specific release or source revision you depend on.
-Send comments, concerns, and questions to the [Tynra community
-forum](https://tl.404connernotfound.dev).
+Send comments, concerns, and questions to the Tynra community
+forum.
 
 ## What Constitutes a Breaking Change
 
@@ -29,7 +29,7 @@ The following changes break binary or source compatibility for callers:
 - Adding a key to a success `value` object
 - Changing the type of an existing key in any response shape
 - Removing one of the four envelope shapes (`ok/value`, `compile`,
-  `runtime`, `panic`)
+ `runtime`, `panic`)
 - Changing the meaning of `"kind"` values
 
 **Bytecode-level breaks:**
@@ -43,9 +43,9 @@ The following changes break binary or source compatibility for callers:
 - Adding new opcode ordinals above the frozen Phase-1 range
 - Adding new Phase-2 builtin slots above index 34
 - Changing internal implementation details with no observable effect on
-  inputs or outputs
+ inputs or outputs
 - Changing error message text within the `"error"` field (do not parse
-  error strings)
+ error strings)
 
 ## Current Stability Status
 

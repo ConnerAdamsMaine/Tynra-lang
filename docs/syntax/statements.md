@@ -24,7 +24,7 @@ same scope.
 ```tynra
 let x = 10
 let y = x + 5
-print y   # 15
+print y # 15
 ```
 
 ---
@@ -42,7 +42,7 @@ not introduce a new scope entry.
 ```tynra
 let n = 0
 n = n + 1
-print n   # 1
+print n # 1
 ```
 
 ---
@@ -95,8 +95,8 @@ buffer, raw heap, or filesystem operations.
 let buf = buffer(4)
 let base = ptr(buf, 0)
 unsafe {
-  write8(base, u8(255))
-  write8(ptr_add(base, 1), u8(1))
+ write8(base, u8(255))
+ write8(ptr_add(base, 1), u8(1))
 }
 ```
 
@@ -106,7 +106,7 @@ unsafe {
 
 ```
 set name[index] = expression
-set name.field  = expression
+set name.field = expression
 ```
 
 Mutates an array element or struct field. `name` must be a visible
@@ -115,12 +115,12 @@ variable holding an array (for index form) or a struct (for field form).
 ```tynra
 let arr = [10, 20, 30]
 set arr[1] = 99
-print arr[1]   # 99
+print arr[1] # 99
 
 struct Point { x, y }
 let p = Point(1, 2)
 set p.y = 99
-print p.y   # 99
+print p.y # 99
 ```
 
 ---
@@ -141,9 +141,9 @@ Braces are required around every branch body.
 ```tynra
 let x = 5
 if x > 3 {
-  print 1
+ print 1
 } else {
-  print 0
+ print 0
 }
 ```
 
@@ -161,8 +161,8 @@ Braces are required.
 ```tynra
 let i = 0
 while i < 5 {
-  print i
-  i = i + 1
+ print i
+ i = i + 1
 }
 ```
 
@@ -180,10 +180,10 @@ inside a loop body.
 ```tynra
 let i = 0
 while 1 {
-  if i == 3 { break }
-  i = i + 1
+ if i == 3 { break }
+ i = i + 1
 }
-print i   # 3
+print i # 3
 ```
 
 ---
@@ -200,9 +200,9 @@ Only valid inside a loop body.
 ```tynra
 let i = 0
 while i < 5 {
-  i = i + 1
-  if i == 3 { continue }
-  print i   # prints 1 2 4 5 (skips 3)
+ i = i + 1
+ if i == 3 { continue }
+ print i # prints 1 2 4 5 (skips 3)
 }
 ```
 
@@ -219,9 +219,9 @@ function body. Not valid at the top level.
 
 ```tynra
 fn double(n) {
-  return n * 2
+ return n * 2
 }
-print double(21)   # 42
+print double(21) # 42
 ```
 
 ---
@@ -240,7 +240,7 @@ or loop.
 ```tynra
 struct Point { x, y }
 let p = Point(3, 4)
-print p.x   # 3
+print p.x # 3
 ```
 
 ---
@@ -268,17 +268,17 @@ Printing an enum value renders `EnumName.VariantName` for a unit variant, or
 
 ```tynra
 enum Maybe {
-  None,
-  Some(value)
+ None,
+ Some(value)
 }
 
 let missing = Maybe.None()
 let present = Maybe.Some(42)
-print missing        # Maybe.None
-print missing.tag    # 0
-print present         # Maybe.Some{value: 42}
-print present.tag    # 1
-print present.value  # 42
+print missing # Maybe.None
+print missing.tag # 0
+print present # Maybe.Some{value: 42}
+print present.tag # 1
+print present.value # 42
 ```
 
 ---
@@ -287,8 +287,8 @@ print present.value  # 42
 
 ```
 fn name(param1, param2, ...) {
-  statements
-  return expression
+ statements
+ return expression
 }
 ```
 
@@ -302,14 +302,14 @@ Only valid at top level. Must be declared before it is called.
 
 ```tynra
 fn fact(n) {
-  let acc = 1
-  while n > 1 {
-    acc = acc * n
-    n = n - 1
-  }
-  return acc
+ let acc = 1
+ while n > 1 {
+ acc = acc * n
+ n = n - 1
+ }
+ return acc
 }
-print fact(5)   # 120
+print fact(5) # 120
 ```
 
 ---
@@ -330,8 +330,8 @@ has no effect.
 
 ```tynra
 # math.to
-fn helper(x) { return x }        # private
-export fn double(x) { return helper(x) * 2 }  # public
+fn helper(x) { return x } # private
+export fn double(x) { return helper(x) * 2 } # public
 ```
 
 ---

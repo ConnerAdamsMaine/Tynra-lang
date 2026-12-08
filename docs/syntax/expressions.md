@@ -33,10 +33,10 @@ return normalized integer booleans (`0` or `1`). Use parentheses to override.
 ## Literals
 
 ```tynra
-42          # integer literal
--7          # unary minus applied to 7
-"hello"     # string literal (UTF-8, heap-allocated)
-null        # null raw pointer
+42 # integer literal
+-7 # unary minus applied to 7
+"hello" # string literal (UTF-8, heap-allocated)
+null # null raw pointer
 ```
 
 ---
@@ -44,7 +44,7 @@ null        # null raw pointer
 ## Identifiers
 
 ```tynra
-x           # read variable x
+x # read variable x
 ```
 
 A variable must be declared with `let` before it is read. Variables are
@@ -55,10 +55,10 @@ resolved lexically by scope.
 ## Arithmetic
 
 ```tynra
-a + b       # integer addition
-a - b       # integer subtraction
-a * b       # integer multiplication
-a / b       # floor (truncating toward -∞) division; runtime error if b == 0
+a + b # integer addition
+a - b # integer subtraction
+a * b # integer multiplication
+a / b # floor (truncating toward -∞) division; runtime error if b == 0
 ```
 
 Both operands must be integers. Integer literals are `i64`; `u8(value)`,
@@ -74,12 +74,12 @@ runtime error. Mixing integers with heap objects is a runtime error.
 ## Comparisons
 
 ```tynra
-a < b       # 1 if a < b, else 0
-a <= b      # 1 if a ≤ b, else 0
-a > b       # 1 if a > b, else 0
-a >= b      # 1 if a ≥ b, else 0
-a == b      # 1 if a == b, else 0  (integers only)
-a != b      # 1 if a != b, else 0  (integers only)
+a < b # 1 if a < b, else 0
+a <= b # 1 if a ≤ b, else 0
+a > b # 1 if a > b, else 0
+a >= b # 1 if a ≥ b, else 0
+a == b # 1 if a == b, else 0 (integers only)
+a != b # 1 if a != b, else 0 (integers only)
 ```
 
 All comparison expressions produce integer `0` or `1`. Comparisons
@@ -91,9 +91,9 @@ require integer operands. For pointer equality, use `ptr_eq(a, b)` and
 ## Boolean Operators
 
 ```tynra
-a && b      # 1 if both operands are truthy, else 0
-a || b      # 1 if either operand is truthy, else 0
-!expr       # 1 if expr is falsey, else 0
+a && b # 1 if both operands are truthy, else 0
+a || b # 1 if either operand is truthy, else 0
+!expr # 1 if expr is falsey, else 0
 ```
 
 `0` and `null` are falsey. Other values are truthy. `&&` evaluates the right
@@ -105,7 +105,7 @@ only when the left operand is falsey.
 ## Unary Minus
 
 ```tynra
--expr       # negate integer expr
+-expr # negate integer expr
 ```
 
 ---
@@ -113,7 +113,7 @@ only when the left operand is falsey.
 ## Parentheses
 
 ```tynra
-(a + b) * c   # override default precedence
+(a + b) * c # override default precedence
 ```
 
 ---
@@ -121,8 +121,8 @@ only when the left operand is falsey.
 ## Function Calls
 
 ```tynra
-f(arg1, arg2)             # call top-level function f
-namespace.f(arg1, arg2)   # call exported function f from imported module
+f(arg1, arg2) # call top-level function f
+namespace.f(arg1, arg2) # call exported function f from imported module
 ```
 
 Arguments are evaluated left-to-right. The call pushes arguments onto
@@ -133,7 +133,7 @@ the stack and invokes the function chunk.
 ## Struct Constructors
 
 ```tynra
-Point(3, 4)   # construct a Point with fields x=3, y=4
+Point(3, 4) # construct a Point with fields x=3, y=4
 ```
 
 Fields are assigned positionally in declaration order. The struct must
@@ -144,8 +144,8 @@ be declared with `struct` before its constructor is called.
 ## Array Literals
 
 ```tynra
-[10, 20, 30]   # heap array of three integers
-[]             # empty heap array
+[10, 20, 30] # heap array of three integers
+[] # empty heap array
 ```
 
 ---
@@ -153,7 +153,7 @@ be declared with `struct` before its constructor is called.
 ## Postfix Index
 
 ```tynra
-arr[i]    # read element i of array arr, or Unicode scalar i of string arr
+arr[i] # read element i of array arr, or Unicode scalar i of string arr
 ```
 
 Array indexes are zero-based and return the element at `i`. String indexes are
@@ -168,7 +168,7 @@ explicit Unicode-scalar access.
 ## Postfix Field Access
 
 ```tynra
-value.field_name   # read named field from struct value
+value.field_name # read named field from struct value
 ```
 
 ---
@@ -190,8 +190,8 @@ the same trusted region.
 ```tynra
 let byte = unsafe read8(ptr(buf, 0))
 unsafe {
-  write8(ptr(buf, 0), u8(255))
-  write8(ptr_add(ptr(buf, 0), 1), u8(1))
+ write8(ptr(buf, 0), u8(255))
+ write8(ptr_add(ptr(buf, 0), 1), u8(1))
 }
 ```
 

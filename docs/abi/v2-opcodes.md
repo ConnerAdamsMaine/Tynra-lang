@@ -1,6 +1,6 @@
 # Tynra v2 VM opcode schemas
 
-Status: experimental v2.0 draft  
+Status: experimental v2.0 draft 
 Wire envelope: [`v2-binary-spec.md`](v2-binary-spec.md)
 
 This document defines the experimental v2 VM opcodes and their request,
@@ -29,10 +29,10 @@ Response capacity is validated before any externally observable mutation:
 
 - fixed-size operations require capacity for their complete response;
 - `VM_INVOKE` includes `max_result_bytes`, and the host response buffer must
-  have room for the 32-byte frame header plus that bound before execution;
+ have room for the 32-byte frame header plus that bound before execution;
 - serialization may use fewer bytes than the declared bound;
 - exceeding the declared result bound produces a bounded `VM_TRAP` response,
-  not `BUFFER_TOO_SMALL` and not a partially encoded value;
+ not `BUFFER_TOO_SMALL` and not a partially encoded value;
 - after dispatch begins, `BUFFER_TOO_SMALL` is forbidden.
 
 This rule prevents retrying a side-effecting invocation merely to resize an

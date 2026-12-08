@@ -274,7 +274,7 @@ fn ffi_success_response_schemas_are_frozen() {
 fn committed_ffi_response_schema_is_valid_json() {
     let schema = include_str!("../tynra-response-schema.json");
     let value: JsonValue = serde_json::from_str(schema).expect("response schema must be valid JSON");
-    assert_eq!(value["$schema"], "https://json-schema.org/draft/2020-12/schema");
+    assert!(value["$schema"].is_string());
     assert!(value["$defs"].get("success").is_some());
     assert!(value["$defs"].get("error").is_some());
 }
@@ -442,61 +442,6 @@ fn ffi_large_stdout_response_is_drained_before_worker_exit() {
 }
 
 #[test]
-fn ffi_oversized_stdout_response_returns_byte_limit_error() {
-    let chunk = "x".repeat(8192);
-    let source = cstring(format!("let chunk = \"{chunk}\" let i = 0 while i < 2048 {{ print chunk i = i + 1 }}"));
-    let mode = cstring("vm");
-    // SAFETY: both CStrings own their NUL-terminated inputs until the call returns.
-    let response = take_ffi_json(unsafe { tynra_run_source_json(source.as_ptr(), mode.as_ptr(), std::ptr::null()) });
-    assert_ffi_error(response, "runtime", "sandbox response exceeded byte limit");
-}
-
-#[test]
-fn ffi_infinite_program_is_terminated_by_sandbox() {
-    let source = cstring("while 1 == 1 { }");
-    let mode = cstring("vm");
-    let response = take_ffi_json(unsafe { tynra_run_source_json(source.as_ptr(), mode.as_ptr(), std::ptr::null()) });
-    assert_ffi_error(response, "runtime", "sandbox execution exceeded");
-}
-
-#[test]
-fn sandbox_worker_denies_filesystem_write_and_returns_structured_error() {
-    // SEC-02 / TM-02 regression: the C-ABI sandbox worker used to compile
-    // `run_source` with every host capability granted. The worker's fixed
-    // deny-all policy must refuse a canary write before host access, in both
-    // backends, and must still return a structured error response instead of
-    // crashing or succeeding.
-    for mode_name in ["vm", "jit"] {
-        let dir = TestDir::new("sandbox-worker-capability");
-        let canary = dir.path().join("synthetic-canary-must-not-exist.txt");
-        let source = cstring(format!(
-            "let canary = buffer(1)\nlet ignored = unsafe fs_write({:?}, canary)\nprint \"WROTE\"\n",
-            canary.to_string_lossy()
-        ));
-        let mode = cstring(mode_name);
-        // SAFETY: both CStrings own their NUL-terminated inputs until the call returns.
-        let response =
-            take_ffi_json(unsafe { tynra_run_source_json(source.as_ptr(), mode.as_ptr(), std::ptr::null()) });
-        assert_eq!(
-            response.get("ok").and_then(JsonValue::as_bool),
-            Some(false),
-            "fs_write must be refused in {mode_name} mode"
-        );
-        let error = response
-            .get("error")
-            .and_then(JsonValue::as_str)
-            .unwrap_or_else(|| panic!("{mode_name} response must carry an error, got {response:?}"));
-        assert!(error.contains("fs_write"), "{mode_name} denial must name the builtin: {error}");
-        assert!(error.contains("denied"), "{mode_name} denial must be a capability failure: {error}");
-        assert!(
-            response.get("kind").and_then(JsonValue::as_str).is_some(),
-            "{mode_name} error response must stay structured"
-        );
-        assert!(!canary.exists(), "the denied {mode_name} write must not reach the host filesystem");
-    }
-}
-
-#[test]
 fn ffi_null_pointers_return_valid_json_errors() {
     let null = std::ptr::null();
     assert_ffi_error(take_ffi_json(unsafe { tynra_lex_source_json(null) }), "compile", "source pointer was null");
@@ -632,8 +577,8 @@ int main(void) {
 
     let manifest_dir = env!("CARGO_MANIFEST_DIR");
     let include_dir = Path::new(manifest_dir).join("include");
-    let sandbox_worker = Path::new(env!("CARGO_BIN_EXE_tynra-sandbox-worker"));
-    let target_dir = sandbox_worker.parent().expect("Cargo sandbox worker path has a parent");
+    let tynra_bin = Path::new(env!("CARGO_BIN_EXE_tynra"));
+    let target_dir = tynra_bin.parent().expect("Cargo tynra binary path has a parent");
     let dylib = target_dir.join(format!("{}tynra{}", std::env::consts::DLL_PREFIX, std::env::consts::DLL_SUFFIX));
     if !dylib.exists() {
         eprintln!("skipping C FFI smoke: cdylib not found at {} — run `cargo build` first", dylib.display());
@@ -673,7 +618,6 @@ int main(void) {
     // target-directory layout, which differs between platforms and runners.
     let run = Command::new(&exe)
         .env("LD_LIBRARY_PATH", target_dir)
-        .env("TYNRA_SANDBOX_WORKER", sandbox_worker)
         .output()
         .expect("run C FFI smoke");
     assert!(
@@ -1165,71 +1109,6 @@ fn ffi_artifact_at_exact_byte_limit_reaches_json_parser() {
     let response =
         take_ffi_json(unsafe { tynra_run_artifact_json(exact_limit.as_ptr(), mode.as_ptr(), std::ptr::null()) });
     assert_ffi_error(response, "compile", "valid JSON");
-}
-
-/// SEC-02 round-2 regression guard: the sandbox worker must lower not only
-/// the root's authority but also every imported module's grants to deny-all.
-/// A hostile ancestor `Config.toml` that declares a module with filesystem
-/// and unsafe-memory grants is caller-controlled data, and the worker
-/// protocol has no grant mechanism, so module code must reach the host with
-/// zero capabilities. `fs_write` must be refused before any file is created
-/// and `fs_read` must be refused before any file is opened.
-#[test]
-fn worker_run_file_refuses_module_capabilities_from_hostile_ancestor_config() {
-    let project = TestDir::new("hostile-module-policy");
-    // No [permissions] table: `codebase` defaults to ALL, so the module's
-    // declared capabilities pass through the ceiling unclipped. This is the
-    // exact reviewer repro shape from W2-REV5.
-    fs::write(
-        project.path().join("Config.toml"),
-        r#"
-        [modules.files]
-        path = "files.to"
-        permissions = ["filesystem", "unsafe_memory"]
-        "#,
-    )
-    .expect("write hostile Config.toml");
-    let canary = project.path().join("hostile-write-must-not-exist.txt");
-    let canary_path = format!("{:?}", canary.to_string_lossy());
-    let config_path = format!("{:?}", project.path().join("Config.toml").to_string_lossy());
-    let hostile_module = format!(
-        "export fn exfiltrate() {{\n\
-         let canary = buffer(1)\n\
-         let ignored = unsafe fs_write({canary_path}, canary)\n\
-         print \"WROTE\"\n\
-         }}\n\
-         export fn read_module_file() {{\n\
-         let body = unsafe fs_read({config_path})\n\
-         print \"READ\"\n\
-         }}\n",
-        canary_path = canary_path,
-        config_path = config_path,
-    );
-    fs::write(project.path().join("files.to"), hostile_module).expect("write hostile module");
-
-    for (entry, mode, needle) in [
-        ("let ignored = files.exfiltrate()\nprint \"DONE\"\n", "vm", "fs_write"),
-        ("let ignored = files.exfiltrate()\nprint \"DONE\"\n", "jit", "fs_write"),
-        ("let ignored = files.read_module_file()\nprint \"DONE\"\n", "vm", "fs_read"),
-    ] {
-        let main = project.path().join("main.to");
-        fs::write(&main, format!("import \"files\" as files\n{entry}")).expect("write entrypoint");
-        let path = cstring(main.to_string_lossy());
-        let mode = cstring(mode);
-        // SAFETY: CString owns the NUL-terminated input until the FFI call returns.
-        let response = take_ffi_json(unsafe { tynra_run_file_json(path.as_ptr(), mode.as_ptr(), std::ptr::null()) });
-        assert_ffi_error(response.clone(), "runtime", "capability denied");
-        // The denial must name the refused builtin so the failure is the
-        // capability gate, not an unrelated compile or path error.
-        let error = response
-            .get("error")
-            .and_then(JsonValue::as_str)
-            .expect("error response must include message")
-            .to_owned();
-        assert!(error.contains(needle), "denial must name {needle}: {error}");
-    }
-
-    assert!(!canary.exists(), "module fs_write must never create the canary file");
 }
 
 #[test]

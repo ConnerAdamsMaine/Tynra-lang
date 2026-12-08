@@ -6,8 +6,8 @@ the v2 schema promised a nonzero instruction budget without implementing it.
 
 ## Research and scope
 
-[Wasmtime configuration](https://docs.wasmtime.dev/api/wasmtime/struct.Config.html#method.consume_fuel)
-and [store fuel](https://docs.wasmtime.dev/api/wasmtime/struct.Store.html#method.set_fuel)
+Wasmtime configuration
+and store fuel
 provide an authoritative example of opt-in deterministic execution accounting.
 This supports separating an embedding execution policy from default execution.
 The advantage is a predictable guest-work limit; the cost is instrumentation.
@@ -25,12 +25,12 @@ The independent `crates/tynra_core/experiments/instruction-budget` crate impleme
 
 - Baseline: unbounded trace execution; deliberately fails the budget contract.
 - A: a local countdown checked before each instruction. Hypothesis: minimal
-  compatibility and code complexity, precise side-effect ordering.
+ compatibility and code complexity, precise side-effect ordering.
 - B: admit a whole known straight-line block, or its affordable prefix, once
-  per block. Hypothesis: fewer checks on long blocks, but requires verified
-  block boundaries and accounting on traps/calls in a real interpreter.
+ per block. Hypothesis: fewer checks on long blocks, but requires verified
+ block boundaries and accounting on traps/calls in a real interpreter.
 - C: atomically decrement a shared counter using compare-and-update. Hypothesis:
-  enables sharing a budget across execution participants, at synchronization cost.
+ enables sharing a budget across execution participants, at synchronization cost.
 
 Each kernel executes identical effect traces. Tests examine every budget from
 0 through 45 over mixed block sizes, empty blocks and the largest u64 budget.

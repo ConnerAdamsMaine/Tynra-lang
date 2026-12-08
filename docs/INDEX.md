@@ -9,21 +9,21 @@ evolve. Tynra v2 is expected to make major changes, including a new
 language-boundary design. These documents describe the current line and
 are not a promise of perpetual compatibility.
 
-Send comments, concerns, and questions to the [Tynra community
-forum](https://tl.404connernotfound.dev).
+Send comments, concerns, and questions to the Tynra community
+forum.
 
 # Language Users
 
 Writing Tynra programs:
 
 - [Syntax: Types](syntax/types.md) -- int, string, array, struct,
-  buffer, cell, pointer, and null.
+ buffer, cell, pointer, and null.
 - [Syntax: Statements](syntax/statements.md) -- let, if, while, fn,
-  struct, import, and more.
+ struct, import, and more.
 - [Syntax: Expressions](syntax/expressions.md) -- operators and
-  precedence.
+ precedence.
 - [Syntax: Modules](syntax/modules.md) -- import/export and
-  `tynra.json` manifests.
+ `tynra.json` manifests.
 - [Standard Library](stdlib.md) -- all Phase-1 and Phase-2 builtins.
 - [Examples](EXAMPLES.md) -- runnable programs by feature.
 - [CLI Reference](cli.md) -- flags and workflow examples.
@@ -33,52 +33,52 @@ Writing Tynra programs:
 Embedding the Tynra implementation in a host application:
 
 - [C Integration Guide](ffi/c-integration.md) -- building, linking,
-  entry points, and ownership.
+ entry points, and ownership.
 - [Rust API Reference](ffi/rust-api.md) -- `compile_source`,
-  `run_source`, `JitCache`, and more.
+ `run_source`, `JitCache`, and more.
 - [ABI Contract](abi/contract.md) -- panic boundary, null safety,
-  thread safety, and response envelope.
+ thread safety, and response envelope.
 - [ABI Schemas](abi/schemas.md) -- exact JSON response schemas per
-  endpoint.
+ endpoint.
 - [ABI Versioning](abi/versioning.md) -- JSON C ABI version 2 and the v1
-  compatibility boundary.
+ compatibility boundary.
 
 # Contributors
 
 Working on the Tynra runtime implementation:
 
 - [Architecture](architecture.md) -- pipeline overview, module map,
-  stage details, and key invariants.
+ stage details, and key invariants.
 - [Bytecode Reference](bytecode.md) -- opcode table, artifact format,
-  verifier rules, and JIT tier.
+ verifier rules, and JIT tier.
 - [VM and JIT Operation](vm.md) -- dispatch loop, frame model,
-  quickening lifecycle, and `JitCache`.
+ quickening lifecycle, and `JitCache`.
 - [Performance Workflow](performance.md) -- Windows/Linux counters,
-  workloads, baselines, and priorities.
+ workloads, baselines, and priorities.
 - [Memory Model](memory-model.md) -- heap slab, generation tags,
-  ownership rules, and resource limits.
+ ownership rules, and resource limits.
 - [Contributing Guide](CONTRIBUTING.md) -- build, test, adding
-  features, builtins, and stdlib modules.
+ features, builtins, and stdlib modules.
 - [CI/CD](CI_CD.md) -- toolchain pinning, workflows, and version policy.
 - [v2 Roadmap](v2-roadmap.md) -- current language-generation
-  commitments and implementation tracks.
+ commitments and implementation tracks.
 - [v2 Implementation Status](v2/reports/V2_IMPLEMENTATION_STATUS.md) and
-  [Compiler Architecture](v2/reports/COMPILER_ARCHITECTURE.md) -- experimental
-  checked-i64 native execution and explicit specification limits.
+ [Compiler Architecture](v2/reports/COMPILER_ARCHITECTURE.md) -- experimental
+ checked-i64 native execution and explicit specification limits.
 - [v2 Test Report](v2/reports/V2_TEST_REPORT.md) and
-  [Performance Baseline](v2/reports/V2_PERFORMANCE_BASELINE.md) -- executed evidence
-  and unverified boundaries.
+ [Performance Baseline](v2/reports/V2_PERFORMANCE_BASELINE.md) -- executed evidence
+ and unverified boundaries.
 - [TIDE Community and Governance](Community_Forum.md) -- official
-  development request and governance platform.
+ development request and governance platform.
 - [TIDE Overview](TIDE_OVERVIEW.md) -- implemented architecture and
-  explicit current limitations.
+ explicit current limitations.
 - [TIDE identities](TIDE_IDENTITIES.md), [forum](TIDE_FORUM.md),
-  [requests](TIDE_REQUESTS.md), [chat](TIDE_CHAT.md),
-  [private support](TIDE_SUPPORT.md), [moderation](TIDE_MODERATION.md),
-  [governance](TIDE_GOVERNANCE.md), [sustainability](TIDE_SUSTAINABILITY.md),
-  [deployment](TIDE_DEPLOYMENT.md), and [testing](TIDE_TESTING.md).
+ [requests](TIDE_REQUESTS.md), [chat](TIDE_CHAT.md),
+ [private support](TIDE_SUPPORT.md), [moderation](TIDE_MODERATION.md),
+ [governance](TIDE_GOVERNANCE.md), [sustainability](TIDE_SUSTAINABILITY.md),
+ [deployment](TIDE_DEPLOYMENT.md), and [testing](TIDE_TESTING.md).
 - [TIDE investigation workflow](TIDE_MODERATION.md) documents private
-  reports, evidence access, investigator grants, and human review safeguards.
+ reports, evidence access, investigator grants, and human review safeguards.
 
 # All Documents
 
@@ -97,7 +97,7 @@ Working on the Tynra runtime implementation:
 - [TIDE Identities](TIDE_IDENTITIES.md) -- The Web migration assigns each existing account a permanent TIDE-U-XXXXXX public ID and makes the ID column unique and non-null.
 - [TIDE Moderation and Investigations](TIDE_MODERATION.md) -- Private TIDE investigation reports are available at /investigations.html.
 - [TIDE Overview](TIDE_OVERVIEW.md) -- TIDE (Tynra Intent & Decision Engine) is the new official destination for Tynra requests and engineering governance.
-- [TIDE Requests](TIDE_REQUESTS.md) -- Submit a new record from the [TIDE page](https://tl.404connernotfound.dev/tide.html).
+- [TIDE Requests](TIDE_REQUESTS.md) -- Submit a new record from the [TIDE page](/tide.html).
 - [TIDE Support](TIDE_SUPPORT.md) -- TIDE has a private ticket interface at /support.html and authenticated APIs under /api/v1/tickets.
 - [TIDE Sustainability](TIDE_SUSTAINABILITY.md) -- TIDE is intended to remain free for ordinary community participation.
 - [TIDE Testing](TIDE_TESTING.md) -- From Web, the JavaScript checks and static-site tests run with:

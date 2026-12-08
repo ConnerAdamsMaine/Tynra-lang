@@ -22,16 +22,16 @@ vertical slice, not a general replacement compiler.
 
 1. Integration owner: reconcile specifications and establish the IR contract.
 2. Integration owner: test and implement lowering, CFG stack-height inference,
-   checked interpreter and explicit errors.
+ checked interpreter and explicit errors.
 3. Native owner: emit x86-64 machine code from that contract with W^X,
-   checked arithmetic, instruction fuel and independent differential tests.
+ checked arithmetic, instruction fuel and independent differential tests.
 4. External-backend owner: lower the same contract to Cranelift and LLVM;
-   declare tool/platform limits explicitly.
+ declare tool/platform limits explicitly.
 5. SDK owner, independent of IR: support compiler-binary format 2 while
-   preserving format-1 defaults; execute actual compiler artifacts via the DLL.
+ preserving format-1 defaults; execute actual compiler artifacts via the DLL.
 6. Integration owner: validate existing ABI/VM/allocator behavior, run cross-
-   backend tests and release benchmarks, commission independent high-risk
-   review, and update the nine mission reports.
+ backend tests and release benchmarks, commission independent high-risk
+ review, and update the nine mission reports.
 
 No worktree checkout can include the substantial uncommitted local v2 work.
 Agents use exclusive file ownership in the existing working tree. Existing

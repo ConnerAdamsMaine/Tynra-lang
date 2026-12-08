@@ -24,35 +24,35 @@ fixed extent through quickening, independent mutable clones and shared immutable
 origins. This audit adds no new container implementation or timing result.
 
 Vec retains capacity when emptied; converting to a boxed slice discards excess
-capacity. These are [Rust API guarantees](https://doc.rust-lang.org/stable/std/vec/struct.Vec.html#guarantees),
+capacity. These are Rust API guarantees,
 not a prediction about this program's latency. An unconditional conversion of
 installed operations still needs an isolated, safety-equivalent comparison.
 
 ## Evidence that can support current decisions
 
 - [Whole-system comparison](optimization-worklog.md#reproducible-originalcurrent-whole-system-comparison):
-  256 fixed captures, 128 pairs, 124 eligible pairs; 14 rows improve repeatedly,
-  11 regress, three are mixed, and four have incomplete quality confirmation.
-  Comparisons use the same original harness within each platform. They compare
-  the original revision with the current implementation, not individual causes.
+ 256 fixed captures, 128 pairs, 124 eligible pairs; 14 rows improve repeatedly,
+ 11 regress, three are mixed, and four have incomplete quality confirmation.
+ Comparisons use the same original harness within each platform. They compare
+ the original revision with the current implementation, not individual causes.
 - [Initialized-copy trial](optimization-worklog.md#initialized-copy-constructor-trial-not-promoted):
-  32 captures, 15 eligible pairs and one excluded capture. The 64-byte copy
-  microbenchmark improves; Linux runtime results do not establish integrated
-  benefit. Candidate APIs/tests remain only in evidence snapshots. Not promoted.
+ 32 captures, 15 eligible pairs and one excluded capture. The 64-byte copy
+ microbenchmark improves; Linux runtime results do not establish integrated
+ benefit. Candidate APIs/tests remain only in evidence snapshots. Not promoted.
 - [Full current-code gates](optimization-worklog.md#settled-initial-call-guards-rejected-by-cold-call-screen):
-  602 Windows / 603 Linux passing tests, 25 ignored on each, 47 result groups;
-  hooks all-target Clippy and default-feature all-target checks passed.
-  All six test/lint/check logs were rehashed for this audit. Only documentation
-  differs from that source freeze. These tests were not rerun for this doc edit.
+ 602 Windows / 603 Linux passing tests, 25 ignored on each, 47 result groups;
+ hooks all-target Clippy and default-feature all-target checks passed.
+ All six test/lint/check logs were rehashed for this audit. Only documentation
+ differs from that source freeze. These tests were not rerun for this doc edit.
 - The latest sealed copy checkpoint's 901 evidence files and 293 live sources
-  were rehashed before editing, with no mismatches. Its proof is
-  `_perf-evidence/allocation-init-20260913-1/allocation-init-final-1.json`,
-  SHA256 `930D9ABEF2E2284C8BC4C8945DC9EC5FFF28481C52368E875688424977F1D3DB`.
+ were rehashed before editing, with no mismatches. Its proof is
+ `_perf-evidence/allocation-init-20260913-1/allocation-init-final-1.json`,
+ SHA256 `930D9ABEF2E2284C8BC4C8945DC9EC5FFF28481C52368E875688424977F1D3DB`.
 - Earlier `target/perf/` evidence was lost when target/ was recreated.
-  Historical worklog observations do not become independently re-auditable
-  merely because a newer test or benchmark passed. In particular, historical
-  82-case Ralloc Miri results are not a new whole-runtime safety run. The newer
-  six-case Miri run tests the unpromoted copy candidate, not a shipped copy API.
+ Historical worklog observations do not become independently re-auditable
+ merely because a newer test or benchmark passed. In particular, historical
+ 82-case Ralloc Miri results are not a new whole-runtime safety run. The newer
+ six-case Miri run tests the unpromoted copy candidate, not a shipped copy API.
 
 Nominal paired directions are not statistical significance. Excluded captures
 remain visible. Neither the 256-capture comparison nor the 32-capture trial
@@ -84,8 +84,8 @@ original files are unavailable. No percentage-complete score is implied.
 | 16. Frame reuse | Execution-local exact-size frame reuse and cleared operand pools implemented, with allocation-pressure release and clone/cleanup tests. Historical work-count gains need current lifetime/retention evidence before full memory acceptance. |
 | 17. Ralloc | Initialization, alignment/header, provenance and typed-drop safety corrections retained. Stationary size-aware prefix retained with documented tradeoffs. No universal allocator gain: buffer construction regresses and separate cost/distribution/lifetime work is open. |
 | 18. Collections | Lifecycle fixtures and canonical key indexing exist; borrowed-query/key-width/removal candidates were rejected. Current vec/map workload rows regress. Reads, writes, growth, clone, iteration and destruction still need a complete current lifecycle comparison. |
-| 19. Builtins | Borrowed arguments and known direct lowering retained with permission checks. Builtin-heavy runtime regresses in the current comparison. Expansion is conditional on integrated benefit, not required merely to add variants. |
-| 20. Modules/permissions | Verified numeric ownership is reused; callee authority and dynamic-name checks remain. [Sandbox tests](../crates/tynra_core/tests/module_sandbox.rs) cover boundaries. Isolated permission cost and module-cache platform differences remain open. |
+| 19. Builtins | Borrowed arguments and known direct lowering retained. Builtin-heavy runtime regresses in the current comparison. Expansion is conditional on integrated benefit, not required merely to add variants. |
+| 20. Modules | Verified numeric ownership is reused; dynamic-name checks remain. Isolated module-cache platform differences remain open. |
 | 21. Closures | Current captures transfer directly; dynamic identity, generation, arity and authority checks remain. Creation/capture-allocation/decode/destruction costs are not fully separated. No closure-instance state may enter a cache. |
 | 22. Caches | Trust-sensitive identity, independent LRU bounds, capacity charging, lazy/error/panic growth handling and source-clock rollover are implemented. [Retention tests](../crates/tynra_core/tests/cache_retention.rs) exist. Charges exclude opaque overhead and are not RSS/peak memory; warm API regressions remain open. |
 | 23. Lazy lowering | Functions are built privately and installed on demand; listing is intentionally eager. Tiny cold-lowering regression remains unresolved. Do not replace lazy lowering with unmeasured eager work. |
@@ -133,30 +133,30 @@ Retained-object timing includes construction, reads, execution and shutdown.
 Outstanding coverage must distinguish:
 
 - Requested payload, usable payload, allocator metadata, retained native arenas,
-  host allocations, cache charges and OS resident/peak memory.
+ host allocations, cache charges and OS resident/peak memory.
 - Frequency/size/alignment by owner, successful/failed growth, lifetime and
-  cleanup, including mixed-size and long-/short-lived objects.
+ cleanup, including mixed-size and long-/short-lived objects.
 - Existing combined frontend stages versus genuinely separate verifier/lowering
-  phases; diagnostic clock/observer cost versus ordinary-release latency.
+ phases; diagnostic clock/observer cost versus ordinary-release latency.
 - Newer float, mixed-type, closure, enum, retained-object and collection lifecycle
-  shapes versus the 32 rows in the original/common harness.
+ shapes versus the 32 rows in the original/common harness.
 
 ## Ordered next work and acceptance boundary
 
 1. Attribute tiny cold lowering and repeated runtime/collection regressions
-   using the current frozen source, existing phase/host-allocation diagnostics,
-   and narrowly chosen ordinary-release checks. Account for observer overhead.
-   Do not blame Vec, initialization or one pass from aggregate timing alone.
+ using the current frozen source, existing phase/host-allocation diagnostics,
+ and narrowly chosen ordinary-release checks. Account for observer overhead.
+ Do not blame Vec, initialization or one pass from aggregate timing alone.
 2. Close allocator/lifetime/memory gaps with a declared interval and owner model.
-   Any allocation-only control must preserve current initialization, provenance,
-   aligned-header and failure ownership contracts. The rejected copied-buffer
-   API is not permission to weaken these contracts.
+ Any allocation-only control must preserve current initialization, provenance,
+ aligned-header and failure ownership contracts. The rejected copied-buffer
+ API is not permission to weaken these contracts.
 3. Compare missing representative workload classes and reconcile each retained
-   optimization with section 37. A correctness-required cost may be justified
-   explicitly; a consistently regressing optional optimization may not.
+ optimization with section 37. A correctness-required cost may be justified
+ explicitly; a consistently regressing optional optimization may not.
 4. Complete the dead-path/configuration/doc audit, run the final relevant gates,
-   then produce the section 39 report. Keep unavailable historical evidence and
-   deferred/experimental items distinct from completed acceptance.
+ then produce the section 39 report. Keep unavailable historical evidence and
+ deferred/experimental items distinct from completed acceptance.
 
 Do not rerun an unchanged completed campaign to fill time. A new measurement
 needs a named unresolved question, a different controlled intervention or a

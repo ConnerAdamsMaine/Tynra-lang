@@ -46,9 +46,6 @@ pub mod testing;
 pub mod vm_hooks;
 
 pub use api::{
-    AuthorizedPermissions,
-    compile_authorized_source_verified,
-    compile_authorized_source_verified_with_policy,
     compile_file,
     compile_file_cached,
     compile_file_cached_verified,
@@ -70,12 +67,10 @@ pub use api::{
     compile_source_with_filename,
     lex_source,
     optimize_program,
-    validate_authorized_digest,
 };
 pub use artifact_io::{
     artifact_byte_limit,
     load_artifact,
-    load_authorized_artifact,
     load_verified_artifact,
     load_verified_artifact_bytes,
     write_artifact,
@@ -83,15 +78,7 @@ pub use artifact_io::{
 };
 pub(crate) use builtins::{BUILTINS, builtin_index};
 pub(crate) use config::ProjectConfig;
-pub use config::{
-    RootGrantFallback,
-    authority_certificate_digest,
-    authority_certificate_payload,
-    canonical_module_signature_payload,
-    module_dependency_lock_hash,
-    module_signature_digest,
-    module_source_hash,
-};
+pub use config::RootGrantFallback;
 pub use error::{Result, TynraError};
 pub use execution::jit::{
     DEFAULT_COMPILED_CACHE_MAX_BYTES,
@@ -135,7 +122,6 @@ pub(crate) use execution::runtime::{
     floor_div,
     integer_value_from_kind,
     pop_args,
-    require_builtin_capability,
     round_to_kind,
     runtime_add,
     runtime_add_int,
@@ -193,8 +179,6 @@ pub use execution::runtime::{
     VmExecutionLimits,
     VmHeapValue,
 };
-#[doc(hidden)]
-pub use interoperability::ffi::sandbox_worker_main;
 /// Tynra v2 binary ABI: framed requests, handles, sessions, and wire values.
 pub use interoperability::ffi::v2;
 pub use language::bytecode::{

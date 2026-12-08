@@ -11,17 +11,17 @@ Install `cargo-fuzz` and use the committed golden vectors as initial corpus:
 ```powershell
 cargo install cargo-fuzz
 cargo +nightly-2026-09-26 fuzz run frame crates\tynra_core\tests\vectors `
-  --fuzz-dir crates\tynra_core\fuzz
+ --fuzz-dir crates\tynra_core\fuzz
 
 cargo +nightly-2026-09-26 fuzz run artifact crates\tynra_core\tests\artifacts `
-  --fuzz-dir crates\tynra_core\fuzz
+ --fuzz-dir crates\tynra_core\fuzz
 ```
 
 Useful bounded CI or pre-commit run:
 
 ```powershell
 cargo +nightly-2026-09-26 fuzz run frame crates\tynra_core\tests\vectors `
-  --fuzz-dir crates\tynra_core\fuzz -- -max_total_time=60
+ --fuzz-dir crates\tynra_core\fuzz -- -max_total_time=60
 ```
 
 Any crashing input should be minimized and committed as an additional golden

@@ -57,7 +57,7 @@ pub(crate) use arithmetic::{
     runtime_sub,
     runtime_sub_int,
 };
-pub(crate) use builtins::{require_builtin_capability, runtime_call_builtin};
+pub(crate) use builtins::{runtime_call_builtin};
 pub(crate) use context::TynraRuntimeContext;
 pub(crate) use format::runtime_print;
 pub use heap::TynraHeapStats;

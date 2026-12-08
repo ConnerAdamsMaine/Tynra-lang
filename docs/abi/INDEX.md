@@ -11,8 +11,8 @@ policy.
 ABI is maintained on `release/v1`; the experimental binary ABI remains
 separate. See [versioning.md](versioning.md) for the compatibility policy.
 
-Send ABI comments, concerns, and questions to the [Tynra community
-forum](https://tl.404connernotfound.dev).
+Send ABI comments, concerns, and questions to the Tynra community
+forum.
 
 For how to link and call the library from C, see
 [ffi/c-integration.md](../ffi/c-integration.md).
@@ -20,10 +20,10 @@ For how to link and call the library from C, see
 # Documents in This Area
 
 - [contract.md](contract.md) -- Runtime invariants callers can rely on
-  today: panic boundary, null safety, ownership, thread safety, and the
-  verification guarantee.
+ today: panic boundary, null safety, ownership, thread safety, and the
+ verification guarantee.
 - [ABI versioning reference](versioning.md) -- What constitutes a
-  breaking change, current stability status per area, and the v2
-  JSON C API contract.
+ breaking change, current stability status per area, and the v2
+ JSON C API contract.
 - [schemas.md](schemas.md) -- Exact JSON `value` schemas for every
-  entry point's success response.
+ entry point's success response.

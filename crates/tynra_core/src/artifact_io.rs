@@ -36,10 +36,7 @@ pub fn load_verified_artifact(path: impl AsRef<Path>) -> Result<VerifiedProgram>
 
 /// Parse and verify a program artifact from in-memory bytes.
 ///
-/// This is the digest-binding entry point for package runtimes: verify the
-/// bytes' authorized digest with [`load_authorized_artifact`] (or a trust
-/// layer) and only those bytes can reach execution. No filesystem access
-/// occurs here.
+/// No filesystem access occurs here.
 ///
 /// # Errors
 ///
@@ -55,38 +52,6 @@ pub fn load_verified_artifact_bytes(bytes: &[u8]) -> Result<VerifiedProgram> {
     let data =
         serde_json::from_str(&text).map_err(|error| TynraError::compile(format!("Artifact JSON error: {error}")))?;
     VerifiedProgram::from_artifact(data)
-}
-
-/// Load a program artifact from in-memory bytes only after binding them to
-/// the authorized digest `expected_digest`.
-///
-/// The bytes executed are exactly the bytes whose digest is verified; there
-/// is no filesystem re-read, so a swap of the original file cannot change
-/// what runs.
-///
-/// # Errors
-///
-/// Returns an error if `expected_digest` is malformed, the digest of `bytes`
-/// does not match, the artifact size limit is exceeded, or parsing and
-/// verification fail.
-pub fn load_authorized_artifact(bytes: &[u8], expected_digest: &str) -> Result<VerifiedProgram> {
-    if !expected_digest.starts_with("sha256:") || expected_digest.len() != 64 + "sha256:".len() {
-        return Err(TynraError::compile("authorized execution requires a sha256:<lowercase-hex> digest"));
-    }
-    if !expected_digest
-        .bytes()
-        .skip(7)
-        .all(|byte| byte.is_ascii_digit() || (b'a'..=b'f').contains(&byte))
-    {
-        return Err(TynraError::compile("authorized execution requires a sha256:<lowercase-hex> digest"));
-    }
-    let digest = crate::module_source_hash(bytes);
-    if digest != expected_digest {
-        return Err(TynraError::compile(format!(
-            "authorized execution refused: artifact digest mismatch (expected {expected_digest}, got {digest})"
-        )));
-    }
-    load_verified_artifact_bytes(bytes)
 }
 
 fn enforce_artifact_byte_limit(len: usize) -> Result<()> {
@@ -155,45 +120,4 @@ fn read_limited_artifact(path: &Path) -> Result<Vec<u8>> {
         return Err(TynraError::compile(format!("Artifact rejected: byte size limit {max_bytes} exceeded")));
     }
     Ok(bytes)
-}
-
-#[cfg(test)]
-mod authorized_artifact_tests {
-    use super::*;
-    use crate::module_source_hash;
-
-    const SOURCE: &str = "fn add(left, right) {\n  return left + right\n}\nlet answer = add(40, 2)\nprint answer\n";
-
-    #[test]
-    fn authorized_artifact_roundtrip_executes_verified_bytes() {
-        let program = crate::compile_source_verified(SOURCE).expect("compile");
-        let bytes = program.program().to_binary_artifact().expect("binary encode");
-        let expected = module_source_hash(&bytes);
-        let loaded = load_authorized_artifact(&bytes, &expected).expect("authorized artifact load");
-        assert_eq!(loaded.fingerprint(), program.fingerprint());
-        // JSON artifacts bind the same way.
-        let json = serde_json::to_vec(&program.program().to_artifact()).expect("json encode");
-        let expected_json = module_source_hash(&json);
-        load_authorized_artifact(&json, &expected_json).expect("authorized json artifact load");
-    }
-
-    #[test]
-    fn authorized_artifact_refuses_tampered_bytes() {
-        let program = crate::compile_source_verified(SOURCE).expect("compile");
-        let mut bytes = program.program().to_binary_artifact().expect("binary encode");
-        let expected = module_source_hash(&bytes);
-        // Flip one payload byte far from the magic header.
-        let last = bytes.len() - 1;
-        bytes[last] ^= 0x01;
-        let error = load_authorized_artifact(&bytes, &expected).expect_err("tampered bytes must refuse");
-        assert!(error.to_string().contains("artifact digest mismatch"));
-    }
-
-    #[test]
-    fn authorized_artifact_refuses_malformed_digest() {
-        let program = crate::compile_source_verified(SOURCE).expect("compile");
-        let bytes = program.program().to_binary_artifact().expect("binary encode");
-        assert!(load_authorized_artifact(&bytes, "sha256:zz").is_err());
-        assert!(load_authorized_artifact(&bytes, &format!("sha256:{}", "A".repeat(64))).is_err());
-    }
 }

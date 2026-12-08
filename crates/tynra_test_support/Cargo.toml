@@ -1,13 +1,12 @@
 [package]
-name                   = "tynra_test_support"
-version                = "0.1.0"
-edition.workspace      = true
-description            = "Shared workspace and assertion helpers for Tynra crate tests"
+name = "tynra_test_support"
+version = "0.1.0"
+edition.workspace = true
+description = "Shared workspace and assertion helpers for Tynra crate tests"
 license-file.workspace = true
-repository.workspace   = true
-readme                 = "README.md"
-keywords               = [ "testing", "tynra" ]
-categories             = [ "development-tools::testing" ]
+readme = "README.md"
+keywords = [ "testing", "tynra" ]
+categories = [ "development-tools::testing" ]
 
 [dependencies]
 

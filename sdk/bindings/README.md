@@ -5,21 +5,21 @@ little-endian golden vectors as the Rust implementation.
 
 - `c/smoke.c` is a zero-dependency linked C11 consumer of `tynra_v2.h`.
 - `python/tynra_v2.py` is a dependency-free `ctypes` wrapper around the raw
-  runtime lifecycle and call interface; `python/smoke.py` exercises it against
-  a built shared library. `python/programs.py` loads the committed TLBC example
-  programs and exercises Program and VM handle ownership. The Python wire
-  helpers encode and decode canonical UTF-8 value records and build
-  `VM_INVOKE` request frames from pre-encoded argument records.
+ runtime lifecycle and call interface; `python/smoke.py` exercises it against
+ a built shared library. `python/programs.py` loads the committed TLBC example
+ programs and exercises Program and VM handle ownership. The Python wire
+ helpers encode and decode canonical UTF-8 value records and build
+ `VM_INVOKE` request frames from pre-encoded argument records.
 - `node/tynra_v2_wire.mjs` builds and parses canonical `ArrayBuffer` frames.
-  Envelope parsing rejects reserved flags and nonzero request status; Handle
-  response parsing additionally requires the response flag. UTF-8 helpers
-  encode and decode canonical text records, and the `VM_INVOKE` builder accepts
-  pre-encoded argument records. Offset typed-array views and full-width
-  `BigInt` handles are preserved.
-  `node/programs.mjs` sends those frames through the binary-only
-  `abi_stdio_bridge` Rust example so multiple calls share one runtime. Native
-  in-process Node dispatch remains an adapter concern (N-API or another native
-  loader); the wire codec does not pretend JavaScript can call a C ABI directly.
+ Envelope parsing rejects reserved flags and nonzero request status; Handle
+ response parsing additionally requires the response flag. UTF-8 helpers
+ encode and decode canonical text records, and the `VM_INVOKE` builder accepts
+ pre-encoded argument records. Offset typed-array views and full-width
+ `BigInt` handles are preserved.
+ `node/programs.mjs` sends those frames through the binary-only
+ `abi_stdio_bridge` Rust example so multiple calls share one runtime. Native
+ in-process Node dispatch remains an adapter concern (N-API or another native
+ loader); the wire codec does not pretend JavaScript can call a C ABI directly.
 
 All integer serialization uses explicit little-endian operations. Bindings
 must treat handles as opaque 64-bit values (`BigInt` in JavaScript) and must not

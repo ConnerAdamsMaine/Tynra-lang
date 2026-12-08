@@ -31,11 +31,11 @@ fn select<T: (i64 | String) & !Null>(value: T) { return value }
 The expression grammar is:
 
 ```text
-constraint  := disjunction
+constraint := disjunction
  disjunction := conjunction ("|" conjunction)*
  conjunction := unary ("&" unary)*
- unary       := "!" unary | "(" constraint ")" | type_name
- type_name   := identifier ("::" identifier)*
+ unary := "!" unary | "(" constraint ")" | type_name
+ type_name := identifier ("::" identifier)*
 ```
 
 `!` binds most tightly, then `&`, then `|`. Repeated operators associate

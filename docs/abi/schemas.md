@@ -22,7 +22,7 @@ are not part of this contract; validate them against the committed schema.
 
 ```json
 {
-  "tokens": 5
+ "tokens": 5
 }
 ```
 
@@ -36,19 +36,19 @@ are not part of this contract; validate them against the committed schema.
 
 ```json
 {
-  "artifact": {
-    "format":     "tynra-bytecode",
-    "version":    1,
-    "code":       [ {"op": "PUSH_INT", "arg": 42, "arg2": 0} ],
-    "slot_count": 0,
-    "names":      [],
-    "functions":  [],
-    "strings":    [],
-    "structs":    [],
-    "fields":     [],
-    "modules":    []
-  },
-  "fingerprint": "a1b2c3d4e5f60718"
+ "artifact": {
+ "format": "tynra-bytecode",
+ "version": 1,
+ "code": [ {"op": "PUSH_INT", "arg": 42, "arg2": 0} ],
+ "slot_count": 0,
+ "names": [],
+ "functions": [],
+ "strings": [],
+ "structs": [],
+ "fields": [],
+ "modules": []
+ },
+ "fingerprint": "a1b2c3d4e5f60718"
 }
 ```
 
@@ -65,31 +65,31 @@ are not part of this contract; validate them against the committed schema.
 
 ```json
 {
-  "stdout": "42\n",
-  "memory": [
-    {"type": "int",     "value": 42},
-    {"type": "heap",    "address": 0, "generation": 1},
-    {"type": "pointer", "address": 0, "kind": "array", "index": 0,
-                        "field": null, "generation": 1, "cast": null}
-  ],
-  "heap_before_shutdown": {
-    "live_objects":      1,
-    "live_bytes":        64,
-    "peak_objects":      1,
-    "peak_bytes":        64,
-    "total_allocations": 1,
-    "total_frees":       0,
-    "shutdown_frees":    0
-  },
-  "heap_after_shutdown": {
-    "live_objects":      0,
-    "live_bytes":        0,
-    "peak_objects":      1,
-    "peak_bytes":        64,
-    "total_allocations": 1,
-    "total_frees":       1,
-    "shutdown_frees":    1
-  }
+ "stdout": "42\n",
+ "memory": [
+ {"type": "int", "value": 42},
+ {"type": "heap", "address": 0, "generation": 1},
+ {"type": "pointer", "address": 0, "kind": "array", "index": 0,
+ "field": null, "generation": 1, "cast": null}
+ ],
+ "heap_before_shutdown": {
+ "live_objects": 1,
+ "live_bytes": 64,
+ "peak_objects": 1,
+ "peak_bytes": 64,
+ "total_allocations": 1,
+ "total_frees": 0,
+ "shutdown_frees": 0
+ },
+ "heap_after_shutdown": {
+ "live_objects": 0,
+ "live_bytes": 0,
+ "peak_objects": 1,
+ "peak_bytes": 64,
+ "total_allocations": 1,
+ "total_frees": 1,
+ "shutdown_frees": 1
+ }
 }
 ```
 
@@ -121,7 +121,7 @@ are not part of this contract; validate them against the committed schema.
 
 ```json
 {
-  "listing": "; tynra adaptive-jit a1b2c3d4e5f60718\n; chunks=1 ops=3\n.chunk 0 main slots=0\n  0000 push.i 42\n  0001 print\n  0002 halt\n"
+ "listing": "; tynra adaptive-jit a1b2c3d4e5f60718\n; chunks=1 ops=3\n.chunk 0 main slots=0\n 0000 push.i 42\n 0001 print\n 0002 halt\n"
 }
 ```
 

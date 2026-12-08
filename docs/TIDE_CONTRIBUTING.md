@@ -6,10 +6,10 @@ title: TIDE Contributing
 
 1. Create or use a website account and sign in.
 2. Link a GitHub, Discord, or X account under Account. Linking does not create a session authenticated by that provider.
-3. Sign in through the linked provider, then open the [TIDE page](https://tl.404connernotfound.dev/tide.html) and read the category descriptions. Provider sign-in does not create accounts or link identities automatically.
+3. Sign in through the linked provider, then open the [TIDE page](/tide.html) and read the category descriptions. Provider sign-in does not create accounts or link identities automatically.
 4. Submit a record and use its permanent ID when discussing it. Do not choose an ID; the server allocates it.
 5. Keep private credentials and unpatched vulnerability details out of public records.
-6. Use the [private support page](https://tl.404connernotfound.dev/support.html) for account, authorship, abuse, appeal, and private security concerns.
+6. Use the [private support page](/support.html) for account, authorship, abuse, appeal, and private security concerns.
 
 The interface supports nested discussion replies and append-only amendments, relationships, maintainer decisions, implementation evidence, verification events, and policy events. A TIDE resolution is a separate forum record; a maintainer can select it in a decision event. Original records and authors remain unchanged. Requirements have append-only lifecycle status history.
 

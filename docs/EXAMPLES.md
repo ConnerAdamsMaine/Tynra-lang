@@ -33,15 +33,15 @@ hello, world
 ```tynra
 let x = 10
 if x > 5 {
-  let y = x * 2
-  print y
+ let y = x * 2
+ print y
 }
 
 let i = 0
 while i < 3 {
-  let inner = i + 100
-  print inner
-  i = i + 1
+ let inner = i + 100
+ print inner
+ i = i + 1
 }
 ```
 
@@ -58,17 +58,17 @@ while i < 3 {
 
 ```tynra
 fn fact(n) {
-  let acc = 1
-  while n > 1 {
-    acc = acc * n
-    n = n - 1
-  }
-  return acc
+ let acc = 1
+ while n > 1 {
+ acc = acc * n
+ n = n - 1
+ }
+ return acc
 }
 
 fn fib(n) {
-  if n < 2 { return n }
-  return fib(n - 1) + fib(n - 2)
+ if n < 2 { return n }
+ return fib(n - 1) + fib(n - 2)
 }
 
 print fact(5)
@@ -90,7 +90,7 @@ print fib(10)
 struct Point { x, y }
 
 fn distance_sq(p) {
-  return p.x * p.x + p.y * p.y
+ return p.x * p.x + p.y * p.y
 }
 
 let p = Point(3, 4)
@@ -125,8 +125,8 @@ print len(nums)
 let squares = []
 let i = 1
 while i <= 5 {
-  let ignored = push(squares, i * i)
-  i = i + 1
+ let ignored = push(squares, i * i)
+ i = i + 1
 }
 print squares[0]
 print squares[4]
@@ -218,34 +218,34 @@ A simple RPN (reverse-Polish notation) calculator using a manual stack array.
 
 ```tynra
 fn calc(ops, inputs) {
-  let stack = []
-  let i = 0
-  while i < len(ops) {
-    let op = ops[i]
-    if op == 0 {
-      let val = inputs[i]
-      let _ = push(stack, val)
-    }
-    if op == 1 {
-      let b = pop(stack)
-      let a = pop(stack)
-      let _ = push(stack, a + b)
-    }
-    if op == 2 {
-      let b = pop(stack)
-      let a = pop(stack)
-      let _ = push(stack, a * b)
-    }
-    i = i + 1
-  }
-  return pop(stack)
+ let stack = []
+ let i = 0
+ while i < len(ops) {
+ let op = ops[i]
+ if op == 0 {
+ let val = inputs[i]
+ let _ = push(stack, val)
+ }
+ if op == 1 {
+ let b = pop(stack)
+ let a = pop(stack)
+ let _ = push(stack, a + b)
+ }
+ if op == 2 {
+ let b = pop(stack)
+ let a = pop(stack)
+ let _ = push(stack, a * b)
+ }
+ i = i + 1
+ }
+ return pop(stack)
 }
 
-let ops    = [0, 0, 1, 0, 2]
+let ops = [0, 0, 1, 0, 2]
 let inputs = [3, 4, 0, 5, 0]
 print calc(ops, inputs)
 
-let ops2    = [0, 0, 2, 0, 0, 2, 1]
+let ops2 = [0, 0, 2, 0, 0, 2, 1]
 let inputs2 = [2, 3, 0, 4, 5, 0, 0]
 print calc(ops2, inputs2)
 ```
@@ -270,13 +270,13 @@ tynra /tmp/ex1.to 2>/dev/null
 # Functions
 cat > /tmp/ex3.to << 'EOF'
 fn fact(n) {
-  let acc = 1
-  while n > 1 { acc = acc * n  n = n - 1 }
-  return acc
+ let acc = 1
+ while n > 1 { acc = acc * n n = n - 1 }
+ return acc
 }
 fn fib(n) {
-  if n < 2 { return n }
-  return fib(n - 1) + fib(n - 2)
+ if n < 2 { return n }
+ return fib(n - 1) + fib(n - 2)
 }
 print fact(5)
 print fact(10)
@@ -311,8 +311,8 @@ print len(nums)
 let squares = []
 let i = 1
 while i <= 5 {
-  let ignored = push(squares, i * i)
-  i = i + 1
+ let ignored = push(squares, i * i)
+ i = i + 1
 }
 print squares[0]
 print squares[4]
@@ -363,21 +363,21 @@ tynra /tmp/ex7.to 2>/dev/null
 # Calculator
 cat > /tmp/ex8.to << 'EOF'
 fn calc(ops, inputs) {
-  let stack = []
-  let i = 0
-  while i < len(ops) {
-    let op = ops[i]
-    if op == 0 { let val = inputs[i]  let _ = push(stack, val) }
-    if op == 1 { let b = pop(stack)  let a = pop(stack)  let _ = push(stack, a + b) }
-    if op == 2 { let b = pop(stack)  let a = pop(stack)  let _ = push(stack, a * b) }
-    i = i + 1
-  }
-  return pop(stack)
+ let stack = []
+ let i = 0
+ while i < len(ops) {
+ let op = ops[i]
+ if op == 0 { let val = inputs[i] let _ = push(stack, val) }
+ if op == 1 { let b = pop(stack) let a = pop(stack) let _ = push(stack, a + b) }
+ if op == 2 { let b = pop(stack) let a = pop(stack) let _ = push(stack, a * b) }
+ i = i + 1
+ }
+ return pop(stack)
 }
-let ops    = [0, 0, 1, 0, 2]
+let ops = [0, 0, 1, 0, 2]
 let inputs = [3, 4, 0, 5, 0]
 print calc(ops, inputs)
-let ops2    = [0, 0, 2, 0, 0, 2, 1]
+let ops2 = [0, 0, 2, 0, 0, 2, 1]
 let inputs2 = [2, 3, 0, 4, 5, 0, 0]
 print calc(ops2, inputs2)
 EOF

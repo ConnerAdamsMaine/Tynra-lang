@@ -1,65 +1,64 @@
 # cargo-features = ["codegen-backend", "trim-paths"]
 # Requires nightly for codegen-backend / trim-paths; see docs/CI_CD.md and [profile.*] comments
 [workspace]
-members         = [ "crates/tynra_*", "crates/xtask" ]
-exclude         = [ ".archive" ]
+members = [ "crates/tynra_*", "crates/xtask" ]
+exclude = [ ".archive" ]
 default-members = [ "crates/tynra_core" ]
-resolver        = "3"
+resolver = "3"
 
 [workspace.package]
-edition      = "2024"
+edition = "2024"
 license-file = "LICENSE"
-repository   = "https://github.com/ConnerAdamsMaine/TinyOne"
 
 # Development build
 [profile.dev]
-opt-level     = 1
+opt-level = 1
 codegen-units = 256
-incremental   = true
+incremental = true
 # codegen-backend = "cranelift" # May break deps. Requires nightly + cargo-features = ["codegen-backend"]
-debug            = "line-tables-only"
+debug = "line-tables-only"
 debug-assertions = true
-overflow-checks  = true
-strip            = "none"
-panic            = "unwind"
-lto              = "off"
+overflow-checks = true
+strip = "none"
+panic = "unwind"
+lto = "off"
 # trim-paths = "none" # requires cargo-features = ["trim-paths"] + nightly
 
 # Standard release (original no-LTO baseline)
 [profile.release]
-opt-level        = 3
-codegen-units    = 1
-incremental      = false
-debug            = 0
+opt-level = 3
+codegen-units = 1
+incremental = false
+debug = 0
 debug-assertions = false
-overflow-checks  = false
-strip            = "symbols"
-panic            = "unwind"
-lto              = "off"
+overflow-checks = false
+strip = "symbols"
+panic = "unwind"
+lto = "off"
 
 # Fast compilation
 [profile.fast]
-inherits      = "release"
-opt-level     = 2
+inherits = "release"
+opt-level = 2
 codegen-units = 64
-incremental   = true
-lto           = "off"
+incremental = true
+lto = "off"
 
 # Thin link-time optimization
 [profile.thin]
-inherits      = "release"
-opt-level     = 3
+inherits = "release"
+opt-level = 3
 codegen-units = 4
-incremental   = false
-lto           = "thin"
+incremental = false
+lto = "thin"
 
 # Fat link-time optimization
 [profile.fat]
-inherits      = "release"
-opt-level     = 3
+inherits = "release"
+opt-level = 3
 codegen-units = 4
-incremental   = false
-lto           = "fat"
+incremental = false
+lto = "fat"
 
 [workspace.lints.rust]
 unsafe_code = { level = "forbid", priority = 0 }

@@ -9,8 +9,8 @@ $mainCheckout = (Get-Location).Path
 $abiCheckout = Join-Path (Split-Path $mainCheckout) 'tynra-v2-abi'
 git fetch origin
 git worktree add -b v2/abi-binary-protocol `
-  $abiCheckout `
-  origin/main
+ $abiCheckout `
+ origin/main
 Set-Location $abiCheckout
 git status --short --branch
 ```

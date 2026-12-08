@@ -130,12 +130,12 @@ let program = tynra::compile_source("print sys_argc()")?;
 let mut out = Vec::new();
 let env = HashMap::new();
 tynra::run_program_with_env(
-    program,
-    "vm",
-    &mut out,
-    vec![],
-    vec!["arg1".to_string()],
-    env,
+ program,
+ "vm",
+ &mut out,
+ vec![],
+ vec!["arg1".to_string()],
+ env,
 )?;
 ```
 
@@ -153,11 +153,11 @@ runners and accept a final `JitOptions` value. Existing runner functions use
 ```rust
 let options = tynra::JitOptions::new().with_hot_back_edge_threshold(2);
 tynra::run_program_with_jit_options(
-    program,
-    "jit",
-    &mut out,
-    vec![],
-    options,
+ program,
+ "jit",
+ &mut out,
+ vec![],
+ options,
 )?;
 ```
 
@@ -234,7 +234,7 @@ constructing the cache:
 
 ```rust
 let cache = tynra::JitCache::with_options(options)
-    .with_source_cache_limits(64, 4 * 1024 * 1024);
+ .with_source_cache_limits(64, 4 * 1024 * 1024);
 ```
 
 Either limit may be zero to disable exact-source retention without disabling

@@ -6,7 +6,7 @@ This is the current Tynra memory and allocator design. It may change
 during v1 as implementation work continues; the v1 ABI freeze does not
 freeze the internal allocator or memory model. Tynra v2 is expected
 to make major changes. Send comments, concerns, and questions to the
-[Tynra community forum](https://tl.404connernotfound.dev).
+Tynra community forum.
 
 The Tynra runtime implementation manages two memory regions: the
 **stack-frame memory** (fixed slots per function call) and the **heap**
@@ -27,27 +27,27 @@ stack. Active calls have distinct frame allocations.
 
 - Slots are **zero-initialized** at frame entry (value `I64(0)`).
 - Slots are **not freed** between loop iterations -- a slot retains its
-  last-written value until the function returns.
+ last-written value until the function returns.
 - Slot count is fixed; the compiler allocates new slots for every `let`
-  declaration. Block exit does not reclaim slots; names are hidden after
-  their scope but the slot remains allocated in the frame.
+ declaration. Block exit does not reclaim slots; names are hidden after
+ their scope but the slot remains allocated in the frame.
 - At function return, the VM releases the frame. The JIT may clear and retain
-  it for same-size calls within that execution: at most eight idle frames and
-  64 KiB of encoded slots. It drops idle frames before heap allocation/growth,
-  retries a failed frame allocation after clearing the pool, and releases all
-  pooled frames when the run ends. Neither values nor frame allocations are
-  retained across executions.
+ it for same-size calls within that execution: at most eight idle frames and
+ 64 KiB of encoded slots. It drops idle frames before heap allocation/growth,
+ retries a failed frame allocation after clearing the pool, and releases all
+ pooled frames when the run ends. Neither values nor frame allocations are
+ retained across executions.
 - Function chunks can read top-level slots through `LOAD_GLOBAL` when
-  the variable was declared before the function. They cannot assign
-  those slots directly; shared mutation should happen through heap
-  objects stored in a top-level slot.
+ the variable was declared before the function. They cannot assign
+ those slots directly; shared mutation should happen through heap
+ objects stored in a top-level slot.
 - A spawned thread receives a snapshot of the top-level frame taken when
-  `thread_spawn` is called. Heap references in that snapshot still
-  resolve through the shared runtime heap; coordinate shared mutation
-  with mutexes or atomic values.
+ `thread_spawn` is called. Heap references in that snapshot still
+ resolve through the shared runtime heap; coordinate shared mutation
+ with mutexes or atomic values.
 - Spawned threads inherit the runtime's system arguments and
-  environment. Deterministic input queues are not shared between
-  threads; pass input values as function arguments before spawning.
+ environment. Deterministic input queues are not shared between
+ threads; pass input values as function arguments before spawning.
 
 Ralloc's safe byte-buffer APIs initialize new storage and newly exposed growth
 tails to zero. This is distinct from raw C allocation, whose bytes need not be
@@ -144,10 +144,10 @@ the distinction between resident-storage and lifetime activity statistics.
 `TynraHeap` is a **generational slab**:
 
 - An `objects: Vec<Option<HeapObject>>` vector holds all heap objects.
-  Each slot is either `None` (free) or `Some(HeapObject)`.
+ Each slot is either `None` (free) or `Some(HeapObject)`.
 - A parallel `generations: Vec<u64>` vector holds the generation counter
-  for each slot. New slots start at generation 1; reused slots increment
-  immediately before allocation.
+ for each slot. New slots start at generation 1; reused slots increment
+ immediately before allocation.
 - A `free: Vec<usize>` list holds the indices of currently free slots.
 
 **Allocation:** Claims the next free slot from `free` (or appends a new
@@ -165,7 +165,7 @@ Every reference to a heap object is a
 
 Before any access to a heap object, the runtime checks:
 
-    stored_generation[address] == ref.generation
+ stored_generation[address] == ref.generation
 
 If they differ -- because the slot was freed and possibly reallocated
 since `ref` was created -- the runtime returns
@@ -187,11 +187,11 @@ from a `HeapRef` and adds:
 
 Before any pointer use, the runtime validates, in order:
 
-1.  **Base generation** --
-    `stored_generation[address] == pointer.generation`.
-2.  **Kind** -- the live object at `address` matches `pointer.kind`.
-3.  **Bounds** -- `index` is within the object's element or byte
-    count.
+1. **Base generation** --
+ `stored_generation[address] == pointer.generation`.
+2. **Kind** -- the live object at `address` matches `pointer.kind`.
+3. **Bounds** -- `index` is within the object's element or byte
+ count.
 
 A stale base object, kind mismatch, or out-of-bounds access each produce
 a structured runtime error rather than undefined behavior.
@@ -229,15 +229,15 @@ container spare capacity and transient copies are not covered by the heap-byte
 limit. See the implementation audit below.
 
 - **Dynamic array length:** 65,536 elements. `push` beyond the limit or
-  `array(count, ...)` with `count` above it fails.
+ `array(count, ...)` with `count` above it fails.
 - **Single buffer allocation:** 1,048,576 bytes (1 MiB). `buffer(size)`
-  above the limit fails.
+ above the limit fails.
 - **Total charged live heap payload:** 4 MiB. Any allocation that would exceed
-  the charged live bytes fails; this does not bound physical reservation.
+ the charged live bytes fails; this does not bound physical reservation.
 - **Live heap object slots:** 1,000,000 objects. Any allocation at the
-  limit fails.
+ limit fails.
 - **Nested Tynra calls:** 16 calls. `CALL` at the call-depth limit
-  fails.
+ fails.
 
 # Shutdown Drain
 
@@ -246,7 +246,7 @@ At program exit, the runtime drains all remaining live heap objects. The
 
 - `heap_before_shutdown` -- statistics immediately before the drain.
 - `heap_after_shutdown` -- statistics after the drain; `shutdown_frees`
-  counts objects freed by the drain.
+ counts objects freed by the drain.
 
 The drain is not triggered by `unsafe free` -- only by runtime
 shutdown.
@@ -262,20 +262,20 @@ allocation/accounting observations, not RSS measurements or latency claims.
 ## Current strengths
 
 - Ralloc-backed execution payloads have Rust owners that release storage on
-  normal return and unwinding. Failed reallocations preserve the original
-  owner and contents.
+ normal return and unwinding. Failed reallocations preserve the original
+ owner and contents.
 - Ordinary same-heap references reject freed and reused slots by generation.
-  Explicit free is shallow and invalidates aliases; it does not discover dead
-  children.
+ Explicit free is shallow and invalidates aliases; it does not discover dead
+ children.
 - The fixed native pool contains four 8-MiB arenas, shared process-wide by
-  frames, heap payloads and other Ralloc callers. This is 32 MiB of static
-  backing, not a measurement of resident pages. Allocation headers/alignment
-  reduce usable capacity; one allocation cannot span arenas.
+ frames, heap payloads and other Ralloc callers. This is 32 MiB of static
+ backing, not a measurement of resident pages. Allocation headers/alignment
+ reduce usable capacity; one allocation cannot span arenas.
 - JIT frame reuse is bounded to eight idle frames and 64 KiB per execution.
-  Compiled caches have separate entry/retained-byte limits and do not retain
-  execution heaps.
+ Compiled caches have separate entry/retained-byte limits and do not retain
+ execution heaps.
 - C runtime/object handles validate ownership and domain as well as generation.
-  Owned-buffer tokens reject stale descriptors and cross-runtime release.
+ Owned-buffer tokens reject stale descriptors and cross-runtime release.
 
 ## Confirmed findings, in priority order
 
@@ -383,16 +383,16 @@ The existing JIT allocation profile passed in cold and warm executions with
 hot-back-edge thresholds 0 and 8. Representative counts per execution:
 
 - 4,096 explicit cell allocate/free operations: two native allocations,
-  including the global frame; the one-cell spare prevents payload churn.
+ including the global frame; the one-cell spare prevents payload churn.
 - 512 simple function calls: two native allocations via bounded frame reuse.
 - Repeated depth-10 recursion: 201 native allocations, peak native payload
-  832 bytes. The eight-frame pool leaves some churn but has a small footprint.
+ 832 bytes. The eight-frame pool leaves some churn but has a small footprint.
 - A 256-element array filled and emptied: zero logical bytes at shutdown,
-  16 KiB logical peak and 20,736 bytes native peak, including frame and growth
-  overlap. The container retains capacity until its object is freed.
+ 16 KiB logical peak and 20,736 bytes native peak, including frame and growth
+ overlap. The container retains capacity until its object is freed.
 - The retained-object profile passed through 4,096 cells, strings, structs and
-  enums. Every measured fresh execution balanced native allocation/free
-  counts and ended with zero live native payload after its report was dropped.
+ enums. Every measured fresh execution balanced native allocation/free
+ counts and ended with zero live native payload after its report was dropped.
 
 These counters exclude host collection allocations and static arena backing.
 They justify keeping bounded reuse while evaluating reclamation and accounting;
@@ -404,18 +404,18 @@ Preserve Tynra's stated deterministic, non-tracing cleanup direction with
 three explicit lifetime domains:
 
 1. **Frame scratch:** locals, operand stacks and proven non-escaping temporary
-   payloads. Reclaim as a group on frame exit, with bounded reusable storage.
-   Begin with compiler-proven non-escaping sites; do not reset a region that
-   can still be referenced by a caller, global, closure or worker.
+ payloads. Reclaim as a group on frame exit, with bounded reusable storage.
+ Begin with compiler-proven non-escaping sites; do not reset a region that
+ can still be referenced by a caller, global, closure or worker.
 2. **Escaping/shared objects:** stable generational handles with explicit
-   ownership accounting. Use counted strong edges for acyclic shared objects;
-   retain/release on slot overwrite, stack transfer, container mutation,
-   captures, globals, host roots and worker results. Drain destruction through
-   an iterative work queue rather than recursive host drops. Handle release
-   removes a root; it must not blindly free an object with other owners.
+ ownership accounting. Use counted strong edges for acyclic shared objects;
+ retain/release on slot overwrite, stack transfer, container mutation,
+ captures, globals, host roots and worker results. Drain destruction through
+ an iterative work queue rather than recursive host drops. Handle release
+ removes a root; it must not blindly free an object with other owners.
 3. **External resources:** runtime-owned thread/resource records with explicit
-   close/join/cancel states. Their lifetimes cannot depend on whether a user
-   happens to retain a heap wrapper.
+ close/join/cancel states. Their lifetimes cannot depend on whether a user
+ happens to retain a heap wrapper.
 
 The current cloneable `RuntimeValue` API does not register host roots. A shared
 ownership design therefore needs an owned/rooted Rust handle boundary, not just
@@ -433,37 +433,37 @@ promise bounded persistent-session memory while leaving this unresolved.
 ## Implementation sequence and acceptance gates
 
 1. **Close lifecycle and isolation defects.** Add regressions for failed spawn,
-   outstanding-worker shutdown, inherited policy, cross-VM Rust identities,
-   late allocation checks and Rust-import per-container limits. A 1,048,577-byte
-   buffer import currently succeeds despite the language buffer cap. Reserve
-   and roll back capacity atomically; maintain existing mutation/error ordering
-   where it is part of the contract. Keep public explicit free shallow unless
-   a separately versioned ownership contract changes it.
+ outstanding-worker shutdown, inherited policy, cross-VM Rust identities,
+ late allocation checks and Rust-import per-container limits. A 1,048,577-byte
+ buffer import currently succeeds despite the language buffer cap. Reserve
+ and roll back capacity atomically; maintain existing mutation/error ordering
+ where it is part of the contract. Keep public explicit free shallow unless
+ a separately versioned ownership contract changes it.
 2. **Publish honest accounting.** Add per-runtime logical/reserved/metadata,
-   frame/operand, output and transient-peak measurements, plus process-wide
-   native pool availability and largest-free-block diagnostics. Keep cache
-   retention separate. Verify failure before disallowed allocation or output
-   growth and reconcile counters after both success and traps. Measure host
-   allocations and process working set separately from native payload counters.
+ frame/operand, output and transient-peak measurements, plus process-wide
+ native pool availability and largest-free-block diagnostics. Keep cache
+ retention separate. Verify failure before disallowed allocation or output
+ growth and reconcile counters after both success and traps. Measure host
+ allocations and process working set separately from native payload counters.
 3. **Specify and prototype deterministic reclamation.** This is the design
-   bottleneck: define strong/weak edges, escaping regions, roots, manual-free
-   interaction and cycle handling first. Cover every `HeapData` variant,
-   pointer/reference carrier and VM/JIT transfer path. Repeated temporary-only
-   calls should plateau after warm-up; retained globals, returned values and
-   shared captures must survive. Test replacement, aliasing, cycles, shutdown
-   and destructor cascades under allocation failure.
+ bottleneck: define strong/weak edges, escaping regions, roots, manual-free
+ interaction and cycle handling first. Cover every `HeapData` variant,
+ pointer/reference carrier and VM/JIT transfer path. Repeated temporary-only
+ calls should plateau after warm-up; retained globals, returned values and
+ shared captures must survive. Test replacement, aliasing, cycles, shutdown
+ and destructor cascades under allocation failure.
 4. **Reduce representation and allocation costs.** Compare compact slots and
-   interned record shapes with the current codec. Reuse dead local slots when
-   capture/liveness analysis proves it safe, reduce staging copies and bound
-   formatting depth/output. Evaluate size-class pools for small fixed payloads,
-   in-place native growth and 2x versus 4x collection growth using peak physical
-   reservation as well as throughput. Preserve existing bounded cell/frame
-   reuse unless measurements show a better tradeoff.
+ interned record shapes with the current codec. Reuse dead local slots when
+ capture/liveness analysis proves it safe, reduce staging copies and bound
+ formatting depth/output. Evaluate size-class pools for small fixed payloads,
+ in-place native growth and 2x versus 4x collection growth using peak physical
+ reservation as well as throughput. Preserve existing bounded cell/frame
+ reuse unless measurements show a better tradeoff.
 5. **Make capacity a runtime policy.** After per-owner reservation works,
-   evaluate independently owned runtime arenas and page-backed growth with
-   explicit hard ceilings. The existing backend/page abstractions do not yet
-   replace the global static pool. Test concurrent VM fairness, fragmentation,
-   large contiguous requests and release of idle capacity before raising caps.
+ evaluate independently owned runtime arenas and page-backed growth with
+ explicit hard ceilings. The existing backend/page abstractions do not yet
+ replace the global static pool. Test concurrent VM fairness, fragmentation,
+ large contiguous requests and release of idle capacity before raising caps.
 
 Retain interpreter/JIT parity, stale-reference failures, C handle isolation,
 failed-reallocation ownership and post-trap recovery as regression gates.
@@ -473,22 +473,22 @@ substitute for resolving ownership and reservation.
 ## Verification performed
 
 - Full `tynra_ralloc` tests with all features, serial execution: 86 passed.
-  Platform-gated C-suite and Send/Sync binaries contained no runnable tests
-  on this host.
+ Platform-gated C-suite and Send/Sync binaries contained no runnable tests
+ on this host.
 - Focused core integration tests: allocator audit, real native exhaustion and
-  recovery, persistent VM, compiled-cache retention, owned-buffer transfer,
-  closure/call transfer, threading, runtime parity, Rust heap interchange,
-  VM session contracts and retained-object parity. All executed tests passed.
+ recovery, persistent VM, compiled-cache retention, owned-buffer transfer,
+ closure/call transfer, threading, runtime parity, Rust heap interchange,
+ VM session contracts and retained-object parity. All executed tests passed.
 - Runtime unit tests and the explicit map-index layout diagnostic passed.
-  Both ignored allocation-distribution and retained-object profiles were
-  invoked explicitly and passed. Across these commands, 285 test executions
-  passed; the documentation-only double-deallocate test remained ignored.
+ Both ignored allocation-distribution and retained-object profiles were
+ invoked explicitly and passed. Across these commands, 285 test executions
+ passed; the documentation-only double-deallocate test remained ignored.
 - Temporary executable probes established the numerical findings above and
-  finished with zero live Ralloc payload. They did not inject host-allocator
-  OOM or establish a whole-process peak-memory bound.
+ finished with zero live Ralloc payload. They did not inject host-allocator
+ OOM or establish a whole-process peak-memory bound.
 - Miri could not run: its component is unavailable for the installed stable
-  Windows/MSVC toolchain. Earlier Miri results in the optimization worklog are
-  historical evidence, not a fresh result from this audit.
+ Windows/MSVC toolchain. Earlier Miri results in the optimization worklog are
+ historical evidence, not a fresh result from this audit.
 
 This was a focused memory audit, not the full workspace/release gate or a
 complete unsafe-code proof. Optional Cranelift and LLVM/native execution

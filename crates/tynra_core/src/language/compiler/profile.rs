@@ -9,8 +9,6 @@ use std::time::{Duration, Instant};
 use crate::{
     Compiler,
     CompilerSharedState,
-    ModuleCapabilities,
-    ModulePermissions,
     PeepholeOptimizer,
     Result,
     VerifiedProgram,

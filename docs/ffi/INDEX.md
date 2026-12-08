@@ -12,10 +12,10 @@ For the ABI contract and JSON schema reference, see [`abi/`](../abi/INDEX.md).
 
 ## Documents in This Area
 
-| File                                   | Description                                                                                                                        |
+| File | Description |
 | -------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
 | [`c-integration.md`](c-integration.md) | Building, linking, and calling Tynra from C or C++; entry-point reference; ownership and threading rules; complete code examples |
-| [`rust-api.md`](rust-api.md)           | Rust crate public API: compilation, execution, JIT, artifact I/O, and verification functions                                       |
+| [`rust-api.md`](rust-api.md) | Rust crate public API: compilation, execution, JIT, artifact I/O, and verification functions |
 
 ## ABI Drift Tooling
 

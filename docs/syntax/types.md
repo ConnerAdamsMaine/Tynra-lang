@@ -108,56 +108,56 @@ Captures are prepended to the explicit call arguments.
 
 ```tynra
 fn make_counter() {
-    let count = 0
-    let increment = fn() {
-        count = count + 1
-        return count
-    }
-    let decrement = fn() {
-        count = count - 1
-        return count
-    }
-    return [increment, decrement]
+ let count = 0
+ let increment = fn() {
+ count = count + 1
+ return count
+ }
+ let decrement = fn() {
+ count = count - 1
+ return count
+ }
+ return [increment, decrement]
 }
 
 let counters = make_counter()
-print counters[0]()   // 1
-print counters[0]()   // 2
-print counters[1]()   // 1
-print counters[0]()   // 2
+print counters[0]() // 1
+print counters[0]() // 2
+print counters[1]() // 1
+print counters[0]() // 2
 ```
 
 - Closures capture bindings, not copies. Sibling closures created by one
-  invocation share each captured binding, mutations persist between calls,
-  and mutations in the enclosing function are visible to its closures.
+ invocation share each captured binding, mutations persist between calls,
+ and mutations in the enclosing function are visible to its closures.
 - Each call of the enclosing function creates independent bindings, which
-  stay alive after that function returns. Nested closures forward the same
-  binding rather than a copy.
+ stay alive after that function returns. Nested closures forward the same
+ binding rather than a copy.
 - Only bindings that are reassigned somewhere and captured by a nested
-  function are stored in shared cells; other captures are copied by value.
-  Top-level variables are globals and are always read live.
+ function are stored in shared cells; other captures are copied by value.
+ Top-level variables are globals and are always read live.
 - Shared captures have no implicit synchronization. Cross-thread sharing
-  must follow Tynra's concurrency rules.
+ must follow Tynra's concurrency rules.
 - `break` and `continue` inside a closure body cannot target loops of the
-  enclosing function, and an enclosing `unsafe` block does not extend into
-  the closure body.
+ enclosing function, and an enclosing `unsafe` block does not extend into
+ the closure body.
 - `()` is a postfix operator on any expression, so
-  `(fn(x) { return x * 2 })(21)` and `callbacks[0](42)` are valid. A call on
-  a new line is not joined to the previous expression. Local bindings
-  shadow functions and builtins of the same name in call position.
+ `(fn(x) { return x * 2 })(21)` and `callbacks[0](42)` are valid. A call on
+ a new line is not joined to the previous expression. Local bindings
+ shadow functions and builtins of the same name in call position.
 - Names beginning with `__tynra_closure_` are reserved for compiler-generated
-  closure functions and are rejected in declarations and `closure_new`.
+ closure functions and are rejected in declarations and `closure_new`.
 - Captured environments are opaque. `closure_captures` requires `unsafe`
-  and returns a snapshot of the current captured values.
+ and returns a snapshot of the current captured values.
 - Capture counts are validated at construction: a `closure_new` whose
-  captures exceed the target function's parameter count fails immediately
-  instead of producing a closure that can never be called, and an indirect
-  call through a closure reports captured and explicit arguments separately
-  when the arity is wrong.
+ captures exceed the target function's parameter count fails immediately
+ instead of producing a closure that can never be called, and an indirect
+ call through a closure reports captured and explicit arguments separately
+ when the arity is wrong.
 - Source-level captures are validated statically. A free name that is not a
-  parameter, an already-declared local, a capture, or a live global fails at
-  compile time with a closure-specific message, and a closure over more than
-  256 distinct captured bindings is rejected by the compiler.
+ parameter, an already-declared local, a capture, or a live global fails at
+ compile time with a closure-specific message, and a closure over more than
+ 256 distinct captured bindings is rejected by the compiler.
 
 Literals compile to a single `MakeClosure function_index, capture_count`
 instruction; shared bindings use `MakeCell`, `LoadCell` and `StoreCell`.
@@ -171,7 +171,7 @@ V2 accepts generic function declarations such as:
 ```tynra
 fn identity<T>(value: T) -> T { return value }
 print identity(42)
-print identity("text")   // a bare call is valid: types resolve at runtime
+print identity("text") // a bare call is valid: types resolve at runtime
 ```
 
 Function declarations may declare generic parameters. Values remain
@@ -187,7 +187,7 @@ built-in or nominal types:
 
 ```tynra
 fn shared<T: (i64 | u8) & !String>(value: T) -> T {
-    return value
+ return value
 }
 ```
 

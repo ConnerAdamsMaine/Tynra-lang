@@ -8,14 +8,14 @@ Tynra has two layers of builtin functions in the current Tynra
 implementation:
 
 - **Phase-1 (core builtins)** — slots 0–34 in the canonical builtin table.
-  These are bytecode-stable: artifacts compiled against Phase-1 builtins will
-  continue to work in future versions. Reordering these slots is a breaking
-  change.
+ These are bytecode-stable: artifacts compiled against Phase-1 builtins will
+ continue to work in future versions. Reordering these slots is a breaking
+ change.
 
 - **Phase-2 (stdlib bridge builtins)** — slots 35 onward. These are also
-  bytecode-stable within the Phase-2 group. The active direction is to build
-  this surface into the runtime/system layer first instead of maintaining a
-  large root `stdlib/` tree written in Tynra.
+ bytecode-stable within the Phase-2 group. The active direction is to build
+ this surface into the runtime/system layer first instead of maintaining a
+ large root `stdlib/` tree written in Tynra.
 
 ## Capabilities and `unsafe` syntax
 
@@ -46,18 +46,18 @@ Historical Tynra module imports looked like this, but they are not the
 active verification path in the current checkout:
 
 ```tynra
-import "vec"    as vec
-import "map"    as map
-import "io"     as io
+import "vec" as vec
+import "map" as map
+import "io" as io
 import "string" as str
-import "sync"   as sync
+import "sync" as sync
 import "result" as result
 import "option" as option
-import "sys"    as sys
-import "path"   as path
-import "fs"     as fs
-import "math"   as math
-import "logic"  as logic
+import "sys" as sys
+import "path" as path
+import "fs" as fs
+import "math" as math
+import "logic" as logic
 import "typing" as typing
 ```
 
@@ -385,9 +385,9 @@ Results and options are heap structs with a tag field.
 ```tynra
 let r = result_ok(42)
 let e = result_err("not found")
-print result_is_ok(r)       # 1
-print result_unwrap(r)      # 42
-print result_unwrap_err(e)  # "not found"
+print result_is_ok(r) # 1
+print result_unwrap(r) # 42
+print result_unwrap_err(e) # "not found"
 ```
 
 | Function | Description |
@@ -404,8 +404,8 @@ print result_unwrap_err(e)  # "not found"
 ```tynra
 let some = option_some(99)
 let none = option_none()
-print option_is_some(some)   # 1
-print option_unwrap(some)    # 99
+print option_is_some(some) # 1
+print option_unwrap(some) # 99
 ```
 
 | Function | Description |
@@ -591,7 +591,7 @@ called with ordinary call syntax:
 
 ```tynra
 let add = closure_new("add_with", [10])
-print add(7)   # calls add_with(10, 7)
+print add(7) # calls add_with(10, 7)
 ```
 
 #### `closure_new(function_name, captures) → closure`

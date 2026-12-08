@@ -1,5 +1,5 @@
 # git-cliff ~ configuration file
-# https://git-cliff.org/docs/configuration
+# 
 
 
 [changelog]
@@ -10,29 +10,29 @@ All notable changes to this project will be documented in this file.\n
 """
 
 # A Tera template to be rendered for each release in the changelog.
-# See https://keats.github.io/tera/docs/#introduction
+# See 
 body = """
 {% if version %}\
-    ## [{{ version | trim_start_matches(pat="v") }}] - {{ timestamp | date(format="%Y-%m-%d") }}
+ ## [{{ version | trim_start_matches(pat="v") }}] - {{ timestamp | date(format="%Y-%m-%d") }}
 {% else %}\
-    ## [unreleased]
+ ## [unreleased]
 {% endif %}\
 {% for group, commits in commits | group_by(attribute="group") %}
-    ### {{ group | striptags | trim | upper_first }}
-    {% for commit in commits
-    | filter(attribute="scope")
-    | sort(attribute="scope") %}
-        - **{{commit.scope}}:**{% if commit.breaking %} [**breaking**]{% endif %} \
-            {{ commit.message }} - ([{{ commit.id | truncate(length=7, end="") }}](<REPO>/commit/{{ commit.id }}))
-    {%- endfor -%}
-    {% raw %}\n{% endraw %}\
-    {%- for commit in commits %}
-        {%- if commit.scope -%}
-        {% else -%}
-            - {% if commit.breaking %} [**breaking**]{% endif %}\
-                {{ commit.message }} - ([{{ commit.id | truncate(length=7, end="") }}](<REPO>/commit/{{ commit.id }}))
-        {% endif -%}
-    {% endfor -%}
+ ### {{ group | striptags | trim | upper_first }}
+ {% for commit in commits
+ | filter(attribute="scope")
+ | sort(attribute="scope") %}
+ - **{{commit.scope}}:**{% if commit.breaking %} [**breaking**]{% endif %} \
+ {{ commit.message }} - ([{{ commit.id | truncate(length=7, end="") }}](<REPO>/commit/{{ commit.id }}))
+ {%- endfor -%}
+ {% raw %}\n{% endraw %}\
+ {%- for commit in commits %}
+ {%- if commit.scope -%}
+ {% else -%}
+ - {% if commit.breaking %} [**breaking**]{% endif %}\
+ {{ commit.message }} - ([{{ commit.id | truncate(length=7, end="") }}](<REPO>/commit/{{ commit.id }}))
+ {% endif -%}
+ {% endfor -%}
 {% endfor %}\n
 """
 
@@ -55,13 +55,13 @@ footer = """
 
 # An array of regex based postprocessors to modify the changelog.
 postprocessors = [
-  # Replace the placeholder <REPO> with a URL.
-  { pattern = '<REPO>', replace = "https://github.com/ConnerAdamsMaine/TinyOne" },
+ # Replace the placeholder <REPO> with a URL.
+ { pattern = '<REPO>', replace = " },
 ]
 
 [git]
 # Parse commits according to the conventional commits specification.
-# See https://www.conventionalcommits.org
+# See 
 conventional_commits = true
 
 # Exclude commits that do not match the conventional commits specification.
@@ -76,12 +76,12 @@ split_commits = false
 
 # An array of regex based parsers to modify commit messages prior to further processing.
 commit_preprocessors = [
-  # Replace issue numbers with link templates to be updated in `changelog.postprocessors`.
-  #{ pattern = '\((\w+\s)?#([0-9]+)\)', replace = "([#${2}](<REPO>/issues/${2}))"},
+ # Replace issue numbers with link templates to be updated in `changelog.postprocessors`.
+ #{ pattern = '\((\w+\s)?#([0-9]+)\)', replace = "([#${2}](<REPO>/issues/${2}))"},
 
-  # Check spelling of the commit message using https://github.com/crate-ci/typos.
-  # If the spelling is incorrect, it will be fixed automatically.
-  #{ pattern = '.*', replace_command = 'typos --write-changes -' },
+ # Check spelling of the commit message using 
+ # If the spelling is incorrect, it will be fixed automatically.
+ #{ pattern = '.*', replace_command = 'typos --write-changes -' },
 ]
 
 # Prevent commits that are breaking from being excluded by commit parsers.
@@ -92,24 +92,24 @@ protect_breaking_commits = false
 # Optionally sets the commit's scope and can decide to exclude commits from further processing.
 commit_parsers = [
 
-  { message = "^feat", group = "Features" },
-  { message = "^fix", group = "Bug Fixes" },
-  { message = "^doc", group = "Documentation" },
-  { message = "^perf", group = "Performance" },
-  { message = "^ref", group = "Refactor" },
-  { message = "^refactor", group = "Refactor" },
-  { message = "^style", group = "Styling" },
-  { message = "^test", group = "Testing" },
+ { message = "^feat", group = "Features" },
+ { message = "^fix", group = "Bug Fixes" },
+ { message = "^doc", group = "Documentation" },
+ { message = "^perf", group = "Performance" },
+ { message = "^ref", group = "Refactor" },
+ { message = "^refactor", group = "Refactor" },
+ { message = "^style", group = "Styling" },
+ { message = "^test", group = "Testing" },
 
-  { message = "^chore\\(release\\): prepare for", skip = true },
-  { message = "^chore|^ci", group = "Miscellaneous Tasks" },
-  { message = "^revert", group = "Revert" },
+ { message = "^chore\\(release\\): prepare for", skip = true },
+ { message = "^chore|^ci", group = "Miscellaneous Tasks" },
+ { message = "^revert", group = "Revert" },
 
-  # { message = "^chore\\(deps.*\\)", skip = true },
-  # { message = "^chore\\(pr\\)", skip = true },
-  # { message = "^chore\\(pull\\)", skip = true },
-  # { body = ".*security", group = "Security" },
-  # { message = ".*", group = "Other" },
+ # { message = "^chore\\(deps.*\\)", skip = true },
+ # { message = "^chore\\(pr\\)", skip = true },
+ # { message = "^chore\\(pull\\)", skip = true },
+ # { body = ".*security", group = "Security" },
+ # { message = ".*", group = "Other" },
 
 ]
 

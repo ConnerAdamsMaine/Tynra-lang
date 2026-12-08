@@ -13,44 +13,44 @@ OUTPUT_NAME = "gdd.${OUTPUT_TYPE}"
 [tasks.typst_build]
 command = "typst"
 args = [
-  "compile",
-  "-f",
-  "${OUTPUT_TYPE}",
-  "${SOURCE_FILE}",
-  "${DOCS_FOLDER}/${OUTPUT_NAME}",
+ "compile",
+ "-f",
+ "${OUTPUT_TYPE}",
+ "${SOURCE_FILE}",
+ "${DOCS_FOLDER}/${OUTPUT_NAME}",
 ]
 
 [tasks.typst_compile]
 command = "typst"
 args = [
-  "compile",
-  "-f",
-  "${OUTPUT_TYPE}",
-  "${SOURCE_FILE}",
-  "${DOCS_FOLDER}/${OUTPUT_NAME}",
+ "compile",
+ "-f",
+ "${OUTPUT_TYPE}",
+ "${SOURCE_FILE}",
+ "${DOCS_FOLDER}/${OUTPUT_NAME}",
 ]
 
 
 [tasks.typst_watch]
 command = "typst"
 args = [
-  "watch",
-  "-f",
-  "${OUTPUT_TYPE}",
-  "${SOURCE_FILE}",
-  "${DOCS_FOLDER}/${OUTPUT_NAME}",
-  "--open",
+ "watch",
+ "-f",
+ "${OUTPUT_TYPE}",
+ "${SOURCE_FILE}",
+ "${DOCS_FOLDER}/${OUTPUT_NAME}",
+ "--open",
 ]
 
 
 [tasks.typst_watch_no_follow]
 command = "typst"
 args = [
-  "watch",
-  "-f",
-  "${OUTPUT_TYPE}",
-  "${SOURCE_FILE}",
-  "${DOCS_FOLDER}/${OUTPUT_NAME}",
+ "watch",
+ "-f",
+ "${OUTPUT_TYPE}",
+ "${SOURCE_FILE}",
+ "${DOCS_FOLDER}/${OUTPUT_NAME}",
 ]
 
 

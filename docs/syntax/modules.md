@@ -34,24 +34,24 @@ a compile error.
 Import paths are resolved in this order:
 
 1. **Relative path:** if the path ends in `.to`, it is resolved relative
-   to the importing file's directory.
-   ```
-   import "lib/math.to" as math
-   ```
+ to the importing file's directory.
+ ```
+ import "lib/math.to" as math
+ ```
 
 2. **Manifest lookup:** if the path does not end in `.to`, the compiler
-   searches for a `tynra.json` package manifest in the importing
-   file's directory and then in each ancestor directory up to the entry
-   file's directory. The first manifest that maps the module name wins.
-   ```
-   import "math" as math   # resolved via tynra.json
-   ```
+ searches for a `tynra.json` package manifest in the importing
+ file's directory and then in each ancestor directory up to the entry
+ file's directory. The first manifest that maps the module name wins.
+ ```
+ import "math" as math # resolved via tynra.json
+ ```
 
 3. **Stem alias:** if `as alias` is omitted, the filename stem (without
-   `.to`) is used as the namespace.
-   ```
-   import "lib/math.to"   # accessible as math.add(...)
-   ```
+ `.to`) is used as the namespace.
+ ```
+ import "lib/math.to" # accessible as math.add(...)
+ ```
 
 The entry file's directory is the module sandbox root. Imports and manifest
 targets must be relative `.to` files inside that root. Absolute paths,
@@ -67,11 +67,11 @@ A `tynra.json` file in a directory maps module names to source paths:
 
 ```json
 {
-  "package": "myproject",
-  "modules": {
-    "math": "lib/math.to",
-    "utils": "lib/utils.to"
-  }
+ "package": "myproject",
+ "modules": {
+ "math": "lib/math.to",
+ "utils": "lib/utils.to"
+ }
 }
 ```
 
@@ -83,17 +83,17 @@ only that facility:
 
 ```json
 {
-  "package": "myproject",
-  "modules": {
-    "cache": {
-      "path": "lib/cache.to",
-      "capabilities": ["filesystem"]
-    },
-    "renderer": {
-      "path": "lib/renderer.to",
-      "capabilities": ["graphics"]
-    }
-  }
+ "package": "myproject",
+ "modules": {
+ "cache": {
+ "path": "lib/cache.to",
+ "capabilities": ["filesystem"]
+ },
+ "renderer": {
+ "path": "lib/renderer.to",
+ "capabilities": ["graphics"]
+ }
+ }
 }
 ```
 
@@ -160,13 +160,13 @@ they cannot be accessed by importing files. Declarations prefixed with
 
 ```tynra
 # math.to
-fn normalize(x) { return x }          # private helper
+fn normalize(x) { return x } # private helper
 
-export fn add(a, b) {                  # visible to importers
-  return normalize(a) + normalize(b)
+export fn add(a, b) { # visible to importers
+ return normalize(a) + normalize(b)
 }
 
-export struct Vec2 { x, y }            # visible to importers
+export struct Vec2 { x, y } # visible to importers
 ```
 
 Only `fn` and `struct` declarations can be exported. Variables declared
@@ -187,9 +187,9 @@ also enforce the invoking function's module/import/export boundary.
 ```tynra
 import "math.to" as math
 
-let result = math.add(40, 2)      # call exported function
-let v = math.Vec2(1, 2)           # construct exported struct
-print v.x                          # access struct field
+let result = math.add(40, 2) # call exported function
+let v = math.Vec2(1, 2) # construct exported struct
+print v.x # access struct field
 ```
 
 Qualified calls use `namespace.name(...)` syntax. There is no wildcard
@@ -214,17 +214,17 @@ project/
 ├── tynra.json
 ├── main.to
 └── lib/
-    └── counter.to
+ └── counter.to
 ```
 
 **`tynra.json`:**
 
 ```json
 {
-  "package": "project",
-  "modules": {
-    "counter": "lib/counter.to"
-  }
+ "package": "project",
+ "modules": {
+ "counter": "lib/counter.to"
+ }
 }
 ```
 
@@ -234,12 +234,12 @@ project/
 export struct Counter { value }
 
 export fn new_counter() {
-  return Counter(0)
+ return Counter(0)
 }
 
 export fn increment(c) {
-  set c.value = c.value + 1
-  return c
+ set c.value = c.value + 1
+ return c
 }
 ```
 
@@ -251,7 +251,7 @@ import "counter" as ctr
 let c = ctr.new_counter()
 c = ctr.increment(c)
 c = ctr.increment(c)
-print c.value   # 2
+print c.value # 2
 ```
 
 **Verify the example compiles and runs:**
@@ -264,7 +264,7 @@ EOF
 cat > /tmp/tinytest/lib/counter.to << 'EOF'
 export struct Counter { value }
 export fn new_counter() { return Counter(0) }
-export fn increment(c) { set c.value = c.value + 1  return c }
+export fn increment(c) { set c.value = c.value + 1 return c }
 EOF
 cat > /tmp/tinytest/main.to << 'EOF'
 import "counter" as ctr

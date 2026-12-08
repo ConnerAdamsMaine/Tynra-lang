@@ -1,4 +1,4 @@
-﻿# Tynra v2 build profile policy
+# Tynra v2 build profile policy
 
 Status: **enforced and verified**, 2026-11-08.
 
@@ -12,16 +12,16 @@ representative.
 
 ```toml
 [profile.fast]
-inherits     = "dev"
-opt-level     = 0
-debug         = 0
+inherits = "dev"
+opt-level = 0
+debug = 0
 debug-assertions = false
 overflow-checks = false
 codegen-units = 256
-incremental   = false
-strip         = "none"
-panic         = "unwind"
-lto           = "off"
+incremental = false
+strip = "none"
+panic = "unwind"
+lto = "off"
 
 [profile.fast.package."*"]
 inherits = "fast"

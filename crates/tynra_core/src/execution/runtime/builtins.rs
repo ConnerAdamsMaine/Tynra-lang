@@ -3,8 +3,6 @@ use crate::{
     BUILTINS,
     HeapData,
     MAX_ARRAY_LENGTH,
-    ModuleCapability,
-    ModulePermissions,
     Result,
     TynraError,
     TynraMemory,
@@ -62,7 +60,6 @@ pub(crate) fn runtime_call_builtin(
     global_memory: &TynraMemory,
     builtin_index: usize,
     caller_function: Option<usize>,
-    permissions: &ModulePermissions,
     args: &[Value],
 ) -> Result<Value> {
     let builtin = BUILTINS
@@ -77,8 +74,6 @@ pub(crate) fn runtime_call_builtin(
             args.len()
         )));
     }
-    require_builtin_capability(builtin.name, builtin.requires_unsafe, permissions)?;
-    require_builtin_argument_permissions(context, builtin.name, permissions, args)?;
     match builtin.name {
         "len" => runtime_len(context, &args[0]),
         "array" => {
@@ -303,80 +298,6 @@ pub(crate) fn runtime_call_builtin(
         "alloc_new" => stdlib::b_alloc_new(context, &args[0], &args[1]),
         _ => Err(TynraError::runtime(format!("Missing builtin handler {:?}", builtin.name))),
     }
-}
-
-/// Checks the host authority required by a builtin before it can observe or
-/// affect host state. This remains a runtime check, so untrusted artifact
-/// decoding and JIT lowering cannot bypass the policy applied by the host.
-pub(crate) fn require_builtin_capability(
-    builtin_name: &str,
-    requires_unsafe: bool,
-    permissions: &ModulePermissions,
-) -> Result<()> {
-    let required = match builtin_name {
-        "fs_read" | "fs_write" | "fs_exists" | "fs_list_dir" => Some(ModuleCapability::Filesystem),
-        "sys_env_has" | "sys_env_get" => Some(ModuleCapability::Environment),
-        "thread_spawn" | "thread_join" => Some(ModuleCapability::Threads),
-        // Reserved names let future socket and GPU bridge builtins use the
-        // same manifest contract without a policy migration.
-        "socket_connect" | "socket_listen" | "socket_accept" | "socket_read" | "socket_write" | "tcp_connect"
-        | "udp_bind" => Some(ModuleCapability::Network),
-        "gpu_adapter" | "gpu_device" | "gpu_buffer" | "gpu_submit" | "gpu_present" => Some(ModuleCapability::Graphics),
-        "hardware_enumerate" | "hardware_open" | "serial_open" | "usb_open" => Some(ModuleCapability::Hardware),
-        "pipeline_spawn" | "pipeline_wait" | "pipeline_stdout" => Some(ModuleCapability::LinuxPipelines),
-        _ if requires_unsafe => Some(ModuleCapability::UnsafeMemory),
-        _ => None,
-    };
-    if let Some(required) = required
-        && !permissions.capabilities().allows(required)
-    {
-        return Err(TynraError::runtime(format!(
-            "Module capability denied: builtin {builtin_name:?} requires {:?}",
-            required.name()
-        )));
-    }
-    let denied_detail = match builtin_name {
-        "fs_read" | "fs_exists" | "fs_list_dir" => !permissions.allows_filesystem_read(),
-        "fs_write" => !permissions.allows_filesystem_write(),
-        "socket_connect" | "tcp_connect" => !permissions.network_outbound(),
-        "socket_listen" | "socket_accept" | "udp_bind" => !permissions.network_listen(),
-        "socket_read" | "socket_write" => !permissions.network_outbound() && !permissions.network_listen(),
-        "gpu_adapter" | "gpu_device" | "gpu_buffer" | "gpu_submit" | "gpu_present" => !permissions.graphics_gpu(),
-        "hardware_enumerate" | "hardware_open" | "serial_open" | "usb_open" => !permissions.hardware_access(),
-        "pipeline_spawn" => !permissions.process_spawn() || !permissions.linux_pipelines_allowed(),
-        "pipeline_wait" | "pipeline_stdout" => !permissions.linux_pipelines_allowed(),
-        "thread_spawn" | "thread_join" => !permissions.threads_allowed(),
-        _ if requires_unsafe => !permissions.unsafe_memory_allowed(),
-        _ => false,
-    };
-    if denied_detail {
-        return Err(TynraError::runtime(format!(
-            "Module permission denied: builtin {builtin_name:?} is outside the signed module declaration"
-        )));
-    }
-    Ok(())
-}
-
-/// Enforces permissions whose target is known only after evaluating builtin
-/// arguments.  The value is checked before the stdlib handler reads host
-/// state, so neither `sys_env_has` nor `sys_env_get` can probe an undeclared
-/// variable.
-fn require_builtin_argument_permissions(
-    context: &TynraRuntimeContext,
-    builtin_name: &str,
-    permissions: &ModulePermissions,
-    args: &[Value],
-) -> Result<()> {
-    if !matches!(builtin_name, "sys_env_has" | "sys_env_get") {
-        return Ok(());
-    }
-    let name = expect_string(context, &args[0], builtin_name)?;
-    if permissions.allows_environment_read(&name) {
-        return Ok(());
-    }
-    Err(TynraError::runtime(format!(
-        "Module permission denied: builtin {builtin_name:?} may not read environment variable {name:?}"
-    )))
 }
 
 fn looks_like_int(text: &str) -> bool {

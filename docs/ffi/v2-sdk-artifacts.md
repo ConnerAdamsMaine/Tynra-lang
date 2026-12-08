@@ -23,12 +23,12 @@ from tynra_v2 import ArtifactFormat, make_program_load_request, program_load_pay
 
 tlbc_request = make_program_load_request(Path("program.tlbc").read_bytes(), 7)
 compiler_request = make_program_load_request(
-    Path("add.compiler.bin").read_bytes(),
-    8,
-    artifact_format=ArtifactFormat.COMPILER_BINARY,
+ Path("add.compiler.bin").read_bytes(),
+ 8,
+ artifact_format=ArtifactFormat.COMPILER_BINARY,
 )
 compiler_payload = program_load_payload(
-    Path("add.compiler.bin").read_bytes(), artifact_format=2
+ Path("add.compiler.bin").read_bytes(), artifact_format=2
 )
 ```
 
@@ -41,9 +41,9 @@ Node ESM, relative to `sdk/bindings/node`:
 ```javascript
 import { readFileSync } from "node:fs";
 import {
-  ARTIFACT_FORMAT_COMPILER_BINARY,
-  makeProgramLoadRequest,
-  programLoadPayload,
+ ARTIFACT_FORMAT_COMPILER_BINARY,
+ makeProgramLoadRequest,
+ programLoadPayload,
 } from "./tynra_v2_wire.mjs";
 
 const tlbcRequest = makeProgramLoadRequest(readFileSync("program.tlbc"), 7n);

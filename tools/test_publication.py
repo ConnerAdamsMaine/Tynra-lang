@@ -37,10 +37,6 @@ class PublicationTests(unittest.TestCase):
             target["name"] for target in core["targets"] if "rlib" in target["kind"]
         ]
         self.assertEqual(libraries, ["tynra"])
-        self.assertIn(
-            "tynra-sandbox-worker",
-            [target["name"] for target in core["targets"] if "bin" in target["kind"]],
-        )
         for package in packages.values():
             with self.subTest(package=package["name"]):
                 self.assertTrue(package["description"])
@@ -64,7 +60,6 @@ class PublicationTests(unittest.TestCase):
             "include/tynra.h",
             "tynra-response-schema.json",
             "src/main.rs",
-            "src/bin/tynra-sandbox-worker.rs",
             "tests/abi_api_soundness.rs",
             "README.md",
             "LICENSE",

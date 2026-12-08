@@ -26,13 +26,13 @@ listed under [Release Lines](../README.md#release-lines).
 Rules for `release/v1`:
 
 - No new syntax, opcodes, builtins, artifact format changes, or exported FFI
-  symbols. That branch's published header and response schema stay frozen,
-  and `tools/abi_manifest.py check` must pass. Do not backport the v2 rename.
+ symbols. That branch's published header and response schema stay frozen,
+ and `tools/abi_manifest.py check` must pass. Do not backport the v2 rename.
 - Fix a v1 defect on `release/v1` first, then forward-port it to `main` with
-  `git cherry-pick -x <commit>` when `main` has the same defect. Open a
-  separate PR instead when the code has diverged too far to cherry-pick.
+ `git cherry-pick -x <commit>` when `main` has the same defect. Open a
+ separate PR instead when the code has diverged too far to cherry-pick.
 - Never merge `main` into `release/v1` or `release/v1` into `main`; move
-  changes between lines only by cherry-pick or a dedicated PR.
+ changes between lines only by cherry-pick or a dedicated PR.
 - Tag v1 releases (`v1.x.y`) only from `release/v1`.
 
 Work on both lines side by side with a Git worktree instead of switching
@@ -114,7 +114,7 @@ cargo test --manifest-path crates/tynra_core/Cargo.toml --test stdlib_parity
 # Run the C FFI smoke test (requires pre-built cdylib)
 cargo build --manifest-path crates/tynra_core/Cargo.toml
 cargo test --manifest-path crates/tynra_core/Cargo.toml --test abi_api_soundness \
-  c_header_ffi_smoke_covers_ownership_null_and_mode_contracts
+ c_header_ffi_smoke_covers_ownership_null_and_mode_contracts
 ```
 
 For host validation, run the Python tooling through `uv` and compile the C,
@@ -122,8 +122,8 @@ C++, and Rust consumer fixtures:
 
 ```sh
 uv run --no-project python -m unittest discover -s Tools -p 'test_*.py'
-bash scripts/consumer_compile.sh                 # Unix (needs an MSVC dev prompt or a cc-class compiler on PATH)
-bash scripts/consumer_smoke_msvc.sh              # Windows MSVC native C smoke
+bash scripts/consumer_compile.sh # Unix (needs an MSVC dev prompt or a cc-class compiler on PATH)
+bash scripts/consumer_smoke_msvc.sh # Windows MSVC native C smoke
 ```
 
 CI runs the C smoke executable with native compilers on Ubuntu, macOS, and
@@ -152,15 +152,15 @@ cargo build --release --manifest-path crates/tynra_core/Cargo.toml --bin tynra_b
 # Quick smoke run
 cargo build --release --manifest-path crates/tynra_core/Cargo.toml --bin tynra_bench
 ./crates/tynra_core/target/release/tynra_bench \
-  --quick --repeats 1
+ --quick --repeats 1
 ```
 
 ## Source-Tree Integrity Check
 
 ```sh
 ./tools/hash.py --tree . \
-  --include .py --include .rs --include .toml --include .md \
-  --format json
+ --include .py --include .rs --include .toml --include .md \
+ --format json
 ```
 
 ---
@@ -242,36 +242,36 @@ do not insert into or reorder them.
 To add a Phase-2 stdlib bridge builtin:
 
 1. **`Tynra/src/builtins.rs`** — append a new entry after index 34 in
-   `BUILTINS`. The name must not conflict with any existing builtin.
+ `BUILTINS`. The name must not conflict with any existing builtin.
 
-   ```rust
-   BuiltinDef {
-       name: "your_fn",
-       min_args: N,
-       max_args: N,
-       requires_unsafe: false,
-   }
-   ```
+ ```rust
+ BuiltinDef {
+ name: "your_fn",
+ min_args: N,
+ max_args: N,
+ requires_unsafe: false,
+ }
+ ```
 
 2. **`runtime/builtins.rs`** — add a dispatch arm in
-   `runtime_call_stdlib_builtin` that calls your new function.
+ `runtime_call_stdlib_builtin` that calls your new function.
 3. **`runtime/stdlib.rs`** — implement the function as `pub fn b_your_name(…)`
-   following the existing pattern. Return `Result<Value>`. Do not panic.
+ following the existing pattern. Return `Result<Value>`. Do not panic.
 4. **Tynra wrapper modules** — deferred for now. The root `stdlib/` tree has
-   been intentionally removed while the standard library surface moves into the
-   runtime/system layer.
+ been intentionally removed while the standard library surface moves into the
+ runtime/system layer.
 5. **`Tynra/tests/stdlib_parity.rs`** — add at least one test covering the new
-   builtin via `run_source`.
+ builtin via `run_source`.
 
 ### Rules for all builtins
 
 - Never use `.unwrap()` or `.expect()` in a builtin implementation.
 - Check argument types explicitly; return `TynraError::runtime(…)` on type
-  mismatch rather than panicking.
+ mismatch rather than panicking.
 - Respect heap limits (MAX_HEAP_BYTES, MAX_ARRAY_LENGTH, MAX_BUFFER_BYTES).
-  Validate sizes before allocating.
+ Validate sizes before allocating.
 - If the builtin touches the filesystem, it must require `unsafe` at the call
-  site and must check size or count limits before reading.
+ site and must check size or count limits before reading.
 
 ---
 
@@ -312,24 +312,24 @@ Add a `#[test]` function to the appropriate file:
 
 All test functions must:
 - Use `run_source` or `compile_source` rather than constructing `Program` by hand
-  unless specifically testing the `Program` struct.
+ unless specifically testing the `Program` struct.
 - Assert both `vm` and `jit` modes agree when testing language behavior.
 - Return nothing (`fn test_name()`) and use `assert!` / `assert_eq!` rather
-  than returning `Result`.
+ than returning `Result`.
 
 ---
 
 ## Error Handling Rules
 
 - Production code must never call `.unwrap()`, `.expect()`, `panic!()`, or
-  `unreachable!()` outside of `catch_unwind` guards or `#[cfg(test)]` blocks.
+ `unreachable!()` outside of `catch_unwind` guards or `#[cfg(test)]` blocks.
 - All operations that can fail must return `Result<T>` and propagate errors
-  with `?`.
+ with `?`.
 - Errors must be `TynraError::compile(…)` for compilation-time failures or
-  `TynraError::runtime(…)` for execution-time failures.
+ `TynraError::runtime(…)` for execution-time failures.
 - Resource limits must be checked **before** any allocation. Do not allocate a
-  `Vec` from an untrusted count field before validating that count against its
-  limit.
+ `Vec` from an untrusted count field before validating that count against its
+ limit.
 
 ---
 
@@ -340,13 +340,13 @@ When adding a new `extern "C"` function:
 1. Add the declaration to `tynra.h` with a `# Safety` doc comment.
 2. Add the Rust implementation in `ffi.rs`.
 3. If the function returns `char *`, it **must** route through `respond()` to
-   get the double-`catch_unwind` panic boundary.
+ get the double-`catch_unwind` panic boundary.
 4. If the function is `void`-returning, it **must** install its own
-   `catch_unwind` guard — `respond()` cannot be used for void functions.
+ `catch_unwind` guard — `respond()` cannot be used for void functions.
 5. Nullable `const char *` parameters must be annotated `/* nullable */` in the
-   header.
+ header.
 6. Add a test in `Tynra/tests/abi_api_soundness.rs` exercising the null-pointer
-   and error cases.
+ and error cases.
 
 ---
 

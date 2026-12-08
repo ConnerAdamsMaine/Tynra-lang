@@ -4,7 +4,7 @@ title: TIDE Requests
 
 # TIDE Requests
 
-Submit a new record from the [TIDE page](https://tl.404connernotfound.dev/tide.html). The current session must be established by GitHub, Discord, or X OAuth, and that provider must be linked to the account. A local-password session is insufficient even when a provider is linked. Choose one official category and a record type; the server assigns a permanent `TIDE-XXXXXX` identifier.
+Submit a new record from the [TIDE page](/tide.html). The current session must be established by GitHub, Discord, or X OAuth, and that provider must be linked to the account. A local-password session is insufficient even when a provider is linked. Choose one official category and a record type; the server assigns a permanent `TIDE-XXXXXX` identifier.
 
 The original title, body, rationale, requirements, category, record type, author, timestamp, and SHA-256 content hash are stored in `tide_records`. Database triggers reject update and delete operations. Creation writes a `REQUEST` event in the same transaction. An optional UUID `Idempotency-Key` prevents a retry with the same author/key from creating a duplicate; reusing the key with different content conflicts. The event records the provider that established the current session and the account's linked provider types. It is a server-side attestation, not a personal cryptographic signature.
 

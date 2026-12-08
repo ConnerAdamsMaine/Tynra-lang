@@ -1,6 +1,6 @@
 # Tynra v2 binary artifact format
 
-Status: experimental v2.0 profile 0  
+Status: experimental v2.0 profile 0 
 Transport opcode: [`PROGRAM_LOAD`](v2-opcodes.md#0x1000--program_load)
 
 This document specifies `artifact_format = 1` only. Format 2 separately adapts
@@ -89,15 +89,15 @@ depths, indices, arities, and operands must be valid.
 Stable opcode ordinals are:
 
 ```text
- 1 PUSH_INT       10 LT             19 RETURN         28 BUILTIN
- 2 LOAD           11 LTE            20 HALT           29 PUSH_NULL
- 3 STORE          12 GT             21 PUSH_STRING    30 POP
- 4 ADD            13 GTE            22 MAKE_ARRAY     31 LOAD_GLOBAL
- 5 SUB            14 EQ             23 INDEX          32 MAKE_ENUM
- 6 MUL            15 NE             24 SET_INDEX      33 PUSH_BOOL
- 7 DIV            16 JUMP           25 MAKE_STRUCT    34 PUSH_FLOAT
- 8 NEG            17 JUMP_IF_ZERO   26 GET_FIELD      35 PUSH_FUNCTION
- 9 PRINT          18 CALL           27 SET_FIELD      36 CALL_VALUE
+ 1 PUSH_INT 10 LT 19 RETURN 28 BUILTIN
+ 2 LOAD 11 LTE 20 HALT 29 PUSH_NULL
+ 3 STORE 12 GT 21 PUSH_STRING 30 POP
+ 4 ADD 13 GTE 22 MAKE_ARRAY 31 LOAD_GLOBAL
+ 5 SUB 14 EQ 23 INDEX 32 MAKE_ENUM
+ 6 MUL 15 NE 24 SET_INDEX 33 PUSH_BOOL
+ 7 DIV 16 JUMP 25 MAKE_STRUCT 34 PUSH_FLOAT
+ 8 NEG 17 JUMP_IF_ZERO 26 GET_FIELD 35 PUSH_FUNCTION
+ 9 PRINT 18 CALL 27 SET_FIELD 36 CALL_VALUE
 ```
 
 Profile 0 has empty metadata pools. Instructions that reference strings,

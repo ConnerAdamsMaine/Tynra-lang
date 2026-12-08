@@ -148,23 +148,23 @@ A `Program` contains:
 
 ```
 Program {
-  code:       Vec<Instr>        — main chunk
-  slot_count: usize             — main frame slot count
-  names:      Vec<String>       — variable name table (debug only)
-  functions:  Vec<Function>     — named function chunks
-  strings:    Vec<String>       — string literal intern table
-  structs:    Vec<StructDef>    — struct definitions (name + field names)
-  fields:     Vec<String>       — global field-name intern table
-  modules:    Vec<ModuleDef>    — import/export metadata
-  enum_variants: Vec<EnumVariantDef> — flat enum variant table (enum name, variant name, tag, field names)
+ code: Vec<Instr> — main chunk
+ slot_count: usize — main frame slot count
+ names: Vec<String> — variable name table (debug only)
+ functions: Vec<Function> — named function chunks
+ strings: Vec<String> — string literal intern table
+ structs: Vec<StructDef> — struct definitions (name + field names)
+ fields: Vec<String> — global field-name intern table
+ modules: Vec<ModuleDef> — import/export metadata
+ enum_variants: Vec<EnumVariantDef> — flat enum variant table (enum name, variant name, tag, field names)
 }
 
 Function {
-  name:        String
-  param_count: usize
-  code:        Vec<Instr>
-  slot_count:  usize
-  names:       Vec<String>
+ name: String
+ param_count: usize
+ code: Vec<Instr>
+ slot_count: usize
+ names: Vec<String>
 }
 ```
 
@@ -178,32 +178,32 @@ exports, imports, and dependency cycles before either backend can execute.
 
 ```json
 {
-  "format":     "tynra-bytecode",
-  "version":    1,
-  "code":       [ {"op": "PUSH_INT", "arg": 42, "arg2": 0}, … ],
-  "slot_count": 0,
-  "names":      [],
-  "functions":  [
-    {
-      "name":        "add",
-      "param_count": 2,
-      "code":        [ … ],
-      "slot_count":  2,
-      "names":       ["a", "b"]
-    }
-  ],
-  "strings":    ["hello", "world"],
-  "structs":    [ {"name": "Point", "fields": ["x", "y"]} ],
-  "fields":     ["x", "y"],
-  "modules":    [
-    {
-      "name":               "math",
-      "path":               "math",
-      "imports":            [],
-      "exported_functions": ["add"],
-      "exported_structs":   []
-    }
-  ]
+ "format": "tynra-bytecode",
+ "version": 1,
+ "code": [ {"op": "PUSH_INT", "arg": 42, "arg2": 0}, … ],
+ "slot_count": 0,
+ "names": [],
+ "functions": [
+ {
+ "name": "add",
+ "param_count": 2,
+ "code": [ … ],
+ "slot_count": 2,
+ "names": ["a", "b"]
+ }
+ ],
+ "strings": ["hello", "world"],
+ "structs": [ {"name": "Point", "fields": ["x", "y"]} ],
+ "fields": ["x", "y"],
+ "modules": [
+ {
+ "name": "math",
+ "path": "math",
+ "imports": [],
+ "exported_functions": ["add"],
+ "exported_structs": []
+ }
+ ]
 }
 ```
 
@@ -265,43 +265,43 @@ policy, so an untrusted artifact cannot reuse a trusted program's authority.
 following hold for every chunk (main and all functions):
 
 1. **Terminal opcode** — the chunk's last reachable instruction is `HALT` (main)
-   or `RETURN` (function).
+ or `RETURN` (function).
 2. **Stack balance** — every reachable instruction has all its required input
-   operands before producing any results. The inferred stack depth is
-   non-negative and consistent across all paths reaching that instruction.
+ operands before producing any results. The inferred stack depth is
+ non-negative and consistent across all paths reaching that instruction.
 3. **Stack depth** — stack depth never exceeds 65,536.
 4. **Branch targets** — all `JUMP` and `JUMP_IF_ZERO` targets are within
-   `[0, code.len())`.
+ `[0, code.len())`.
 5. **Slot indexes** — all `LOAD` and `STORE` operands are in
-   `[0, chunk.slot_count)`. `LOAD_GLOBAL` operands are in
-   `[0, program.slot_count)`.
+ `[0, chunk.slot_count)`. `LOAD_GLOBAL` operands are in
+ `[0, program.slot_count)`.
 6. **String indexes** — all `PUSH_STRING` operands are in
-   `[0, program.strings.len())`.
+ `[0, program.strings.len())`.
 7. **Field indexes** — all `GET_FIELD` and `SET_FIELD` operands are in
-   `[0, program.fields.len())`.
+ `[0, program.fields.len())`.
 8. **Struct indexes** — all `MAKE_STRUCT` operands are in
-   `[0, program.structs.len())`.
+ `[0, program.structs.len())`.
 9. **Function indexes** — all `CALL` operands are in
-   `[0, program.functions.len())`, and the arity matches `function.param_count`.
+ `[0, program.functions.len())`, and the arity matches `function.param_count`.
 10. **Builtin indexes** — all `BUILTIN` operands are in
-    `[0, BUILTINS.len())`, and the argument count is within the builtin's
-    declared range `[min_args, max_args]`.
+ `[0, BUILTINS.len())`, and the argument count is within the builtin's
+ declared range `[min_args, max_args]`.
 11. **Budget limits** — total ops across all chunks ≤ 262,144; function count ≤
-    4,096; per-chunk slot count ≤ 65,536; string/field/name count ≤ 65,536;
-    struct count ≤ 4,096; module count ≤ 256; imports/exports per module ≤ 4,096;
-    total text bytes ≤ 1 MiB.
+ 4,096; per-chunk slot count ≤ 65,536; string/field/name count ≤ 65,536;
+ struct count ≤ 4,096; module count ≤ 256; imports/exports per module ≤ 4,096;
+ total text bytes ≤ 1 MiB.
 12. **Work limit** — traversal step count ≤ 10,000,000. Prevents timeout on adversarial
-    jump graphs.
+ jump graphs.
 13. **Module metadata integrity** — module names and logical paths agree;
-    declarations have valid unique qualified names; imports resolve to known
-    modules with consistent targets and unique aliases; exports name existing
-    owned declarations; and the dependency graph is acyclic.
+ declarations have valid unique qualified names; imports resolve to known
+ modules with consistent targets and unique aliases; exports name existing
+ owned declarations; and the dependency graph is acyclic.
 14. **Module visibility** — main/root bytecode may call, take function values
-    for, or construct only exported module declarations. Module functions may
-    access their own declarations and exported declarations of directly
-    imported modules. Module functions cannot read root global slots. Private
-    structs/functions and unexported cross-module declarations are rejected.
-    Module enums remain file-local.
+ for, or construct only exported module declarations. Module functions may
+ access their own declarations and exported declarations of directly
+ imported modules. Module functions cannot read root global slots. Private
+ structs/functions and unexported cross-module declarations are rejected.
+ Module enums remain file-local.
 
 These rules are applied by `VerifiedProgram` before VM execution and before
 JIT lowering, so the adaptive JIT never receives bytecode with a wider module

@@ -1,6 +1,6 @@
 # Tynra v2 deterministic binary ABI
 
-Status: experimental v2.0 draft  
+Status: experimental v2.0 draft 
 Canonical header: `crates/tynra_core/include/tynra_v2.h`
 
 ## 1. Scope and invariants
@@ -20,23 +20,23 @@ may enforce a smaller documented limit.
 ## 2. Frame header
 
 ```text
-     0                   1                   2                   3
-     0 1 2 3 4 5 6 7 8 9 0 1 2 3 4 5 6 7 8 9 0 1 2 3 4 5 6 7 8 9 0 1
-    +-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+
-00  |                    magic = ASCII "TLV2"                       |
-    +-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+
-04  | schema_major | schema_minor | header_length |     opcode      |
-    +-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+
-0C  |                            flags                              |
-    +-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+
-10  |                            status                             |
-    +-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+
-14  |                        payload_length                         |
-    +-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+
-18  |                                                               |
-    +                        correlation_id                         +
-1C  |                                                               |
-    +-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+
+ 0 1 2 3
+ 0 1 2 3 4 5 6 7 8 9 0 1 2 3 4 5 6 7 8 9 0 1 2 3 4 5 6 7 8 9 0 1
+ +-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+
+00 | magic = ASCII "TLV2" |
+ +-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+
+04 | schema_major | schema_minor | header_length | opcode |
+ +-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+
+0C | flags |
+ +-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+
+10 | status |
+ +-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+
+14 | payload_length |
+ +-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+
+18 | |
+ + correlation_id +
+1C | |
+ +-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+
 ```
 
 | Offset | Size | Type | Field | Rule |
@@ -88,12 +88,12 @@ capacity—are returned directly. No response is produced for them.
 When a response status is nonzero, its payload begins with this fixed detail:
 
 ```text
-offset  size  field
-0x00      2   domain          (1 = protocol, 2 = VM, 3 = host integration)
-0x02      2   reserved        (zero)
-0x04      4   detail_code
-0x08      8   fault_offset    (UINT64_MAX when no byte offset applies)
-0x10      N   optional opcode-defined detail
+offset size field
+0x00 2 domain (1 = protocol, 2 = VM, 3 = host integration)
+0x02 2 reserved (zero)
+0x04 4 detail_code
+0x08 8 fault_offset (UINT64_MAX when no byte offset applies)
+0x10 N optional opcode-defined detail
 ```
 
 ## 4. Value records
@@ -102,13 +102,13 @@ Successful value payloads contain zero or more records. Each record begins on
 an eight-byte boundary relative to the containing payload.
 
 ```text
-offset  size  field
-0x00      2   value_tag
-0x02      2   value_flags       (always zero)
-0x04      4   value_length      (value bytes only)
-0x08      8   auxiliary         (tag-specific)
-0x10      N   value bytes
-          P   zero bytes until the next eight-byte boundary
+offset size field
+0x00 2 value_tag
+0x02 2 value_flags (always zero)
+0x04 4 value_length (value bytes only)
+0x08 8 auxiliary (tag-specific)
+0x10 N value bytes
+ P zero bytes until the next eight-byte boundary
 ```
 
 `value_length` excludes both the 16-byte value header and padding. All padding
@@ -164,17 +164,17 @@ read the envelope with an opcode-specific success reader.
 ### Binding requirements
 
 - C and C++ use the fixed-width declarations in `tynra_v2.h`; C++ callers
-  receive the same `extern "C"` symbols and must not allow exceptions across
-  them.
+ receive the same `extern "C"` symbols and must not allow exceptions across
+ them.
 - Python bindings use `ctypes.c_uint64` (or an equivalent CFFI type) for both
-  handle kinds and keep the backing request and response objects alive for the
-  entire raw call.
+ handle kinds and keep the backing request and response objects alive for the
+ entire raw call.
 - JavaScript bindings represent handles and other u64 fields as `BigInt` and
-  use `DataView` operations with `littleEndian=true`. A Node `Buffer` or typed
-  array view must preserve its byte offset when converted to an `ArrayBuffer`
-  view.
+ use `DataView` operations with `littleEndian=true`. A Node `Buffer` or typed
+ array view must preserve its byte offset when converted to an `ArrayBuffer`
+ view.
 - Bindings may copy wire bytes into language-managed storage, but neither the
-  runtime nor a binding may retain a borrowed C buffer after the call returns.
+ runtime nor a binding may retain a borrowed C buffer after the call returns.
 
 Reference C, Python, and Node implementations live under
 `sdk/bindings/` and are checked against the committed golden vectors.
@@ -253,7 +253,7 @@ Raw pointers exist only in C ABI buffer descriptors. For every call:
 - the host must not mutate input or concurrently access output during the call;
 - byte buffers require no alignment, but the pointed-to allocation must be live;
 - lengths are checked against `usize`, `isize`, the protocol limit, and range
-  overflow before Rust slices are formed.
+ overflow before Rust slices are formed.
 
 ## 6. Ownership and allocation
 
@@ -293,29 +293,29 @@ reused, because every subsequent acquire draws the next counter value).
 identity fields match a live slot.
 
 1. *Released-then-recycled slot (classic ABA).* A stale descriptor from a
-   released buffer can only match a later allocation in the same slot if the
-   new allocation carries the **same token**. Tokens are globally unique per
-   allocation until the u64 counter wraps after `2^64 - 1` acquisitions
-   (~584 years at 10^9 acquisitions/second), at which point acquisition
-   fails closed (the returned zero token is rejected by `release_buffer`
-   with `INVALID_ARGUMENT`). Within any feasible workload the stale release
-   is therefore rejected with `INVALID_HANDLE` even when the allocator reuses
-   the address and capacity.
+ released buffer can only match a later allocation in the same slot if the
+ new allocation carries the **same token**. Tokens are globally unique per
+ allocation until the u64 counter wraps after `2^64 - 1` acquisitions
+ (~584 years at 10^9 acquisitions/second), at which point acquisition
+ fails closed (the returned zero token is rejected by `release_buffer`
+ with `INVALID_ARGUMENT`). Within any feasible workload the stale release
+ is therefore rejected with `INVALID_HANDLE` even when the allocator reuses
+ the address and capacity.
 2. *Forged descriptor against a different live slot.* A fabricated descriptor
-   cannot match a live slot it never acquired: the token of one allocation
-   never equals the token of another, so a forged mix (foreign token, or a
-   guessed address under another slot's token) fails the identity match.
-   A forged descriptor that does match is byte-identical to the genuine
-   descriptor and therefore grants exactly the one legitimate release the
-   owner already had — it cannot free a *second* allocation.
+ cannot match a live slot it never acquired: the token of one allocation
+ never equals the token of another, so a forged mix (foreign token, or a
+ guessed address under another slot's token) fails the identity match.
+ A forged descriptor that does match is byte-identical to the genuine
+ descriptor and therefore grants exactly the one legitimate release the
+ owner already had — it cannot free a *second* allocation.
 3. *Copies and double release.* Release clears the slot immediately; any
-   second release (original or copy) finds no matching live slot and returns
-   `INVALID_HANDLE` without deallocating.
+ second release (original or copy) finds no matching live slot and returns
+ `INVALID_HANDLE` without deallocating.
 4. *Runtime scoping.* The runtime handle participates in the identity match;
-   a genuine descriptor released under a different runtime is rejected.
+ a genuine descriptor released under a different runtime is rejected.
 5. *Concurrency.* Registry state (slots, tokens, table) is guarded by one
-   process-wide mutex; concurrent acquire/release on one runtime serialize
-   their table transitions and draw distinct tokens from the atomic counter.
+ process-wide mutex; concurrent acquire/release on one runtime serialize
+ their table transitions and draw distinct tokens from the atomic counter.
 
 **Caller obligations (unchanged, documented, not memory-safety bugs in the
 implementation).** Mutating the data of a live buffer concurrently with its
@@ -360,7 +360,7 @@ bindings.
 4. Check magic, version, header length, request flags, and request status.
 5. Checked-add header and payload lengths and require an exact input length.
 6. Validate every value record, reserved byte, UTF-8 sequence, count, nesting
-   limit, and zero-padding byte.
+ limit, and zero-padding byte.
 7. Determine response size and verify output capacity.
 8. Only then dispatch an opcode or expose values to the VM.
 

@@ -1,4 +1,4 @@
-﻿# Tynra v2 benchmark regressions
+# Tynra v2 benchmark regressions
 
 Status: **baseline recorded, no regressions investigated**, 2026-11-08.
 
@@ -53,19 +53,19 @@ required before any percent difference can be asserted.
 
 - Sample count: 101 per metric, 8 warmups per metric.
 - Reporting: median, P95, P99. P99 is the maximum observed value in this
-  sample set, not a sustained tail-latency guarantee.
+ sample set, not a sustained tail-latency guarantee.
 - CPU scheduling, frequency scaling, and OS cache state were not controlled.
 - This is a single-host, single-workload measurement. It is not a regression
-  gate and does not establish a performance floor for the language.
+ gate and does not establish a performance floor for the language.
 
 ## Material regression procedure
 
 1. Record absolute values and percent difference against the baseline.
 2. Save baseline artifacts before overwriting.
 3. Investigate the cause; never silently overwrite or rebaseline an
-   unfavorable result.
+ unfavorable result.
 4. If a real regression is justified by correctness or a documented tradeoff,
-   explain and quantify that tradeoff.
+ explain and quantify that tradeoff.
 
 ## Related
 

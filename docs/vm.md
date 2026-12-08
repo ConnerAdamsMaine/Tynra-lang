@@ -108,32 +108,32 @@ The JIT is an **adaptive bytecode tier** — it compiles Tynra bytecode into a l
 ### Compilation Phase (`JitProgram::compile`)
 
 1. **Verify or accept capability** — raw `Program` entry points verify once;
-   `VerifiedProgram` entry points preserve an earlier proof.
+ `VerifiedProgram` entry points preserve an earlier proof.
 2. **Use verified blocks lazily** — the certificate supplies chunk ranges and
-   reachable entry stack depths. Branches cannot enter the interior of a block.
+ reachable entry stack depths. Branches cannot enter the interior of a block.
 3. **Track symbolic values** — constants, local reads and binary expressions
-   need not push temporary runtime values. Effects flush earlier values in
-   order, and block boundaries restore the canonical stack, even at non-empty
-   merges. Deep expression encoding uses an explicit traversal stack.
+ need not push temporary runtime values. Effects flush earlier values in
+ order, and block boundaries restore the canonical stack, even at non-empty
+ merges. Deep expression encoding uses an explicit traversal stack.
 4. **Optimize locally in order** — constant propagation, copy propagation,
-   slot-version propagation, checked I64 constant folding, branch folding,
-   dead-temporary elimination, and safe dead-store elimination. Definitions
-   and actions preserve source order. Copies of overwritten slots retain their
-   snapshots; opaque effects and block boundaries invalidate all slot facts.
-   Folding leaves failures for runtime. Dead stores are initially limited to
-   adjacent non-failing literal writes with no intervening observation.
+ slot-version propagation, checked I64 constant folding, branch folding,
+ dead-temporary elimination, and safe dead-store elimination. Definitions
+ and actions preserve source order. Copies of overwritten slots retain their
+ snapshots; opaque effects and block boundaries invalidate all slot facts.
+ Folding leaves failures for runtime. Dead stores are initially limited to
+ adjacent non-failing literal writes with no intervening observation.
 5. **Encode direct operations** — scalar expressions select regular store
-   families or existing in-place encodings. Three collection-specific idioms
-   still lower as effect barriers during the local-IR migration:
+ families or existing in-place encodings. Three collection-specific idioms
+ still lower as effect barriers during the local-IR migration:
 
-   | Bytecode sequence | JIT superinstruction |
-   | --- | --- |
-   | `PUSH_INT n, STORE s` | `StoreInt(s, n)` |
-   | `LOAD s, PUSH_INT n, ADD, STORE s` | `AddSlotInt(s, n)` |
-   | `LOAD s, PUSH_INT n, SUB, STORE s` | `SubSlotInt(s, n)` |
-   | `LOAD a, LOAD b, ADD, STORE c` | `BinarySlotsStore(Add, a, b, c)` |
-   | `LOAD a, PUSH_INT n, ADD, STORE b` | `BinarySlotIntStore(Add, a, n, b)` |
-   | `LOAD a, PUSH_FLOAT bits, ADD, STORE b` | `BinarySlotFloatStore(Add, a, bits, b)` |
+ | Bytecode sequence | JIT superinstruction |
+ | --- | --- |
+ | `PUSH_INT n, STORE s` | `StoreInt(s, n)` |
+ | `LOAD s, PUSH_INT n, ADD, STORE s` | `AddSlotInt(s, n)` |
+ | `LOAD s, PUSH_INT n, SUB, STORE s` | `SubSlotInt(s, n)` |
+ | `LOAD a, LOAD b, ADD, STORE c` | `BinarySlotsStore(Add, a, b, c)` |
+ | `LOAD a, PUSH_INT n, ADD, STORE b` | `BinarySlotIntStore(Add, a, n, b)` |
+ | `LOAD a, PUSH_FLOAT bits, ADD, STORE b` | `BinarySlotFloatStore(Add, a, bits, b)` |
 
 Verified local indexes use a typed `u16` in the new families, preserving index
 65,535 in a 65,536-slot frame. Block offsets use `u32`, preserving the verifier's

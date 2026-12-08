@@ -28,11 +28,10 @@ This crate includes `include/tynra.h` and
 `libtynra.so`, or `libtynra.dylib`. Check `tynra_abi_version()`
 against `TYNRA_ABI_VERSION` (2) before using the JSON C entry points.
 
-Execution through the C API requires the `tynra-sandbox-worker`
-executable beside the host executable, or an explicit path in
-`TYNRA_SANDBOX_WORKER`. A full Cargo build produces it; distributors
-must ship it alongside the library. The experimental binary ABI and SDKs
-are separate and are not included in this package.
+Execution through the C API runs in the host process; there is no separate
+sandbox worker. A full Cargo build produces the library and CLI. The
+experimental binary ABI and SDKs are separate and are not included in this
+package.
 
 ## Version 2 migration
 
@@ -50,8 +49,8 @@ This source uses the `tynra-v2` Cargo package name at version 2.2.0. Package
 verification does not prove upload authorization or publish a registry
 release; registry publication requires a separate approval.
 
-See the [project documentation](https://github.com/ConnerAdamsMaine/TinyOne/tree/main/docs)
-and [publication checklist](https://github.com/ConnerAdamsMaine/TinyOne/blob/main/docs/CI_CD.md#cratesio-publication).
+See the project documentation
+and publication checklist.
 
 ## License
 

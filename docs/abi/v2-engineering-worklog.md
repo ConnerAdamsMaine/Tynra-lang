@@ -9,8 +9,7 @@ The preceding requirements remain the scope; this log does not reduce them.
 Historical machine-specific paths below and in the file inventories are
 normalized placeholders, not current checkout locations.
 The authoritative project directory was `<historical-main-checkout>`.
-Its Rust Git repository was a nested checkout. Siblings include
-Authority, Arduino-Coprocessor, TPack, and Web; those projects are untouched.
+Its Rust Git repository was a nested checkout. Sibling projects are untouched.
 The repository is on `main`, commit `523242d95eba2a4787ceefd5ce34f341f649a647`.
 The relocated `<historical-v2-checkout>` worktree belongs to the same repository and
 branch `v2/abi-binary-protocol`, at the same commit. Its `.git` pointer and
@@ -44,7 +43,7 @@ Mechanical build repairs, exempt from three-way architectural prototyping:
 2. Add `[workspace]` to preserve the crate's intended independent workspace.
 3. Cargo refreshes its old dependency lockfile against the actual runtime.
 4. Add a crate-local stable `rustfmt.toml` matching imported formatting rather
-   than reformatting it to the parent workspace's nightly settings.
+ than reformatting it to the parent workspace's nightly settings.
 
 ## Inventory
 
@@ -180,16 +179,16 @@ result conversion and the full foreign call path remain unimplemented.
 
 - Finish authoritative implementation research and record tradeoffs.
 - Design, implement, test, and measure three isolated candidates for each
-  substantial change before selecting and integrating it.
+ substantial change before selecting and integrating it.
 - Complete actual foreign invocation, arguments/results, resource limits,
-  compiler/artifact interoperability, and ownership/error semantics.
+ compiler/artifact interoperability, and ownership/error semantics.
 - Verify threading, reentrancy, feature negotiation, widths/layouts and export
-  policy; expand negative/adversarial tests and run fuzzing.
+ policy; expand negative/adversarial tests and run fuzzing.
 - Measure equivalent baseline/A/B/C release workloads, allocations, copying,
-  memory, initialization, compilation/linking cost and binary sizes where
-  meaningful. Unmeasured values must remain unavailable.
+ memory, initialization, compilation/linking cost and binary sizes where
+ meaningful. Unmeasured values must remain unavailable.
 - Repair documentation/tooling paths; integrate CI only
-  when its commands match the integrated tree.
+ when its commands match the integrated tree.
 - Run post-integration regression and foreign-language tests, compatibility
-  checks and final requirement-by-requirement audit. Linux/macOS/32-bit checks
-  remain unexecuted, not implicitly covered by Windows x64 results.
+ checks and final requirement-by-requirement audit. Linux/macOS/32-bit checks
+ remain unexecuted, not implicitly covered by Windows x64 results.

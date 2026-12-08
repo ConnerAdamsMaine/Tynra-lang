@@ -329,7 +329,6 @@ impl VM {
             ChunkIdentity::Main => ("main", None),
             ChunkIdentity::Function { name, index } => (name, Some(index)),
         };
-        let permissions = self.program.capabilities_for_function(function_index);
         let mut stack: Vec<Value> = Vec::with_capacity(code.len().min(32));
         let mut pc = 0usize;
         let mut instruction = 0usize;
@@ -563,7 +562,6 @@ impl VM {
                             globals,
                             builtin_index,
                             function_index,
-                            &permissions,
                             &stack[args_start..],
                         )?;
                         stack.truncate(args_start);

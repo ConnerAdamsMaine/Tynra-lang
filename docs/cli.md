@@ -116,10 +116,10 @@ be executed later with `--run-bytecode`.
 
 ```sh
 tynra \
-  --check --emit-bytecode out.tobc.json example.to
+ --check --emit-bytecode out.tobc.json example.to
 
 tynra \
-  --check --emit-bytecode out.tob example.to
+ --check --emit-bytecode out.tob example.to
 ```
 
 See [`bytecode.md`](bytecode.md) for the artifact format.
@@ -132,7 +132,7 @@ Write the human-readable JIT assembly listing to `PATH` after compilation. Shows
 
 ```sh
 tynra \
-  --emit-jit listing.txt example.to
+ --emit-jit listing.txt example.to
 ```
 
 ---
@@ -146,11 +146,11 @@ suffix. The artifact is verified before execution.
 ```sh
 # Compile once
 tynra \
-  --check --emit-bytecode out.tobc.json example.to
+ --check --emit-bytecode out.tobc.json example.to
 
 # Run the artifact
 tynra \
-  --run-bytecode out.tobc.json
+ --run-bytecode out.tobc.json
 ```
 
 Artifact runs execute **deny-all**: a serialized policy inside an artifact is
@@ -158,58 +158,10 @@ data, not a grant, so an artifact can never grant host capabilities that its
 compilation context did not have. Host authority for artifact pipelines is an
 embedding-host decision, not a CLI flag.
 
----
 
-### Authorized execution (package runtimes)
-
-These four flags are the shipped authorized-execution contract used by
-authority-verified package runtimes (e.g. TPack). They require the full `tynra`
-binary (not the `tynra-v2` scalar-engine CLI).
-
-### `--source-from-stdin`
-
-Read the program source from stdin (authorized package runtimes bind verified
-bytes this way).
-
-### `--expect-source-digest SHA256`
-
-Bind execution to exact source bytes: the run refuses to start unless the
-compiled source's SHA-256 matches `SHA256` (`authorized execution refused:
-source digest mismatch` on mismatch).
-
-### `--expect-artifact-digest SHA256`
-
-Bind an artifact run to exact bytes via `load_authorized_artifact`. The digest
-authenticates the artifact's bytes; it does **not** make a serialized policy a
-grant — artifact execution stays deny-all.
-
-### `--authorized-permissions TOML`
-
-Apply an explicit manifest-pinned permission policy (`AuthorizedPermissions`)
-from a TOML fragment. Default is deny-all; denied entries and omitted fields
-fail closed. Requires an authorized source path (`--source-from-stdin` or
-`--expect-source-digest`) and is refused together with `--run-bytecode`
-(`--authorized-permissions cannot be combined with --run-bytecode: artifact
-policy is data, not a grant`).
-
-### `--grant-full-authority`
-
-Explicitly grant full host authority to a plain source run **only when the
-project has no `Config.toml`**. Without this flag, a config-less source run is
-deny-all: every capability-gated builtin fails with `requires "<capability>"`
-and no host access can occur (owner decision 2026-11-16, SEC-03). A project
-that has a `Config.toml` is always governed by that config's declared grants;
-the flag changes only the no-config fallback.
-
-Refused, fail-closed, when combined with any pinned-policy or artifact flag
-(`--authorized-permissions`, `--run-bytecode`, `--expect-source-digest`,
-`--expect-artifact-digest`, `--source-from-stdin`):
-`--grant-full-authority cannot be combined with <flag>: full authority only
-applies to plain Config.toml-less source runs`.
 
 Library embedders get the same default through
-[`compile_file_verified`] and friends (deny-all fallback) and can opt in via
-`compile_file_*_with_root_grants(path, RootGrantFallback::FullAuthority)`.
+[`compile_file_verified`] and friends (deny-all fallback).
 
 > **Known limitation (documented):** a `Config.toml` discovered by the
 > ancestor walk is still authoritative for its declared grants, so a
@@ -225,14 +177,14 @@ Append one string item to the deterministic input queue. Repeat to supply multip
 
 ```sh
 tynra \
-  --input 10 --input 20 example.to
+ --input 10 --input 20 example.to
 ```
 
 ```tynra
 # example.to
 let a = read_int()
 let b = read_int()
-print a + b   # 30
+print a + b # 30
 ```
 
 ---
@@ -254,7 +206,7 @@ Print a compiler/runtime summary to stderr after execution. Includes execution m
 
 ```sh
 tynra \
-  --verbose example.to
+ --verbose example.to
 ```
 
 ---
@@ -265,19 +217,19 @@ tynra \
 
 ```sh
 tynra \
-  --check --emit-bytecode program.tobc.json program.to
+ --check --emit-bytecode program.tobc.json program.to
 
 tynra \
-  --run-bytecode program.tobc.json --input 7
+ --run-bytecode program.tobc.json --input 7
 tynra \
-  --run-bytecode program.tobc.json --input 12
+ --run-bytecode program.tobc.json --input 12
 ```
 
 ### Inspect the JIT listing
 
 ```sh
 tynra \
-  --emit-jit /dev/stdout --check program.to 2>/dev/null
+ --emit-jit /dev/stdout --check program.to 2>/dev/null
 ```
 
 ### Validate without running (CI)

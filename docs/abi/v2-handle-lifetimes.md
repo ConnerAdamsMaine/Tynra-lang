@@ -20,13 +20,13 @@ does not simulate VM execution, locking, object payloads, or foreign calls.
 
 - Baseline reproduces the existing slot-index/u32-generation wrapping policy.
 - A preserves the handle encoding and direct lookup, but permanently retires a
-  slot when its generation is exhausted. Hypothesis: smallest compatibility
-  cost and no allocation requirement.
+ slot when its generation is exhausted. Hypothesis: smallest compatibility
+ cost and no allocation requirement.
 - B assigns monotonic u64 identities and scans a fixed table. Hypothesis:
-  substantially longer identity lifetime, simple compact storage, at the cost
-  of linear lookups instead of decoding a slot index.
+ substantially longer identity lifetime, simple compact storage, at the cost
+ of linear lookups instead of decoding a slot index.
 - C stores monotonic u64 identities in a hash set. Hypothesis: avoid linear
-  lookup at high occupancy, with allocation/hashing overhead and extra code.
+ lookup at high occupancy, with allocation/hashing overhead and extra code.
 
 Each is separately compiled and runs the same capacity, release, stale-key,
 and invalid-key test. Counter-exhaustion tests seed the counter at its final

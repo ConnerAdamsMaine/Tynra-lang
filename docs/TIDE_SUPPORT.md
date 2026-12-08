@@ -18,9 +18,9 @@ SELECT recipient.id, grantor.id
 FROM users AS recipient
 CROSS JOIN users AS grantor
 WHERE recipient.tide_user_id = 'TIDE-U-XXXXXX'
-  AND recipient.deleted_at IS NULL
-  AND grantor.tide_user_id = 'TIDE-U-YYYYYY'
-  AND grantor.deleted_at IS NULL;
+ AND recipient.deleted_at IS NULL
+ AND grantor.tide_user_id = 'TIDE-U-YYYYYY'
+ AND grantor.deleted_at IS NULL;
 ```
 
 Confirm exactly one row was inserted. Support agents can add internal notes, assign tickets to other support agents using their TIDE User ID, and make permitted status transitions. Ticket users can reopen resolved tickets. To revoke staff access, remove the user's grant row; historical ticket messages and assignments continue to reference the stable user account, while the revoked user loses staff API access.

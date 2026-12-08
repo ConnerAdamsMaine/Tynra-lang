@@ -25,9 +25,9 @@ args = ["${SCRIPT_DIR}/consumer_compile.sh", "rust"]
 [tasks.ffi-consumer-compile]
 description = "Compile all consumer fixtures (c + cpp + rust)"
 dependencies = [
-  "ffi-consumer-compile-c",
-  "ffi-consumer-compile-cpp",
-  "ffi-consumer-compile-rust",
+ "ffi-consumer-compile-c",
+ "ffi-consumer-compile-cpp",
+ "ffi-consumer-compile-rust",
 ]
 
 [tasks.ffi-consumer-smoke]

@@ -2,7 +2,6 @@ use std::env;
 use std::io::{self, Read};
 
 use tynra::{
-    AuthorizedPermissions,
     CompileCacheStatus,
     JitOptions,
     TynraError,
@@ -26,8 +25,6 @@ struct Args {
     run_bytecode:           Option<String>,
     expect_source_digest:   Option<String>,
     expect_artifact_digest: Option<String>,
-    authorized_permissions: Option<String>,
-    grant_full_authority:   bool,
     source_from_stdin:      bool,
     inputs:                 Vec<String>,
     stdin:                  bool,
@@ -49,8 +46,6 @@ impl Default for Args {
             run_bytecode:           None,
             expect_source_digest:   None,
             expect_artifact_digest: None,
-            authorized_permissions: None,
-            grant_full_authority:   false,
             source_from_stdin:      false,
             inputs:                 Vec::new(),
             stdin:                  false,
@@ -104,10 +99,6 @@ fn parse_args(argv: impl IntoIterator<Item = String>) -> Result<Args, String> {
             "--expect-artifact-digest" => {
                 args.expect_artifact_digest = Some(iter.next().ok_or("--expect-artifact-digest requires a value")?);
             }
-            "--authorized-permissions" => {
-                args.authorized_permissions = Some(iter.next().ok_or("--authorized-permissions requires a value")?);
-            }
-            "--grant-full-authority" => args.grant_full_authority = true,
             "--source-from-stdin" => args.source_from_stdin = true,
             "--input" => {
                 args.inputs.push(iter.next().ok_or("--input requires a value")?);
@@ -142,23 +133,6 @@ fn print_help() {
     println!("  --emit-bytecode PATH    Write JSON, or compact binary when PATH ends in .tob");
     println!("  --emit-jit PATH         Write a JIT listing to PATH");
     println!("  --run-bytecode PATH     Run a compiled bytecode artifact");
-    println!("  --expect-source-digest DIGEST");
-    println!("                          Authorized execution: refuse to compile source");
-    println!("                          unless its sha256: digest matches (implies --no-cache)");
-    println!("  --grant-full-authority  Config-less plain source runs: grant full host");
-    println!("                          authority (default is deny-all, SEC-03); refused");
-    println!("                          with pinned-policy or artifact flags");
-    println!("  --expect-artifact-digest DIGEST");
-    println!("                          Authorized execution: refuse to run --run-bytecode");
-    println!("                          bytes unless their sha256: digest matches");
-    println!("  --authorized-permissions TOML");
-    println!("                          Pin the authorized root's host policy to the given");
-    println!("                          module.toml [capabilities] table body; denied entries");
-    println!("                          and omitted fields fail closed. Requires an authorized");
-    println!("                          source path (--source-from-stdin or");
-    println!("                          --expect-source-digest)");
-    println!("  --source-from-stdin     Read the program source from stdin (authorized");
-    println!("                          package runtimes bind verified bytes this way)");
     println!("  --input VALUE           Supply a program input value (repeatable)");
     println!("  --stdin                 Read input values from stdin");
     println!("  --verbose               Print program metadata before running");
@@ -173,42 +147,6 @@ pub(crate) fn run() -> Result<i32, TynraError> {
     }
     // Flag-combination guards come before the stdin read so a doomed
     // invocation never consumes stdin.
-    let authorized_source = args.source_from_stdin || args.expect_source_digest.is_some();
-    if args.authorized_permissions.is_some() && args.run_bytecode.is_some() {
-        return Err(TynraError::Compile(
-            "--authorized-permissions cannot be combined with --run-bytecode: artifact policy is data, not a grant"
-                .to_string(),
-        ));
-    }
-    if args.authorized_permissions.is_some() && !authorized_source {
-        return Err(TynraError::Compile(
-            "--authorized-permissions requires an authorized source path (--source-from-stdin or --expect-source-digest)"
-                .to_string(),
-        ));
-    }
-    // SEC-03 default-deny (owner decision 2026-11-16): --grant-full-authority
-    // is only meaningful for plain source runs; the authorized and artifact
-    // paths pin their own policy, so combining is refused fail-closed.
-    if args.grant_full_authority {
-        for (flag, taken) in [
-            ("--authorized-permissions", args.authorized_permissions.is_some()),
-            ("--run-bytecode", args.run_bytecode.is_some()),
-            ("--expect-source-digest", args.expect_source_digest.is_some()),
-            ("--expect-artifact-digest", args.expect_artifact_digest.is_some()),
-            ("--source-from-stdin", args.source_from_stdin),
-        ] {
-            if taken {
-                return Err(TynraError::Compile(format!(
-                    "--grant-full-authority cannot be combined with {flag}: full authority only applies to plain Config.toml-less source runs"
-                )));
-            }
-        }
-    }
-    let root_grant_fallback = if args.grant_full_authority {
-        tynra::RootGrantFallback::FullAuthority
-    } else {
-        tynra::RootGrantFallback::DenyAll
-    };
     if args.stdin {
         let mut text = String::new();
         io::stdin()
@@ -217,72 +155,26 @@ pub(crate) fn run() -> Result<i32, TynraError> {
         args.inputs.extend(text.lines().map(str::to_string));
     }
 
+    let root_grant_fallback = tynra::RootGrantFallback::DenyAll;
     let mut cache_status = None;
-    let pinned_policy = args
-        .authorized_permissions
-        .as_deref()
-        .map(AuthorizedPermissions::parse)
-        .transpose()?;
     let program = if let Some(path) = args.run_bytecode {
-        match (&args.expect_artifact_digest, &args.expect_source_digest) {
-            (Some(expected), _) => {
-                let bytes = read_authorized_artifact_bytes(&path)?;
-                tynra::load_authorized_artifact(&bytes, expected)?
-            }
-            (None, Some(_)) => {
-                return Err(TynraError::Compile(
-                    "--expect-source-digest applies to source execution, not --run-bytecode".to_string(),
-                ));
-            }
-            (None, None) => load_verified_artifact(path)?,
-        }
-    } else if args.source_from_stdin {
-        let expected = args
-            .expect_source_digest
-            .as_deref()
-            .ok_or_else(|| TynraError::Compile("--source-from-stdin requires --expect-source-digest".to_string()))?;
-        if args.path.is_some() {
-            return Err(TynraError::Compile("--source-from-stdin takes no source path".to_string()));
-        }
-        let mut bytes = Vec::new();
-        io::stdin()
-            .read_to_end(&mut bytes)
-            .map_err(|error| TynraError::Compile(format!("stdin read error: {error}")))?;
-        match &pinned_policy {
-            Some(policy) => {
-                tynra::compile_authorized_source_verified_with_policy(&bytes, expected, "<authorized-source>", policy)?
-            }
-            None => tynra::compile_authorized_source_verified(&bytes, expected, "<authorized-source>")?,
-        }
+        load_verified_artifact(path)?
     } else {
         let Some(path) = args.path else {
             return Err(TynraError::Compile("File error: a source path is required".to_string()));
         };
-        match &args.expect_source_digest {
-            Some(expected) => {
-                let bytes = read_authorized_source_bytes(&path)?;
-                match &pinned_policy {
-                    Some(policy) => {
-                        tynra::compile_authorized_source_verified_with_policy(&bytes, expected, &path, policy)?
-                    }
-                    None => tynra::compile_authorized_source_verified(&bytes, expected, &path)?,
-                }
-            }
-            None => {
-                if args.cache {
-                    let (program, status) = compile_file_cached_verified_with_options_and_root_grants(
-                        path,
-                        args.optimize,
-                        root_grant_fallback,
-                    )?;
-                    cache_status = Some(status);
-                    program
-                } else if args.optimize {
-                    compile_file_verified_with_root_grants(path, root_grant_fallback)?
-                } else {
-                    compile_file_unoptimized_verified_with_root_grants(path, root_grant_fallback)?
-                }
-            }
+        if args.cache {
+            let (program, status) = compile_file_cached_verified_with_options_and_root_grants(
+                path,
+                args.optimize,
+                root_grant_fallback,
+            )?;
+            cache_status = Some(status);
+            program
+        } else if args.optimize {
+            compile_file_verified_with_root_grants(path, root_grant_fallback)?
+        } else {
+            compile_file_unoptimized_verified_with_root_grants(path, root_grant_fallback)?
         }
     };
 
@@ -323,60 +215,6 @@ pub(crate) fn run() -> Result<i32, TynraError> {
         run_verified_program_with_jit_options(&program, &args.mode, &mut stdout, args.inputs, jit_options)?;
     }
     Ok(0)
-}
-
-/// Read authorized source bytes exactly once with a bounded size.
-///
-/// The executed bytes are the returned bytes; callers must pass them (or
-/// equivalent stdin bytes) to the digest-binding compile entry point.
-fn read_authorized_source_bytes(path: &str) -> Result<Vec<u8>, TynraError> {
-    const MAX_AUTHORIZED_SOURCE_BYTES: u64 = 16 * 1024 * 1024;
-    let mut file = std::fs::File::open(path).map_err(|error| TynraError::Compile(format!("File error: {error}")))?;
-    let size = file
-        .metadata()
-        .map_err(|error| TynraError::Compile(format!("File error: {error}")))?
-        .len();
-    if size > MAX_AUTHORIZED_SOURCE_BYTES {
-        return Err(TynraError::Compile(format!(
-            "authorized execution refused: source size limit {MAX_AUTHORIZED_SOURCE_BYTES} bytes exceeded"
-        )));
-    }
-    let mut bytes = Vec::new();
-    file.by_ref()
-        .take(MAX_AUTHORIZED_SOURCE_BYTES + 1)
-        .read_to_end(&mut bytes)
-        .map_err(|error| TynraError::Compile(format!("File error: {error}")))?;
-    if bytes.len() as u64 > MAX_AUTHORIZED_SOURCE_BYTES {
-        return Err(TynraError::Compile(format!(
-            "authorized execution refused: source size limit {MAX_AUTHORIZED_SOURCE_BYTES} bytes exceeded"
-        )));
-    }
-    Ok(bytes)
-}
-
-/// Read authorized artifact bytes exactly once with the artifact size limit.
-fn read_authorized_artifact_bytes(path: &str) -> Result<Vec<u8>, TynraError> {
-    let mut file =
-        std::fs::File::open(path).map_err(|error| TynraError::Compile(format!("Artifact read error: {error}")))?;
-    let max_bytes = tynra::artifact_byte_limit();
-    let size = file
-        .metadata()
-        .map_err(|error| TynraError::Compile(format!("Artifact metadata error: {error}")))?
-        .len();
-    if size > max_bytes as u64 {
-        return Err(TynraError::Compile(format!(
-            "Artifact rejected: byte size limit {max_bytes} exceeded (got {size})"
-        )));
-    }
-    let mut bytes = Vec::new();
-    file.by_ref()
-        .take(max_bytes as u64 + 1)
-        .read_to_end(&mut bytes)
-        .map_err(|error| TynraError::Compile(format!("Artifact read error: {error}")))?;
-    if bytes.len() > max_bytes {
-        return Err(TynraError::Compile(format!("Artifact rejected: byte size limit {max_bytes} exceeded")));
-    }
-    Ok(bytes)
 }
 
 #[cfg(test)]

@@ -8,8 +8,8 @@ This document describes the current implementation, not a permanent
 architecture promise. Tynra v1 keeps its ABI frozen, but the allocator, VM,
 JIT, memory design, syntax, and semantics may evolve. Tynra v2 is expected
 to make major changes as the language boundary and implementation model are
-redesigned. Send comments, concerns, and questions to the [Tynra community
-forum](https://tl.404connernotfound.dev).
+redesigned. Send comments, concerns, and questions to the Tynra community
+forum.
 
 This document describes how the Tynra implementation is structured
 internally: the pipeline each Tynra program travels through, the major
@@ -19,34 +19,34 @@ modules, and the invariants each stage owns.
 
 ```
 source text
-    │
-    ▼
+ │
+ ▼
 ┌─────────┐
-│  Lexer  │  syntax/lexer.rs, syntax/token.rs
+│ Lexer │ syntax/lexer.rs, syntax/token.rs
 └────┬────┘
-     │  Vec<Token>
-     ▼
+ │ Vec<Token>
+ ▼
 ┌──────────┐
-│ Compiler │  compiler/mod.rs, compiler/parser.rs,
-│          │  compiler/state.rs, compiler/symbols.rs,
-│          │  compiler/modules.rs
+│ Compiler │ compiler/mod.rs, compiler/parser.rs,
+│ │ compiler/state.rs, compiler/symbols.rs,
+│ │ compiler/modules.rs
 └────┬─────┘
-     │  Program (unoptimized)
-     ▼
+ │ Program (unoptimized)
+ ▼
 ┌───────────┐
-│ Optimizer │  bytecode/peephole.rs
+│ Optimizer │ bytecode/peephole.rs
 └────┬──────┘
-     │  Program (optimized)
-     ▼
+ │ Program (optimized)
+ ▼
 ┌──────────┐
-│ Verifier │  bytecode/verifier.rs
+│ Verifier │ bytecode/verifier.rs
 └────┬─────┘
-     │  (error or proceeds)
-     ▼
-  ┌──┴──┐
-  │     │
-  ▼     ▼
- VM    JIT
+ │ (error or proceeds)
+ ▼
+ ┌──┴──┐
+ │ │
+ ▼ ▼
+ VM JIT
 ```
 
 The public API surface (`api.rs`) ties these stages together. The
@@ -65,68 +65,68 @@ cost more than rebuilding them.
 
 ```
 Tynra/src/
-├── lib.rs              Public re-exports; feature gates for testing
-├── api.rs              compile_source, compile_file, lex_source, optimize_program
-├── cli.rs              CLI argument parsing and dispatch
-├── runner.rs           run_program, run_program_report, run_program_with_env,
-│                       run_source, run_source_report
-├── error.rs            TynraError (Compile | Runtime), Result<T>
-├── source.rs           SourceMap — source ownership and error-only line lookup
-├── source/bytecode.rs  Shared file owners, fixed bytecode origins, error sites
-├── builtins.rs         BUILTINS table, builtin_index lookup
-├── artifact_io.rs      load_artifact, write_artifact (file-level I/O)
-├── ffi.rs              extern "C" entry points and JSON response helpers
+├── lib.rs Public re-exports; feature gates for testing
+├── api.rs compile_source, compile_file, lex_source, optimize_program
+├── cli.rs CLI argument parsing and dispatch
+├── runner.rs run_program, run_program_report, run_program_with_env,
+│ run_source, run_source_report
+├── error.rs TynraError (Compile | Runtime), Result<T>
+├── source.rs SourceMap — source ownership and error-only line lookup
+├── source/bytecode.rs Shared file owners, fixed bytecode origins, error sites
+├── builtins.rs BUILTINS table, builtin_index lookup
+├── artifact_io.rs load_artifact, write_artifact (file-level I/O)
+├── ffi.rs extern "C" entry points and JSON response helpers
 │
 ├── syntax/
-│   ├── mod.rs
-│   ├── lexer.rs        Lexer: source text → Vec<Token>
-│   └── token.rs        TokenKind enum
+│ ├── mod.rs
+│ ├── lexer.rs Lexer: source text → Vec<Token>
+│ └── token.rs TokenKind enum
 │
 ├── bytecode/
-│   ├── mod.rs
-│   ├── opcode.rs       Op enum (31 opcodes), name/from_name/ordinal
-│   ├── instr.rs        Instr { op, arg: i64, arg2: i64 }
-│   ├── program.rs      Program, Function, StructDef, ModuleDef,
-│   │                   VerifiedProgram, fingerprint (Blake2b512)
-│   ├── artifact.rs     Program::to_artifact / from_artifact (JSON serde),
-│   │                   resource limits, reject_over_limit
-│   ├── peephole.rs     PeepholeOptimizer — constant folding pass
-│   └── verifier.rs     BytecodeVerifier — stack-input + control-flow check
+│ ├── mod.rs
+│ ├── opcode.rs Op enum (31 opcodes), name/from_name/ordinal
+│ ├── instr.rs Instr { op, arg: i64, arg2: i64 }
+│ ├── program.rs Program, Function, StructDef, ModuleDef,
+│ │ VerifiedProgram, fingerprint (Blake2b512)
+│ ├── artifact.rs Program::to_artifact / from_artifact (JSON serde),
+│ │ resource limits, reject_over_limit
+│ ├── peephole.rs PeepholeOptimizer — constant folding pass
+│ └── verifier.rs BytecodeVerifier — stack-input + control-flow check
 │
 ├── compiler/
-│   ├── mod.rs          Compiler entry point, module resolution wiring
-│   ├── parser.rs       Recursive-descent parser + bytecode emitter
-│   ├── state.rs        CompilerState, CompilerSharedState
-│   ├── symbols.rs      SymbolTable — scoped slot allocation
-│   └── modules.rs      Module import/export resolution, resolve_import
+│ ├── mod.rs Compiler entry point, module resolution wiring
+│ ├── parser.rs Recursive-descent parser + bytecode emitter
+│ ├── state.rs CompilerState, CompilerSharedState
+│ ├── symbols.rs SymbolTable — scoped slot allocation
+│ └── modules.rs Module import/export resolution, resolve_import
 │
 ├── runtime/
-│   ├── mod.rs          Public runtime re-exports
-│   ├── vm.rs           VM interpreter, TynraRunReport
-│   ├── heap.rs         TynraHeap, HeapObject, HeapData, TynraHeapStats
-│   ├── memory.rs       TynraMemory — stack-frame slot vector
-│   ├── context.rs      TynraRuntimeContext — heap + I/O + sys args/env
-│   ├── value.rs        Value (Int | Heap | Pointer), RuntimeValue
-│   ├── aggregate.rs    Array/struct/buffer/cell runtime operations
-│   ├── arithmetic.rs   runtime_add, runtime_sub, runtime_mul, runtime_div
-│   ├── builtins.rs     runtime_call_builtin dispatcher
-│   ├── stdlib.rs       Phase-2 stdlib bridge (vec, map, io, string, …)
-│   ├── pointers.rs     Raw-pointer operations (ptr_load, ptr_store, …)
-│   ├── format.rs       runtime_print formatting
-│   ├── limits.rs       Runtime resource constants
-│   └── typing.rs       TypeKind enum, type_of, smallest_fit, promote
+│ ├── mod.rs Public runtime re-exports
+│ ├── vm.rs VM interpreter, TynraRunReport
+│ ├── heap.rs TynraHeap, HeapObject, HeapData, TynraHeapStats
+│ ├── memory.rs TynraMemory — stack-frame slot vector
+│ ├── context.rs TynraRuntimeContext — heap + I/O + sys args/env
+│ ├── value.rs Value (Int | Heap | Pointer), RuntimeValue
+│ ├── aggregate.rs Array/struct/buffer/cell runtime operations
+│ ├── arithmetic.rs runtime_add, runtime_sub, runtime_mul, runtime_div
+│ ├── builtins.rs runtime_call_builtin dispatcher
+│ ├── stdlib.rs Phase-2 stdlib bridge (vec, map, io, string, …)
+│ ├── pointers.rs Raw-pointer operations (ptr_load, ptr_store, …)
+│ ├── format.rs runtime_print formatting
+│ ├── limits.rs Runtime resource constants
+│ └── typing.rs TypeKind enum, type_of, smallest_fit, promote
 │
 └── jit/
-    ├── mod.rs
-    ├── op.rs           JitOp enum — decoded, operand-unboxed instructions
-    ├── chunk.rs        JitChunk — compiled function/main chunk
-    ├── origins.rs      Fixed cold bytecode origins and sparse fused-operation sites
-    ├── execution.rs    ChunkExecution — installed-chunk borrow and adaptive accounting
-    ├── frame.rs        Call targets/cursors and bounded execution-local frame reuse
-    ├── call_feedback.rs Experimental opt-in callee observations and guarded entry metadata
-    ├── program.rs      JitProgram — full compiled program + hot-path quickening
-    ├── cache.rs        JitCache — content/authority-keyed program cache
-    └── vm.rs           JitVm — JitOp interpreter
+ ├── mod.rs
+ ├── op.rs JitOp enum — decoded, operand-unboxed instructions
+ ├── chunk.rs JitChunk — compiled function/main chunk
+ ├── origins.rs Fixed cold bytecode origins and sparse fused-operation sites
+ ├── execution.rs ChunkExecution — installed-chunk borrow and adaptive accounting
+ ├── frame.rs Call targets/cursors and bounded execution-local frame reuse
+ ├── call_feedback.rs Experimental opt-in callee observations and guarded entry metadata
+ ├── program.rs JitProgram — full compiled program + hot-path quickening
+ ├── cache.rs JitCache — content/authority-keyed program cache
+ └── vm.rs JitVm — JitOp interpreter
 ```
 
 ## Stage Details
@@ -204,14 +204,14 @@ performance acceptance is still open.
 Key compiler subsystems:
 
 - **SymbolTable** — lexically scoped slot allocator. Each `let` declaration
-  claims the next stack slot in the current scope. Block exit does not reclaim
-  slots; slots are zero-initialized at frame entry and hidden after their scope
-  exits.
+ claims the next stack slot in the current scope. Block exit does not reclaim
+ slots; slots are zero-initialized at frame entry and hidden after their scope
+ exits.
 - **Module resolution** — all nested compilers share one `ModuleResolver`.
-  Canonical paths, manifest probes (including missing manifests), parsed
-  manifests, import results, and source text are memoized for the compilation
-  session. A source file is therefore read once even when reached through
-  several aliases. Circular imports are detected in `CompilerSharedState`.
+ Canonical paths, manifest probes (including missing manifests), parsed
+ manifests, import results, and source text are memoized for the compilation
+ session. A source file is therefore read once even when reached through
+ several aliases. Circular imports are detected in `CompilerSharedState`.
 
 ### Compile Cache
 
@@ -286,18 +286,18 @@ the control-flow graph of every chunk. It tracks operand availability and depth 
 instruction and rejects programs where:
 
 - Stack depth is inconsistent at a join point (a target reached from two paths
-  with different depths).
+ with different depths).
 - Stack depth exceeds `MAX_STACK_DEPTH` (65,536).
 - A branch target is out of range.
 - A slot index, string index, field index, or struct index is out of range.
 - Builtin argument count is outside the declared `[min_args, max_args]` range.
 - Module metadata is inconsistent, forged, cyclic, or names a missing export.
 - A call, function value, struct construction, enum construction, or global
-  load crosses a module boundary without the required export/import authority.
+ load crosses a module boundary without the required export/import authority.
 - A chunk does not end with the required terminal opcode (`HALT` for main,
-  `RETURN` for functions).
+ `RETURN` for functions).
 - Work steps exceed `MAX_VERIFIER_STEPS` (10,000,000) — guards against
-  adversarially crafted dense control-flow graphs.
+ adversarially crafted dense control-flow graphs.
 
 The traversal uses a dense instruction-indexed table to break backward-edge
 loops. A typed nonzero encoding stores reachable depth plus one; `None` means
@@ -338,33 +338,33 @@ The JIT is an **adaptive bytecode tier**, not a native machine-code JIT.
 
 1. Accepts or constructs a `VerifiedProgram` (same verifier as the VM path).
 2. Consumes the verifier's immutable basic-block ranges and entry stack depths.
-   Chunk entry, branch targets and instructions following terminators start
-   blocks. Unreachable blocks retain ordinary encoding without invented stack
-   facts; static verification still covers their operands.
+ Chunk entry, branch targets and instructions following terminators start
+ blocks. Unreachable blocks retain ordinary encoding without invented stack
+ facts; static verification still covers their operands.
 3. Tracks constants, local reads and binary expressions symbolically within
-   each reachable block. Stores, calls, heap operations and IO materialize
-   earlier values in evaluation order. Boundaries restore the physical operand
-   stack, including non-empty merges. Expression traversal uses an explicit
-   work vector rather than host recursion.
+ each reachable block. Stores, calls, heap operations and IO materialize
+ earlier values in evaluation order. Boundaries restore the physical operand
+ stack, including non-empty merges. Expression traversal uses an explicit
+ work vector rather than host recursion.
 4. Runs ordered local passes over source-ordered definitions/actions: constant
-   propagation, copy propagation, slot-version propagation, checked I64
-   constant folding, branch folding, dead temporaries, and safe dead stores.
-   Versioned reads reject stale aliases after a source write. Generation-stamped
-   dense slot facts are invalidated at every opaque effect and block boundary;
-   no repeated full-table clearing is needed. Folding failures remain runtime
-   operations, and only adjacent proven non-failing literal stores can be
-   removed. Floating-point arithmetic stays in shared runtime semantics.
+ propagation, copy propagation, slot-version propagation, checked I64
+ constant folding, branch folding, dead temporaries, and safe dead stores.
+ Versioned reads reject stale aliases after a source write. Generation-stamped
+ dense slot facts are invalidated at every opaque effect and block boundary;
+ no repeated full-table clearing is needed. Folding failures remain runtime
+ operations, and only adjacent proven non-failing literal stores can be
+ removed. Floating-point arithmetic stays in shared runtime semantics.
 5. Performs final fusion into direct scalar families such as `BinarySlotsStore`,
-   `BinarySlotIntStore` and `BinarySlotFloatStore`, retaining existing in-place
-   encodings where applicable. Float immediates preserve literal bits and use
-   shared numeric semantics, without assuming the source slot's runtime type.
-   Unfused expressions descend directly into their left child, queuing only
-   the pending right child and operator. Leaves and fused children resume that
-   work in postorder, preserving failure order and source origins.
-   These use typed 16-bit slot indexes (not slot counts); bytecode block offsets
-   use 32 bits. Temporary IDs use checked nonzero `u32` indexes with a compact
-   optional representation. Three collection-specific idioms remain explicit effect barriers
-   during the local-IR migration.
+ `BinarySlotIntStore` and `BinarySlotFloatStore`, retaining existing in-place
+ encodings where applicable. Float immediates preserve literal bits and use
+ shared numeric semantics, without assuming the source slot's runtime type.
+ Unfused expressions descend directly into their left child, queuing only
+ the pending right child and operator. Leaves and fused children resume that
+ work in postorder, preserving failure order and source origins.
+ These use typed 16-bit slot indexes (not slot counts); bytecode block offsets
+ use 32 bits. Temporary IDs use checked nonzero `u32` indexes with a compact
+ optional representation. Three collection-specific idioms remain explicit effect barriers
+ during the local-IR migration.
 
 The expression arena, ordered action stream, opaque effect table and pass
 scratch storage are private to lowering and released at chunk installation.
@@ -581,23 +581,23 @@ no allocation. All JSON responses follow `{"ok": true/false, "kind": "…",
 ## Key Invariants
 
 1. **Verify before execute.** Every public execution path calls
-   `BytecodeVerifier::verify` exactly once before any instruction is run.
-   Internal paths that chain from an already-verified call use `*_unchecked`
-   constructors to avoid redundant re-verification.
+ `BytecodeVerifier::verify` exactly once before any instruction is run.
+ Internal paths that chain from an already-verified call use `*_unchecked`
+ constructors to avoid redundant re-verification.
 
 2. **No panic on production paths.** All operations that can fail return
-   `Result`. The only `unwrap`/`expect` calls in non-test code are inside
-   `catch_unwind` guards in `ffi.rs` or in benchmark binaries.
+ `Result`. The only `unwrap`/`expect` calls in non-test code are inside
+ `catch_unwind` guards in `ffi.rs` or in benchmark binaries.
 
 3. **Limits before allocation.** Resource limits (artifact sizes, code counts,
-   heap bytes, buffer sizes) are checked before `Vec::collect`, `File::open`,
-   or heap allocation. Hostile inputs fail with a structured error rather than
-   triggering unbounded allocation.
+ heap bytes, buffer sizes) are checked before `Vec::collect`, `File::open`,
+ or heap allocation. Hostile inputs fail with a structured error rather than
+ triggering unbounded allocation.
 
 4. **Generation tags prevent dangling references.** `HeapRef` and `RawPointer`
-   both carry a generation counter. A freed-then-reallocated slot has a
-   different generation, so stale references are caught at the next access.
+ both carry a generation counter. A freed-then-reallocated slot has a
+ different generation, so stale references are caught at the next access.
 
 5. **ABI changes are explicit.** The renamed JSON `extern "C"` entry points
-   declare ABI version 2 while retaining their response shapes. The v1
-   contract remains frozen on `release/v1`.
+ declare ABI version 2 while retaining their response shapes. The v1
+ contract remains frozen on `release/v1`.

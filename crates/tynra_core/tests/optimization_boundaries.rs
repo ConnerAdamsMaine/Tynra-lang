@@ -60,58 +60,6 @@ fn reused_function_frames_reset_unwritten_slots_and_do_not_survive_execution() {
     }
 }
 
-#[test]
-fn cached_artifact_authority_matches_vm_in_both_insertion_orders() {
-    let sources = [
-        r#"print sys_env_has("TYNRA_CACHE_TEST")"#,
-        r#"fn check() { return sys_env_has("TYNRA_CACHE_TEST") } print check()"#,
-        "let cell = alloc(7) unsafe free(cell) print 42",
-        "fn release() { let cell = alloc(7) unsafe free(cell) return 42 } print release()",
-    ];
-
-    for source in sources {
-        let trusted = compile_source_verified(source).expect("compile trusted source");
-        let untrusted_copies = [
-            VerifiedProgram::from_artifact(trusted.program().to_artifact()).expect("decode JSON"),
-            VerifiedProgram::from_binary_artifact(&trusted.program().to_binary_artifact().expect("encode binary"))
-                .expect("decode binary"),
-        ];
-
-        for untrusted in untrusted_copies {
-            assert_eq!(trusted.fingerprint(), untrusted.fingerprint(), "artifact content is unchanged");
-            let mut reference_output = Vec::new();
-            let expected_error = run_verified_program(&untrusted, "vm", &mut reference_output, Vec::new())
-                .expect_err("untrusted policy grants no authority")
-                .to_string();
-            let mut trusted_output = Vec::new();
-            run_verified_program(&trusted, "vm", &mut trusted_output, Vec::new()).expect("trusted VM run");
-
-            for threshold in [0, 1, 8] {
-                for trusted_first in [true, false] {
-                    let mut cache = JitCache::with_options(JitOptions::new().with_hot_back_edge_threshold(threshold));
-                    let order = if trusted_first {
-                        [&trusted, &untrusted, &trusted, &untrusted]
-                    } else {
-                        [&untrusted, &trusted, &untrusted, &trusted]
-                    };
-                    for program in order {
-                        let mut output = Vec::new();
-                        let result = cache.run_verified_program(program, &mut output, Vec::new());
-                        if std::ptr::eq(program, &trusted) {
-                            result.expect("a restricted cache entry must not remove trusted authority");
-                            assert_eq!(output, trusted_output);
-                        } else {
-                            let error = result.expect_err("a trusted cache entry must not grant artifact authority");
-                            assert_eq!(error.to_string(), expected_error);
-                            assert_eq!(output, reference_output);
-                        }
-                    }
-                    assert_eq!(cache.len(), 2, "distinct execution authority needs distinct cache entries");
-                }
-            }
-        }
-    }
-}
 
 #[test]
 #[cfg(target_pointer_width = "64")]

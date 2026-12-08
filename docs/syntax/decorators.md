@@ -18,8 +18,8 @@ calls remain `CALL`. The compiler does not execute device calls or move function
 
 ```text
 decorator = "@" identifier ("." identifier)*
-            ("(" (argument ("," argument)*)? ")")?
-argument  = string | signed-i64-literal | "true" | "false" | identifier
+ ("(" (argument ("," argument)*)? ")")?
+argument = string | signed-i64-literal | "true" | "false" | identifier
 declaration = decorator* ("export")? "fn" ...
 ```
 
@@ -67,9 +67,9 @@ The generic metadata is the sole stored source of truth.
 
 ```rust
 for function in verified.program().functions() {
-    if let Some(target) = function.coprocessor_target() {
-        println!("{} -> {}", function.name(), target);
-    }
+ if let Some(target) = function.coprocessor_target() {
+ println!("{} -> {}", function.name(), target);
+ }
 }
 ```
 
@@ -149,22 +149,22 @@ Tests require no hardware or physical COM port.
 Files changed for this feature, relative to `crates/tynra_core`:
 
 - `src/decorators.rs`, `src/decorators/metadata.rs`,
-  `src/decorators/registry.rs`, `src/decorators/stdx.rs`: representation,
-  shared semantic registry, fingerprint framing, and stdx rules.
+ `src/decorators/registry.rs`, `src/decorators/stdx.rs`: representation,
+ shared semantic registry, fingerprint framing, and stdx rules.
 - `src/syntax/token.rs`, `src/syntax/lexer.rs`, `src/compiler/parser.rs`,
-  `src/compiler/parser/decorators.rs`: generic syntax, imports, attachment,
-  source diagnostics, and namespace collision handling.
+ `src/compiler/parser/decorators.rs`: generic syntax, imports, attachment,
+ source diagnostics, and namespace collision handling.
 - `src/bytecode/program.rs`, `src/bytecode/verifier.rs`,
-  `src/bytecode/binary.rs`, `src/bytecode/artifact.rs`,
-  `src/bytecode/retention.rs`: metadata APIs, identity, artifacts, budgets,
-  security checks, and retained storage charges.
+ `src/bytecode/binary.rs`, `src/bytecode/artifact.rs`,
+ `src/bytecode/retention.rs`: metadata APIs, identity, artifacts, budgets,
+ security checks, and retained storage charges.
 - `src/compile_cache.rs`, `src/compiler/incremental.rs`, `src/lib.rs`,
-  `src/ffi.rs`: cache revision, replacement regression, public reexports,
-  and frozen response protection.
+ `src/ffi.rs`: cache revision, replacement regression, public reexports,
+ and frozen response protection.
 - `src/source.rs`: change the existing unsupported-character fixture from
-  `@` to `$`, because `@` now lexes successfully.
+ `@` to `$`, because `@` now lexes successfully.
 - `tests/decorators.rs`, `tests/abi_api_soundness.rs`: complete source-to-artifact,
-  VM/JIT parity, imports, permissions, cache, placement handoff, and ABI regressions.
+ VM/JIT parity, imports, permissions, cache, placement handoff, and ABI regressions.
 
 Documentation changes are `docs/syntax/decorators.md`,
 `docs/syntax/INDEX.md`, and `docs/bytecode.md`.

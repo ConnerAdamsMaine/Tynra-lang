@@ -10,14 +10,14 @@ title: CI/CD
 
 ## Toolchain pinning
 
-| Tool        | Pin file                                                             | Composite input                                      | Bump procedure                                                                                                    |
+| Tool | Pin file | Composite input | Bump procedure |
 | ----------- | -------------------------------------------------------------------- | ---------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------- |
-| Rust        | `rust-toolchain.toml` (`channel = "nightly-2026-09-26"` + `components`) | `setup-rust` `inputs.toolchain` (default reads file) | Update the pin and explicit formatting and nightly CI references, then verify `cargo make ci-gate` locally |
-| Python      | `.python-version` (`3.12`)                                           | `setup-python` `inputs.python-version`               | Edit `.python-version` + `build/ci-tasks.toml` `[env] PYTHON_VERSION`, verify `uv run`                            |
-| uv          | `setup-python` `inputs.uv-version` (`latest`)                        | `setup-python`                                       | Bump in `setup-python/action.yml` default                                                                         |
-| GCC/Clang   | `setup-gcc` `inputs.gcc-version` / `clang-version`                   | `setup-gcc`                                          | Edit `setup-gcc/action.yml` defaults + this doc; keep `build/` owned by `@mrdwarf7` so Connor can't silently bump |
-| mold        | `setup-rust` `MOLD_VERSION='2.41.0'` (Linux)                         | `setup-rust` `inputs.use-mold`                       | Bump in `setup-rust/action.yml`                                                                                   |
-| cargo tools | `setup-rust` `inputs.tools` (`cargo-binstall,cargo-make,just,taplo`) | `setup-rust`                                         | Edit `setup-rust` `inputs.tools` default                                                                          |
+| Rust | `rust-toolchain.toml` (`channel = "nightly-2026-09-26"` + `components`) | `setup-rust` `inputs.toolchain` (default reads file) | Update the pin and explicit formatting and nightly CI references, then verify `cargo make ci-gate` locally |
+| Python | `.python-version` (`3.12`) | `setup-python` `inputs.python-version` | Edit `.python-version` + `build/ci-tasks.toml` `[env] PYTHON_VERSION`, verify `uv run` |
+| uv | `setup-python` `inputs.uv-version` (`latest`) | `setup-python` | Bump in `setup-python/action.yml` default |
+| GCC/Clang | `setup-gcc` `inputs.gcc-version` / `clang-version` | `setup-gcc` | Edit `setup-gcc/action.yml` defaults + this doc; keep `build/` owned by `@mrdwarf7` so Connor can't silently bump |
+| mold | `setup-rust` `MOLD_VERSION='2.41.0'` (Linux) | `setup-rust` `inputs.use-mold` | Bump in `setup-rust/action.yml` |
+| cargo tools | `setup-rust` `inputs.tools` (`cargo-binstall,cargo-make,just,taplo`) | `setup-rust` | Edit `setup-rust` `inputs.tools` default |
 
 **Rules for agents:**
 
@@ -54,7 +54,7 @@ The matching standalone check is `rustup run nightly-2026-09-26 cargo fmt --all 
 - `format.yml` -- fmt+taplo check (matrix ubuntu/windows), auto-fix push on `push` to `main`/`master`.
 - `build.yml` -- `check` + `clippy -D warnings` matrix.
 - `test.yml` -- `cargo test --workspace` + `language_suite` + Python tool tests +
-  ABI drift + verified crate packaging (no upload).
+ ABI drift + verified crate packaging (no upload).
 - `ffi.yml` -- cdylib build + consumer_compile + consumer_smoke (3 OS) + setup-gcc pins.
 - `nightly.yml` / `cranelift.yml` -- isolated, dispatch/schedule only.
 
@@ -76,8 +76,8 @@ allocator library remains unchanged.
 ## Local
 
 ```bash
-ma fmt          # format
-ma ci-gate      # full gate (no script wrapper)
+ma fmt # format
+ma ci-gate # full gate (no script wrapper)
 ma ci-gate-fast # check+test
 ma ffi-consumer-compile
 ```
@@ -99,7 +99,7 @@ Run the C/C++/Rust consumer fixtures and native C smoke test on each platform
 as well. Use an actual Linux environment for Linux execution tests, not only
 a Windows cross-compilation.
 
-Package the CLI, `tynra_bench`, `tynra-sandbox-worker`, shared library,
+Package the CLI, `tynra_bench`, shared library,
 `include/tynra.h`, `tynra-response-schema.json`, readme, and license
 together. Windows binaries use `.exe`; include `tynra.dll.lib` for MSVC
 consumers. Use ZIP for Windows and tar.gz for Linux, preserving Linux executable
@@ -107,8 +107,7 @@ permissions. Do not distribute debug/test binaries or the experimental SDK
 workspace as the core runtime.
 
 Smoke-test the extracted archives from outside the source checkout, including
-VM/JIT execution, bytecode loading, ABI version 2, and the sandbox worker.
-Record the source commit, toolchains, Linux libc requirements, validation
+VM/JIT execution, bytecode loading, and ABI version 2. Record the source commit, toolchains, Linux libc requirements, validation
 results, and SHA-256 checksums in the release notes. Upload to a GitHub draft
 for review before publication. No crates.io upload is needed for this step.
 
@@ -120,7 +119,7 @@ The workspace publishes three crates in dependency order:
 | --- | --- | --- |
 | `tynra_test_support` | `0.1.0` | Versioned development dependency for packaged tests |
 | `tynra_ralloc` | `0.2.0` | Runtime allocator (`ralloc` Rust library) |
-| `tynra-v2` | `2.2.0` | Compiler, runtime, CLI, JSON C API, and sandbox worker |
+| `tynra-v2` | `2.2.0` | Compiler, runtime, CLI, JSON C API |
 
 `tynra-xtask` is private (`publish = false`). The v2 fuzz targets
 (`crates/tynra_core/fuzz/`) and experiments (`crates/tynra_core/experiments/`)
@@ -155,7 +154,7 @@ archives, using a temporary local registry for unpublished workspace
 dependencies. Do not add `--no-verify`. Archives under `target/package/`
 must contain their readme and license. The core archive also contains its
 CLI sources, `include/tynra.h`, `tynra-response-schema.json`, test
-fixtures, and `tynra-sandbox-worker` source. The root C header is only a
+fixtures. The root C header is only a
 source-checkout forwarding header; generate the canonical header with
 `uv run --no-project python tools/abi_manifest.py generate-header`.
 
@@ -177,14 +176,13 @@ No repository workflow uploads crates automatically.
 
 - Rust imports use `tynra`, with `TynraError`.
 - The JSON C ABI uses `tynra_*` exports and `TYNRA_ABI_VERSION = 2`.
-  Its response shapes remain unchanged; the experimental `tynra_v2_*`
-  binary ABI is separate.
-- Use `TYNRA_*` environment variables, `tynra.json` module maps, and
-  the `tynra-sandbox-worker` executable.
+ Its response shapes remain unchanged; the experimental `tynra_v2_*`
+ binary ABI is separate.
+- Use `TYNRA_*` environment variables, `tynra.json` module maps.
 - Recompile artifacts: the JSON format name is `tynra-bytecode` and
-  the binary magic is the eight-byte `TYNRA\0\0\0`. JSON layout versions 1/2
-  and binary layout version 5 are independent of package/ABI versions.
+ the binary magic is the eight-byte `TYNRA\0\0\0`. JSON layout versions 1/2
+ and binary layout version 5 are independent of package/ABI versions.
 - Re-sign module metadata with language version 2 and the renamed signing
-  domain prefixes. Do not reuse v1 signatures or caches.
+ domain prefixes. Do not reuse v1 signatures or caches.
 - Existing GitHub URLs retain the repository's actual name. The v1 release
-  branch is unchanged; do not backport this breaking rename to it.
+ branch is unchanged; do not backport this breaking rename to it.

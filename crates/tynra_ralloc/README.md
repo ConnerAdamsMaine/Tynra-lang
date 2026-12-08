@@ -13,7 +13,7 @@ The crate builds Rust, dynamic C, and static C libraries. The C interface
 is included at `include/ralloc.h`. The `testing-hooks` feature exposes
 allocator test instrumentation and is not enabled by default.
 
-See the [project documentation](https://github.com/ConnerAdamsMaine/TinyOne/tree/main/docs).
+See the project documentation.
 
 ## License
 
